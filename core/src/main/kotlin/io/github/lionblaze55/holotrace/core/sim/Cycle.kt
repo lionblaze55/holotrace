@@ -134,6 +134,8 @@ class Cycle(slot: PlayerSlot, val idx: Int, var stats: Stats) {
     var armor = 0
     /** Seconds left passing through walls (Phase, or the moment after a plate breaks). */
     var phaseT = 0.0
+    /** Counts down after glancing off something, so sliding along a wall doesn't flood the effects. */
+    var glanceT = 0.0
     /** Seconds left of a Surge burst or a boost pad. */
     var surgeT = 0.0
     /** Seconds left of Long Wake. */

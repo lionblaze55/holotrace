@@ -323,9 +323,12 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
             c.px = c.x; c.pz = c.z; c.py = c.y; c.ph = c.h
             if (coast) { c.input.steer *= 0.3; c.input.boost = false; c.input.brake = false }
             stepMotion(c, dt, race, this, ground)
+            if (c.glanceT > 0) c.glanceT -= dt
             if (c.ledge) {
                 c.ledge = false
-                if (c.invulnT <= 0) { onHit(c, "wall", ledge = true); if (!c.alive) continue }
+                val hit = ledgeHit(c)
+                if (hit != null && glance(c, hit)) { /* bounced off the side of a raised deck */ }
+                else if (c.invulnT <= 0) { onHit(c, "wall", ledge = true); if (!c.alive) continue }
                 else { c.x = c.px; c.z = c.pz; c.h += PI }
             }
             if (race) trackConstrain(c)
@@ -340,8 +343,8 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
         for (i in cycles.indices) for (j in i + 1 until cycles.size) contact(cycles[i], cycles[j])
         for (c in cycles) {
             if (!c.alive) continue
-            val hit = checkHit(c)
-            if (hit != null) onHit(c, hit, ledge = false)
+            val hit = checkHit(c) ?: continue
+            if (!glance(c, hit)) onHit(c, hit.by, ledge = false)
         }
     }
 
@@ -371,15 +374,32 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
     }
 
     /**
-     * What, if anything, cycle [c] hit this tick: "wall" for the deck edge or an obstacle, or the
-     * id of the rider whose wake it crossed. Its path this tick is checked against every wake
-     * segment nearby and the live wake piece behind every other cycle.
+     * Something a cycle ran into this tick.
+     * @property by "wall" for the deck edge, an obstacle or the side of a raised deck, or the id of
+     *   the rider whose wake it was.
+     * @property nx, nz the surface's normal, pointing back to the side the cycle came from.
+     * @property px, pz where the cycle met the surface (or the nearest point on it).
      */
-    private fun checkHit(c: Cycle): String? {
+    class Hit(val by: String, val nx: Double, val nz: Double, val px: Double, val pz: Double)
+
+    /** A hit on the line from (ax, az) to (bx, bz), facing the side (sx, sz) is on, met at ([mx], [mz]). */
+    private fun lineHit(by: String, ax: Double, az: Double, bx: Double, bz: Double, sx: Double, sz: Double, mx: Double, mz: Double): Hit? {
+        val l = hypot(bx - ax, bz - az); if (l < 1e-6) return null
+        var nx = -(bz - az) / l; var nz = (bx - ax) / l
+        if ((sx - ax) * nx + (sz - az) * nz < 0) { nx = -nx; nz = -nz }
+        return Hit(by, nx, nz, mx, mz)
+    }
+
+    /**
+     * What, if anything, cycle [c] hit this tick: the deck edge, an obstacle, or a wake. Its path
+     * this tick is checked against every wake segment nearby and the live wake piece behind every
+     * other cycle; the first thing along the path counts.
+     */
+    private fun checkHit(c: Cycle): Hit? {
         val a = arena
         if (a != null) {
-            if (!pointInPoly(c.x, c.z, a.boundary, shrink)) return "wall"
-            for (o in a.obstacles) if (o.contains(c.x, c.z, 0.6)) return "wall"
+            if (!pointInPoly(c.x, c.z, a.boundary, shrink)) return edgeHit(c, a)
+            for (o in a.obstacles) if (o.contains(c.x, c.z, 0.6)) return obstacleHit(c, o)
         }
         if (c.phaseT > 0 || c.invulnT > 0) return null
         val px = c.px; val pz = c.pz; val x = c.x; val z = c.z
@@ -387,19 +407,109 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
         // walls are 1.6 m tall; airborne riders only need to lift their wheels over
         val top = if (c.air) 0.9 else 1.4
         fun inHeight(sy: Double): Boolean { val d = c.y - sy; return d > -1.4 && d < top }
-        var res: String? = null
-        grid.query(min(px, x) - 0.1, min(pz, z) - 0.1, max(px, x) + 0.1, max(pz, z) + 0.1) { s ->
-            if (s.owner == c.id && s.n >= c.segN - 3) false            // the newest bit of your own wake is right behind you
-            else if (!inHeight((s.ay + s.by) / 2)) false
-            else if (segHit(px, pz, x, z, s.ax, s.az, s.bx, s.bz) >= 0) { res = s.owner; true }
-            else false
+        var best = 2.0; var hit: Hit? = null
+        fun consider(by: String, ax: Double, az: Double, bx: Double, bz: Double) {
+            val t = segHit(px, pz, x, z, ax, az, bx, bz)
+            if (t < 0 || t >= best) return
+            val h = lineHit(by, ax, az, bx, bz, px, pz, px + (x - px) * t, pz + (z - pz) * t) ?: return
+            best = t; hit = h
         }
-        if (res != null) return res
+        grid.query(min(px, x) - 0.1, min(pz, z) - 0.1, max(px, x) + 0.1, max(pz, z) + 0.1) { s ->
+            // the newest bit of your own wake is right behind you
+            if (!(s.owner == c.id && s.n >= c.segN - 3) && inHeight((s.ay + s.by) / 2)) consider(s.owner, s.ax, s.az, s.bx, s.bz)
+            false
+        }
         for (o in cycles) {
             if (o === c || !o.alive || !o.emitting || !inHeight((o.lpy + o.y) / 2)) continue
-            if (segHit(px, pz, x, z, o.lpx, o.lpz, o.px, o.pz) >= 0) return o.id
+            consider(o.id, o.lpx, o.lpz, o.px, o.pz)
+        }
+        return hit
+    }
+
+    /** Hitting the deck edge: the nearest edge of the (possibly shrinking) boundary, or null if the cycle was already outside. */
+    private fun edgeHit(c: Cycle, a: Arena): Hit? {
+        if (!pointInPoly(c.px, c.pz, a.boundary, shrink)) return Hit("wall", 0.0, 0.0, c.x, c.z)   // the edge closed over it: no way to glance
+        val b = a.boundary; var bd = 1e18; var hit: Hit? = null
+        for (i in b.indices) {
+            val p = b[i]; val q = b[(i + 1) % b.size]
+            val ax = p.x * shrink; val az = p.z * shrink; val bx = q.x * shrink; val bz = q.z * shrink
+            val ex = bx - ax; val ez = bz - az; val l2 = ex * ex + ez * ez; if (l2 < 1e-9) continue
+            val t = (((c.x - ax) * ex + (c.z - az) * ez) / l2).coerceIn(0.0, 1.0)
+            val mx = ax + ex * t; val mz = az + ez * t; val d = (c.x - mx) * (c.x - mx) + (c.z - mz) * (c.z - mz)
+            if (d < bd) { bd = d; hit = lineHit("wall", ax, az, bx, bz, c.px, c.pz, mx, mz) }
+        }
+        return hit
+    }
+
+    /** Hitting a pillar (pushed out along the radius) or a wall block (out of the face it came through). */
+    private fun obstacleHit(c: Cycle, o: io.github.lionblaze55.holotrace.core.data.Obstacle): Hit {
+        val m = 0.6
+        if (o.circle) {
+            var nx = c.px - o.x; var nz = c.pz - o.z; val l = hypot(nx, nz).coerceAtLeast(1e-6); nx /= l; nz /= l
+            return Hit("wall", nx, nz, o.x + nx * (o.r + m), o.z + nz * (o.r + m))
+        }
+        val dx = c.px - o.x; val dz = c.pz - o.z
+        return if (abs(dx) - (o.hx + m) > abs(dz) - (o.hz + m)) Hit("wall", sign(dx), 0.0, o.x + sign(dx) * (o.hx + m), c.z)
+        else Hit("wall", 0.0, sign(dz), c.x, o.z + sign(dz) * (o.hz + m))
+    }
+
+    /**
+     * Riding into the side of a raised deck: the deck the cycle ran into and the face it hit, or
+     * null if it isn't clear which (then it's a crash, as before).
+     */
+    private fun ledgeHit(c: Cycle): Hit? {
+        val a = arena ?: return null
+        for (d in a.decks) {
+            val h = d.heightAt(c.x, c.z)
+            if (h < 0 || h - c.py <= Physics.STEP_UP || d.heightAt(c.px, c.pz) >= 0) continue
+            if (d.kind == io.github.lionblaze55.holotrace.core.data.DeckKind.CIRCLE) {
+                var nx = c.px - d.x; var nz = c.pz - d.z; val l = hypot(nx, nz).coerceAtLeast(1e-6); nx /= l; nz /= l
+                return Hit("wall", nx, nz, d.x + nx * d.r, d.z + nz * d.r)
+            }
+            val dx = c.px - d.x; val dz = c.pz - d.z
+            return if (abs(dx) - d.hx > abs(dz) - d.hz) Hit("wall", sign(dx), 0.0, d.x + sign(dx) * d.hx, c.z)
+            else Hit("wall", 0.0, sign(dz), c.x, d.z + sign(dz) * d.hz)
         }
         return null
+    }
+
+    /**
+     * Tries to glance cycle [c] off [hit] instead of shattering it. Whether it can depends on how
+     * steeply it hit and how fast it was going ([Physics.glanceLimit]): the faster, the closer to
+     * skimming it has to be. A glance turns the cycle to slide along the surface (angled a little
+     * away), puts it back on its own side, knocks it outwards and scrubs off speed, more for a
+     * steeper hit. Returns false if the hit was too steep, and the cycle should crash.
+     */
+    private fun glance(c: Cycle, hit: Hit): Boolean {
+        if (hit.nx == 0.0 && hit.nz == 0.0) return false
+        val hx = cos(c.h); val hz = sin(c.h)
+        // how directly into the surface the cycle was heading: 0 alongside, 1 head-on
+        val into = -(hx * hit.nx + hz * hit.nz)
+        val angle = Math.asin(into.coerceIn(0.0, 1.0))
+        if (angle > Physics.glanceLimit(c.v / c.stats.vmax)) return false
+        // slide along the surface the way it was going, turned slightly away from it
+        var tx = -hit.nz; var tz = hit.nx
+        if (tx * hx + tz * hz < 0) { tx = -tx; tz = -tz }
+        val away = min(angle * 0.35, 0.16)
+        val th = atan2(tz, tx); val side = if (tx * hit.nz - tz * hit.nx > 0) -1.0 else 1.0
+        c.h = th + side * away
+        // back on its own side of the surface
+        c.x = hit.px + hit.nx * 0.45; c.z = hit.pz + hit.nz * 0.45
+        if (c.x.isNaN() || c.z.isNaN()) { c.x = c.px; c.z = c.pz }
+        // knock it away, harder the harder it hit; scrub off speed the same way
+        val kick = 3.0 + c.v * into * 0.9
+        c.kx += hit.nx * kick; c.kz += hit.nz * kick
+        val kn = c.kx * hit.nx + c.kz * hit.nz
+        if (kn < 0) { c.kx -= hit.nx * kn; c.kz -= hit.nz * kn }   // no knock carrying it back in
+        c.v *= 1 - (0.03 + 0.5 * into)
+        // on its old level again (riding into a raised deck had lifted it onto it)
+        if (!race && !c.air) { c.y = arena!!.groundAt(c.x, c.z); c.gy = c.y }
+        // the effect: a big one for a real hit, then a light trickle while it slides
+        if (c.glanceT <= 0 || into > 0.15) {
+            emit(GameEvent.Glance(c.id, hit.by, hit.px, hit.pz, c.y, hit.nx, hit.nz, cos(c.h), sin(c.h), (0.25 + into * 1.5 + c.v / c.stats.vmax * 0.25).coerceAtMost(1.0)))
+            c.glanceT = 0.09
+        }
+        return true
     }
 
     /** A hit: a shield or armor plate absorbs it (and bounces you back), otherwise you shatter. */

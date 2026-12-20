@@ -39,6 +39,12 @@ sealed interface GameEvent {
     data class Ram(val a: String, val b: String, val x: Double, val z: Double, val power: Double) : GameEvent
     /** Scraping along the edge of the road on side [side] (+1 left, -1 right). */
     data class Scrape(val id: String, val x: Double, val z: Double, val y: Double, val side: Double) : GameEvent
+    /**
+     * Cycle [id] glanced off a wall or wake instead of shattering, at (x, y, z). (nx, nz) points
+     * away from what it hit, (tx, tz) is the way it slid off, [power] is 0..1 for how hard it hit,
+     * and [by] is "wall" or the id of the rider whose wake it was.
+     */
+    data class Glance(val id: String, val by: String, val x: Double, val z: Double, val y: Double, val nx: Double, val nz: Double, val tx: Double, val tz: Double, val power: Double) : GameEvent
     /** Completed lap [lap]. */
     data class Lap(val id: String, val lap: Int) : GameEvent
     /** Crossed the line in place [place]. */

@@ -110,6 +110,12 @@ class Synth(val rate: Int) {
     }
     /** A ram, [p] 0..1 hard. */
     fun ram(p: Float) = queue { tone(Wave.SINE, 150f, 0.16f, to = 45f, peak = 0.25f * p + 0.12f); tone(Wave.SQUARE, 200f, 0.09f, to = 70f, peak = 0.14f * p + 0.04f, bus = Bus.DIGI); noise(0.1f, 0.22f * p + 0.05f, 2400f, 400f, q = 1f) }
+    /** Glancing off a wall or wake: a bright metallic zing and a crunch, both scaled by [p] 0..1. */
+    fun glance(p: Float) = queue {
+        noise(0.12f + p * 0.12f, 0.06f + p * 0.16f, 5200f, 1400f, q = 3f)
+        tone(Wave.SQUARE, 2600f + p * 900f, 0.07f, to = 1200f, peak = 0.03f + p * 0.05f, bus = Bus.DIGI, echo = 0.25f)
+        if (p > 0.4f) tone(Wave.SINE, 140f, 0.12f, to = 60f, peak = 0.2f * p)
+    }
     fun scrape() = queue { noise(0.09f, 0.07f, 3000f, 2200f, q = 5f); tone(Wave.SQUARE, 3100f, 0.03f, peak = 0.02f, bus = Bus.DIGI) }
     fun shield() = queue { fm(1200f, 1.5f, 3f, 0.35f, to = 500f, peak = 0.16f, room = 0.4f) }
     fun armor() = queue {

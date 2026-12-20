@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.1.0
+
+- **Glancing.** Clip a wall of light, a deck edge or a pillar at a shallow enough angle and you
+  glance off in a spray of sparks instead of shattering: you slide along it and get knocked back.
+  The faster you're going, the shallower the angle has to be; at top speed you have to be skimming
+  it. Steeper hits still shatter you.
+
 ## 2.0.0
 
 Holotrace is the new name for Ionwake, rebuilt from the ground up as a native Android game.

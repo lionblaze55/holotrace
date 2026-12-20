@@ -129,6 +129,26 @@ class Effects(private val gl: Gl) {
         }
     }
 
+    /**
+     * [n] sparks thrown off a glancing hit at (x, y, z): mostly along (tx, tz), the way the cycle
+     * slid off, at about [speed], fanned out [spread] radians and kicked up off the surface along
+     * (nx, nz). Short-lived and small, like grinding metal.
+     */
+    fun spray(x: Float, y: Float, z: Float, c: Col, n: Int, tx: Float, tz: Float, nx: Float, nz: Float, speed: Float, spread: Float, scale: Float = 0.3f, life: Float = 0.45f) {
+        val base = atan2(tz, tx)
+        for (i in 0 until n) {
+            val p = sparks[sparkCur]; sparkCur = (sparkCur + 1) % sparks.size
+            val a = base + (rnd.nextFloat() - 0.5f) * 2 * spread
+            val s = speed * (0.45f + rnd.nextFloat() * 0.8f); val out = speed * rnd.nextFloat() * 0.45f
+            p.x = x; p.y = y + rnd.nextFloat() * 1.3f; p.z = z
+            p.vx = cos(a) * s + nx * out; p.vy = 1.5f + rnd.nextFloat() * speed * 0.3f; p.vz = sin(a) * s + nz * out
+            p.life = life * (0.5f + rnd.nextFloat() * 0.7f); p.max = p.life; p.s = scale * (0.5f + rnd.nextFloat())
+            // hot sparks: most go white-hot, the rest keep the wall's colour
+            val w = if (rnd.nextFloat() < 0.45f) 0.85f else rnd.nextFloat() * 0.3f
+            p.c = Col(c.r + (1 - c.r) * w, c.g + (1 - c.g) * w, c.b + (1 - c.b) * w)
+        }
+    }
+
     /** An expanding ring on the ground that grows to [r1] times its size over [dur] seconds. */
     fun ring(x: Float, y: Float, z: Float, c: Col, r1: Float, dur: Float) { if (rings.size < 64) rings += Ring(x, y + 0.2f, z, c, r1, dur) }
 

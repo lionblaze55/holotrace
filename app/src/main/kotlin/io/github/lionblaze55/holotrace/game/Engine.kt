@@ -312,6 +312,7 @@ class Engine(private val audio: AudioOut, private val haptics: Haptics, private 
             is GameEvent.UseItem -> { val c = cyc(e.id); if (e.id == lid || (c != null && near(c.x, c.z) > 0.5f)) sy.use(e.type); if (e.id == lid) haptics.buzz(25) }
             is GameEvent.Ram -> if (e.a == lid || e.b == lid) { sy.ram(e.power.toFloat()); haptics.buzz(35); renderer?.shake(0.6f * e.power.toFloat()) }
             is GameEvent.Scrape -> if (e.id == lid) { sy.scrape(); haptics.buzz(8) }
+            is GameEvent.Glance -> if (e.id == lid) { val p = e.power.toFloat(); sy.glance(p); haptics.buzz((8 + p * 40).toInt()); renderer?.shake(0.15f + p * 0.5f) } else if (near(e.x, e.z) > 0.6f) sy.glance(e.power.toFloat() * 0.4f)
             is GameEvent.ShieldHit -> sy.shield()
             is GameEvent.ArmorHit -> { sy.armor(); if (e.id == lid) { flash = Triple(0xffcfd6ff.toInt(), 0.4f, ms()); centreMsg("", "ARMOR PLATE LOST", 1.0); haptics.buzz(60); renderer?.shake(0.8f) } }
             is GameEvent.Lap -> if (e.id == lid) {

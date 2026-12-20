@@ -14,6 +14,24 @@ orange ramps for big air. In a race your wake is short, so it's about racing lin
 
 Any mode can be played in **teams**, Red against Blue (see [Multiplayer](Multiplayer.md#teams)).
 
+## Glancing off walls
+
+Clip a wall of light, a deck edge or a pillar at a shallow angle and you don't shatter: the cycle
+glances off in a spray of sparks, slides along the surface, and gets knocked back from it. How
+shallow is shallow enough depends on your speed:
+
+| Speed | Steepest angle you can glance off |
+|---|---|
+| A crawl | about 55° |
+| Half speed | about 35° |
+| Most of top speed | about 15° |
+| Top speed | about 7°, you have to be nearly skimming it |
+| Boosting | about 3° |
+
+Anything steeper shatters you as before (unless an armor plate or shield takes the hit). Every
+glance scrubs off speed, more for a harder hit, and the knock pushes you away from the wall, so you
+can't ride along a wake forever by leaning on it.
+
 ## Cycles
 
 Every cycle has **Speed**, **Dexterity** (how tightly it turns) and **Armor**. Armored cycles carry

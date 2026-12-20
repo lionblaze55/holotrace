@@ -37,6 +37,8 @@ runs the tests in `core/src/test/`. They need no phone and take about a minute:
 
 - **MatchTest** plays bot matches on every arena and skyway at two skill levels and checks they
   finish properly: no one stuck, no one falling through the world, rounds and laps counted.
+- **GlanceTest** rides a cycle into a wake at different angles and speeds and checks it glances or
+  shatters as it should, and is knocked back to its own side.
 - **ProtocolTest** sends a lobby and a match across the protocol and checks a rider who joined sees
   what the host sees.
 - **MapVoteTest** checks map sizes, pools, vote counting, ties, and that the tie spin lands on the

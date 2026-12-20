@@ -161,6 +161,7 @@ object Events {
             is GameEvent.BoostPad -> { put("k", "pad"); put("id", e.id) }
             is GameEvent.Snap -> { put("k", "snap"); put("id", e.id) }
             is GameEvent.Ram -> { put("k", "ram"); put("a", e.a); put("b", e.b); put("x", J.r(e.x, 2)); put("z", J.r(e.z, 2)); put("p", J.r(e.power, 2)) }
+            is GameEvent.Glance -> { put("k", "gl"); put("id", e.id); put("by", e.by); put("x", J.r(e.x, 2)); put("z", J.r(e.z, 2)); put("y", J.r(e.y, 2)); put("nx", J.r(e.nx, 3)); put("nz", J.r(e.nz, 3)); put("tx", J.r(e.tx, 3)); put("tz", J.r(e.tz, 3)); put("p", J.r(e.power, 2)) }
             is GameEvent.Scrape -> { put("k", "scrape"); put("id", e.id); put("x", J.r(e.x, 2)); put("z", J.r(e.z, 2)); put("y", J.r(e.y, 2)); put("sd", e.side) }
             is GameEvent.Lap -> { put("k", "lap"); put("id", e.id); put("lap", e.lap) }
             is GameEvent.Finish -> { put("k", "fin"); put("id", e.id); put("p", e.place) }
@@ -186,6 +187,7 @@ object Events {
             "resp" -> GameEvent.Respawn(id, o.d("x"), o.d("z"))
             "jump" -> GameEvent.Jump(id); "land" -> GameEvent.Land(id); "ramp" -> GameEvent.Launch(id); "pad" -> GameEvent.BoostPad(id); "snap" -> GameEvent.Snap(id)
             "ram" -> GameEvent.Ram(o.s("a") ?: "", o.s("b") ?: "", o.d("x"), o.d("z"), o.d("p"))
+            "gl" -> GameEvent.Glance(id, o.s("by") ?: "wall", o.d("x"), o.d("z"), o.d("y"), o.d("nx"), o.d("nz"), o.d("tx"), o.d("tz"), o.d("p"))
             "scrape" -> GameEvent.Scrape(id, o.d("x"), o.d("z"), o.d("y"), o.d("sd"))
             "lap" -> GameEvent.Lap(id, o.i("lap")); "fin" -> GameEvent.Finish(id, o.i("p"))
             "shield" -> GameEvent.ShieldHit(id); "armor" -> GameEvent.ArmorHit(id, o.i("left"))

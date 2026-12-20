@@ -8,6 +8,7 @@
  *   arena:<map>:<seconds>       an arena match of bots, after that many seconds
  *   race:<track>:<seconds>      a race of bots
  *   intro:<map>:<seconds>       the opening flyover at that time (arena or track id)
+ *   glance:<degrees>:<speed>    a rider glancing off a wake at that angle and fraction of top speed
  * Add "@high" or "@low" to a shot for that quality. Each shot is written to desktop/out/<shot>.png.
  */
 package io.github.lionblaze55.holotrace.desktop
@@ -42,6 +43,7 @@ fun main(args: Array<String>) {
             val r = renderers.getOrPut(q) { Renderer(gl, q).also { it.targetFb = hl.target } }
             when (parts[0]) {
                 "showroom" -> { r.setShowroom(Design.DEFAULT); repeat(40) { r.frame(null, null, 1 / 60f, w, h) } }
+                "glance" -> glance(r, parts.getOrElse(1) { "8" }.toDouble(), parts.getOrElse(2) { "0.9" }.toDouble(), w, h)
                 "arena", "race", "intro" -> match(r, parts[0], parts.getOrElse(1) { "" }, parts.getOrElse(2) { "6" }.toDouble(), w, h)
                 else -> error("unknown shot $shot")
             }
@@ -78,6 +80,35 @@ private fun match(r: Renderer, kind: String, map: String, seconds: Double, w: In
     }
     g.interpolate(1.0)
     r.frame(g, "b0", 1 / 60f, w, h)
+}
+
+/**
+ * A rider glancing off a long straight wake at [deg] degrees and [frac] of its top speed, drawn a
+ * few frames after the hit, while the sparks are flying.
+ */
+private fun glance(r: Renderer, deg: Double, frac: Double, w: Int, h: Int) {
+    val slots = listOf(PlayerSlot("r", "Rider", Design.DEFAULT), PlayerSlot("w", "Wall", Design.DEFAULT.with("trail", "flare")), PlayerSlot("o", "Other", Design.DEFAULT))
+    val g = Game(MatchConfig(Mode.ARENA, "basin", slots, seed = 1, target = 3, introSeconds = 0.0))
+    r.setVenue(g)
+    var i = 0
+    while (g.phase != io.github.lionblaze55.holotrace.core.sim.Phase.PLAY && i++ < 600) { g.step(); g.drainEvents() }
+    g.cycle("o")!!.let { it.x = 0.0; it.z = 150.0; it.lpx = it.x; it.lpz = it.z }
+    // a wall of light along z = 0, and the rider coming at it from the -z side
+    val wl = g.cycle("w")!!
+    wl.x = 70.0; wl.z = 0.0; wl.h = 0.0; wl.lpx = -60.0; wl.lpz = 0.0; wl.lpy = 0.0
+    var x = -60.0; while (x < 68) { x += 1.6; g.pushSeg(wl, x, 0.0, 0.0) }
+    val c = g.cycle("r")!!; val a = Math.toRadians(deg)
+    c.v = c.stats.vmax * frac; c.h = a; c.armor = 0; c.invulnT = 0.0
+    c.x = -30.0; c.z = -kotlin.math.sin(a) * 30.0; c.px = c.x; c.pz = c.z; c.lpx = c.x; c.lpz = c.z
+    var hitAt = -1
+    for (k in 0 until 240) {
+        c.input.steer = 0.0
+        if (hitAt < 0) c.v = c.stats.vmax * frac   // hold the speed until the hit
+        g.step()
+        for (e in g.drainEvents()) { r.onEvent(e, g); if (e is io.github.lionblaze55.holotrace.core.sim.GameEvent.Glance && hitAt < 0) hitAt = k }
+        g.interpolate(1.0); r.frame(g, "r", 1 / 60f, w, h)
+        if (hitAt >= 0 && k >= hitAt + 7) break
+    }
 }
 
 /** One coloured triangle on blue: checks that the GL setup works at all. */

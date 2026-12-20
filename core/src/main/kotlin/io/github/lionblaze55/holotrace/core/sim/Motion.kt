@@ -31,6 +31,25 @@ object Physics {
     const val STEP_UP = 0.6
     /** A new wake segment is laid every this many metres. */
     const val SEG_LEN = 1.6
+
+    /**
+     * The steepest angle (radians, 0 = riding alongside) at which a cycle glances off a wall or
+     * wake instead of shattering, for speed [f] as a fraction of its top speed. Slow, you can bounce
+     * off almost anything that isn't head-on; at top speed you have to be nearly skimming it, and
+     * boosting past top speed leaves even less room.
+     */
+    fun glanceLimit(f: Double): Double {
+        val k = GLANCE_DEG
+        if (f <= k[0].first) return Math.toRadians(k[0].second)
+        for (i in 1 until k.size) if (f <= k[i].first) {
+            val (f0, d0) = k[i - 1]; val (f1, d1) = k[i]
+            return Math.toRadians(d0 + (d1 - d0) * (f - f0) / (f1 - f0))
+        }
+        return Math.toRadians(k.last().second)
+    }
+
+    /** (speed as a fraction of top speed, steepest glancing angle in degrees), slowest first. */
+    private val GLANCE_DEG = listOf(0.3 to 55.0, 0.55 to 32.0, 0.8 to 15.0, 1.0 to 7.0, 1.35 to 3.0)
 }
 
 /** What [stepMotion] needs from the match it runs in (the host's [Game]); prediction passes null. */

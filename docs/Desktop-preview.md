@@ -21,6 +21,7 @@ Each argument is one picture, written to `desktop/out/`:
 | `arena:<map>:<seconds>` | Six bots in a deathmatch on that deck, after that many seconds. |
 | `race:<skyway>:<seconds>` | Six bots racing on that skyway. |
 | `intro:<map>:<seconds>` | The opening flyover at that moment (the rez-in starts at 8.2 s). |
+| `glance:<degrees>:<speed>` | A rider glancing off a wake at that angle, at that fraction of top speed, just after the hit. |
 
 Add `@high` or `@low` to a shot for that graphics quality, like `arena:halo@l:6@high`. Map ids are
 in [Modes and maps](Modes-and-maps.md); variants have a suffix (`basin@s`, `halo@l`).

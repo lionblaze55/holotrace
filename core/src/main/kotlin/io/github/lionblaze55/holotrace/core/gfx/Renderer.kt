@@ -169,6 +169,14 @@ class Renderer(private val gl: Gl, var quality: Quality) {
                 fx.flash(x, y + 1, z, c, 11f)
             }
             is GameEvent.Ram -> { val x = e.x.toFloat(); val z = e.z.toFloat(); fx.burst(x, 0.8f, z, Col(1f, 1f, 1f), 14, 8f, 0.4f, 0f, 0f, 0.5f); fx.star(x, 1.2f, z, Col(1f, 1f, 1f), 3 + e.power.toFloat() * 6) }
+            is GameEvent.Glance -> {
+                // sparks the colour of what was hit (a wake's colour, or the deck's light for a wall)
+                val c = if (e.by == "wall") Col.hex(s.arena?.tint ?: 0x31d8ff) else viewColour(e.by)
+                val x = e.x.toFloat(); val y = e.y.toFloat(); val z = e.z.toFloat(); val p = e.power.toFloat()
+                val v = (s.cycles.firstOrNull { it.id == e.id }?.v ?: 30.0).toFloat()
+                fx.spray(x, y, z, c, (10 + p * 40).toInt(), e.tx.toFloat(), e.tz.toFloat(), e.nx.toFloat(), e.nz.toFloat(), 6f + v * 0.35f, 0.25f + p * 0.5f, 0.42f)
+                if (p > 0.45f) fx.flash(x, y + 0.8f, z, c, 1.5f + p * 2.5f)
+            }
             is GameEvent.Scrape -> fx.burst(e.x.toFloat(), e.y.toFloat() + 0.3f, e.z.toFloat(), Col.hex(0xb8f6ff), 4, 5f, 0.3f, 0f, 0f, 0.35f)
             is GameEvent.PickupTaken -> {
                 val p = s.pickups.firstOrNull { it.id == e.id } ?: return
