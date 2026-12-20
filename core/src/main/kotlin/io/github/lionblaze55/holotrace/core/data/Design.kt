@@ -101,12 +101,6 @@ object DesignSchema {
     /** Emblems shown beside a rider's name. */
     val EMBLEMS = listOf("◆", "✦", "▲", "●", "✚", "☾", "⚡", "✿", "♠", "★", "⬢", "✶")
 
-    /** Keys that describe the cycle (stored in the save's "cycle" object). */
-    val CYCLE_KEYS: List<String> = listOf("chassis", "trailStyle") + COLOURS.keys + BODY_PARTS.map { it.key } + BODY_SLIDERS.map { it.key }
-
-    /** Keys that describe the rider (stored in the save's "rider" object). */
-    val RIDER_KEYS: List<String> = listOf("helmet", "emblem") + RIDER_PARTS.map { it.key } + RIDER_SLIDERS.map { it.key }
-
     /** Every option group by key. */
     val GROUPS: Map<String, OptionGroup> = (BODY_PARTS + RIDER_PARTS).associateBy { it.key }
 
@@ -162,12 +156,6 @@ class Design private constructor(private val v: Map<String, Any?>) {
     fun toJson(): JsonObject = JsonObject(v.mapValues { (_, x) ->
         when (x) { null -> JsonNull; is String -> JsonPrimitive(x); is Double -> JsonPrimitive(x); is Boolean -> JsonPrimitive(x); else -> JsonPrimitive(x.toString()) }
     })
-
-    /** The cycle half of the design (see [DesignSchema.CYCLE_KEYS]). */
-    fun cyclePart(): Map<String, Any?> = DesignSchema.CYCLE_KEYS.associateWith { v[it] }
-
-    /** The rider half of the design (see [DesignSchema.RIDER_KEYS]). */
-    fun riderPart(): Map<String, Any?> = DesignSchema.RIDER_KEYS.associateWith { v[it] }
 
     override fun equals(other: Any?): Boolean = other is Design && other.v == v
     override fun hashCode(): Int = v.hashCode()

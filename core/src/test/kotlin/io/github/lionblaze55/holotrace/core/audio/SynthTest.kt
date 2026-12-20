@@ -1,3 +1,7 @@
+/*
+ * The synthesiser: every sound and the music are audible, don't clip, render faster than real
+ * time, and it's silent when nothing is playing.
+ */
 package io.github.lionblaze55.holotrace.core.audio
 
 import org.junit.Assert.assertTrue

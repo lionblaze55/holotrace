@@ -82,6 +82,7 @@ class ControlsView(ctx: Context, private val tilt: Tilt, private val haptics: Ha
     private var steerId = -1; private var sx = 0f; private var sy = 0f; private var cur = 0f
     private var sliderId = -1
     private val brakeIds = HashSet<Int>(); private val boostIds = HashSet<Int>(); private val leftIds = HashSet<Int>(); private val rightIds = HashSet<Int>()
+    /** A finger on the turning side that might become a sideways swipe (a sharp turn). [zone] is true if it started in the swipe area. */
     private class Swipe(var x: Float, var y: Float, var t: Long, var done: Boolean = false, val zone: Boolean)
     private val swipes = HashMap<Int, Swipe>()
     private var flashBtn = ""; private var flashUntil = 0L
@@ -133,6 +134,7 @@ class ControlsView(ctx: Context, private val tilt: Tilt, private val haptics: Ha
         hintUntil = System.currentTimeMillis() + 6000
     }
 
+    /** Counts the fingers on each button into the held flags the next [poll] reads. */
     private fun sync() { brakeHeld = brakeIds.size; boostHeld = boostIds.size; leftHeld = leftIds.size; rightHeld = rightIds.size }
 
     // ------------------------------------------------------------------ layout
@@ -141,6 +143,8 @@ class ControlsView(ctx: Context, private val tilt: Tilt, private val haptics: Ha
     private val ex get() = 22 * dp
     /** A round button: centre and radius. */
     private class Btn(val x: Float, val y: Float, val r: Float) { fun hit(px: Float, py: Float, slack: Float = 1.15f) = hypot(px - x, py - y) < r * slack }
+    // Where each on-screen control sits, in pixels. Buttons are scaled by Settings > Button size
+    // ([bs]) and swap sides with the left-handed layout ([side]).
     private fun side(xFromRight: Float, w: Float) = if (settings.mirror) xFromRight + w / 2 else width - xFromRight - w / 2
     private fun jumpBtn() = bs.let { b -> Btn(side(ex, 108 * b), height - ex - 54 * b, 54 * b) }
     private fun boostBtn() = bs.let { b -> Btn(side(ex + 120 * b, 84 * b), height - ex - 6 * dp - 42 * b, 42 * b) }
@@ -171,8 +175,10 @@ class ControlsView(ctx: Context, private val tilt: Tilt, private val haptics: Ha
         return true
     }
 
+    /** Flashes button [name] and buzzes, for a press that registered. */
     private fun tap(name: String) { flashBtn = name; flashUntil = System.currentTimeMillis() + 120; haptics.buzz(15) }
 
+    /** A finger [id] touched down at (x, y): a button, the steering side or the throttle slider. */
     private fun down(id: Int, x: Float, y: Float, t: Long) {
         val s = settings
         if (pauseRect().contains(x, y)) { onPause(); return }
@@ -199,6 +205,7 @@ class ControlsView(ctx: Context, private val tilt: Tilt, private val haptics: Ha
         if (s.speed == "auto") brakeIds += id
     }
 
+    /** Finger [id] moved: steering drags, the joystick, the throttle slider and swipe detection. */
     private fun move(id: Int, x: Float, y: Float, t: Long) {
         val s = settings
         if (id == sliderId) { slide(y); return }
@@ -231,12 +238,14 @@ class ControlsView(ctx: Context, private val tilt: Tilt, private val haptics: Ha
     }
     private var sy0 = 0f
 
+    /** Finger [id] lifted: lets go of whatever it held. */
     private fun up(id: Int) {
         if (id == sliderId) sliderId = -1
         if (id == steerId) { steerId = -1; steerNow = 0.0; stickThr = 0.0; cur = 0f }
         brakeIds -= id; boostIds -= id; leftIds -= id; rightIds -= id; swipes -= id
     }
 
+    /** Sets the throttle from a finger at height [y] on the slider. */
     private fun slide(y: Float) {
         val r = sliderRect()
         var v = 1 - 2 * (y - r.top) / r.height(); v = v.coerceIn(-1f, 1f); if (abs(v) < 0.1f) v = 0f
@@ -279,6 +288,7 @@ class ControlsView(ctx: Context, private val tilt: Tilt, private val haptics: Ha
     private val cyan = Color.rgb(49, 216, 255)
     private val orange = Color.rgb(255, 122, 26)
 
+    /** Draws one round button, lit while [on], with an optional charge ring ([ring] 0..1). */
     private fun button(c: Canvas, b: Btn, label: String, on: Boolean, size: Float = 12f, ring: Float = -1f, ringColor: Int = 0) {
         fill.shader = RadialGradient(b.x, b.y, b.r, Color.argb(if (on) 200 else 140, 10, 26, 48), Color.argb(if (on) 220 else 166, 3, 9, 20), Shader.TileMode.CLAMP)
         c.drawCircle(b.x, b.y, b.r, fill); fill.shader = null
@@ -291,6 +301,7 @@ class ControlsView(ctx: Context, private val tilt: Tilt, private val haptics: Ha
         text.textSize = size * dp; c.drawText(label, b.x, b.y + size * dp * 0.36f, text)
     }
 
+    /** Draws the touch controls for the current steering and speed settings. */
     override fun onDraw(c: Canvas) {
         if (!active) return
         val s = settings; val now = System.currentTimeMillis()

@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.5.0
+
+- **The map vote shows every map in the pool**, in a grid of smaller cards that scrolls. When it
+  opens, the list sweeps up from the end so you see every map and know it scrolls. With more maps
+  to look through, the vote runs a little longer (up to 30 seconds).
+- **Code tidy-up.** The match code is split into the match itself, what you can hit, and the bots;
+  leftovers from the old armor plates and cycle prices are gone; every file is commented.
+
 ## 2.4.0
 
 - **Every cycle is free.** The Razor, Drift, Glaive and Comet no longer cost credits or need the

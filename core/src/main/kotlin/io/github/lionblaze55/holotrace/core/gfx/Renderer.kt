@@ -106,8 +106,6 @@ class Renderer(private val gl: Gl, var quality: Quality) {
         var key: String? = null
         var t = 0f
         var pop = 0f
-        /** Fixed heading, or null to turn slowly. */
-        var fixed: Float? = null
         var side = 0f
         val arc = GpuMesh(gl, listOf(Attr.POS to 3, Attr.NRM to 3), io.github.lionblaze55.holotrace.core.gfx.geom.Prims.torus(6.4f, 0.03f, 4, 96, (PI * 0.6).toFloat()).let { GpuMesh.interleave(it.pos to 3, it.nrm to 3) }, null)
     }
@@ -142,12 +140,9 @@ class Renderer(private val gl: Gl, var quality: Quality) {
         val key = d.toJson().toString()
         if (s.key != key) { s.view?.delete(); s.view = View("showroom", d, false); s.key = key; s.pop = 0f }
     }
-    /** Turns the showroom cycle to a fixed heading (radians), or back to turning slowly (null). */
-    fun setShowroomAngle(a: Float?) { showroom?.fixed = a }
     /** Shifts the showroom cycle aside (-1..1) to make room for a side panel. */
     fun setShowroomSide(side: Float) { showroom?.side = side }
     fun exitShowroom() { showroom?.let { it.view?.delete(); it.venue.delete(); it.arc.delete() }; showroom = null }
-    val showroomActive get() = showroom != null
 
     // ------------------------------------------------------------------ events
 
@@ -186,10 +181,6 @@ class Renderer(private val gl: Gl, var quality: Quality) {
             is GameEvent.Collapse -> { trailEpoch++; fx.ring(e.x.toFloat(), 0f, e.z.toFloat(), Col.hex(0xff7a1a), e.r.toFloat(), 0.6f); fx.flash(e.x.toFloat(), 1f, e.z.toFloat(), Col.hex(0xffb070), 30f) }
             is GameEvent.Round -> { trailEpoch++; if (e.r > 1) introRez = false }
             is GameEvent.ShieldHit -> cyc(e.id)?.let { fx.flash(it.x.toFloat(), it.y.toFloat() + 1, it.z.toFloat(), Col.hex(0x5ab8ff), 8f) }
-            is GameEvent.ArmorHit -> cyc(e.id)?.let {
-                val x = it.x.toFloat(); val y = it.y.toFloat(); val z = it.z.toFloat(); val c = Col.hex(0xcfd6ff)
-                fx.star(x, y + 1, z, c, 9f); fx.flash(x, y + 1, z, Col(1f, 1f, 1f), 7f); fx.burst(x, y + 0.8f, z, c, 26, 10f, 0.6f, 0f, 0f, 0.6f)
-            }
             is GameEvent.Land -> cyc(e.id)?.let { val c = viewColour(e.id); fx.ring(it.x.toFloat(), it.y.toFloat(), it.z.toFloat(), c, 4f, 0.28f); fx.burst(it.x.toFloat(), it.y.toFloat() + 0.1f, it.z.toFloat(), c, 6, 5f, 0.25f, 0f, 0f, 0.3f) }
             is GameEvent.Snap -> cyc(e.id)?.let { fx.ring(it.x.toFloat(), it.y.toFloat(), it.z.toFloat(), viewColour(e.id), 2.6f, 0.22f) }
             is GameEvent.Jump -> cyc(e.id)?.let { fx.ring(it.x.toFloat(), it.y.toFloat(), it.z.toFloat(), viewColour(e.id), 3f, 0.35f) }
@@ -483,7 +474,7 @@ class Renderer(private val gl: Gl, var quality: Quality) {
         val vw = sr.view
         if (vw != null) {
             vw.anim.step(sin(time * 0.7f) * 0.25f, 6f, false, 0f, false, dt, time)
-            val heading = -(sr.fixed ?: (sr.t * 0.4f + 0.6f))
+            val heading = -(sr.t * 0.4f + 0.6f)
             val sc0 = easeBack(sr.pop)
             vw.pose.set(0f, 0f, 0f, heading, sc0, 1f, vw.anim, vw.gpu.model)
             vw.visible = true; vw.scale = sc0; vw.shadowY = 0.04f; vw.shadowAlpha = 0.85f; vw.shadowScale = 1f; vw.ink = true; vw.under = true; vw.ghost = false

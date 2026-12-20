@@ -101,7 +101,7 @@ class ClientWorld(val cfg: MatchConfig, val localId: String) : SceneState {
                 c.finished = fl and 16 != 0; c.dissolve = fl and 32 != 0; c.air = fl and 64 != 0
                 c.boost = a.d(7); c.steer = a.d(8); c.lpx = a.d(9); c.lpz = a.d(10); c.lpy = a.d(11); c.segN = a.i(12); c.lap = a.i(13); c.dist = a.d(14)
                 c.jumpT = a.d(15); c.phaseT = a.d(16); c.invulnT = a.d(17); c.surgeT = a.d(18); c.item = Snapshots.item(a.i(19)); c.roundWins = a.i(20); c.kills = a.i(21)
-                c.longT = a.d(22); c.place = a.i(23); c.kx = a.d(24); c.kz = a.d(25); c.armor = a.i(26); c.vy = a.d(27); c.deaths = a.i(28); c.finishT = a.d(29)
+                c.longT = a.d(22); c.place = a.i(23); c.kx = a.d(24); c.kz = a.d(25); c.vy = a.d(26); c.deaths = a.i(27); c.finishT = a.d(28)
                 val hst = history.getValue(c.id)
                 hst.addLast(Sample(now, a.d(1), a.d(2), a.d(3), a.d(4))); while (hst.size > 30) hst.removeFirst()
             }

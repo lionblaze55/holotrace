@@ -47,8 +47,6 @@ data class HudFrame(
     val speed: Int = 0,
     /** Boost charge 0..1. */
     val charge: Float = 0f,
-    /** Armor plates left and the most this cycle carries. */
-    val armor: Int = 0, val plates: Int = 0,
     /** Throttle -1..1 (shown in throttle mode). */
     val thr: Float = 0f,
     val item: String? = null, val itemColor: Int = 0,

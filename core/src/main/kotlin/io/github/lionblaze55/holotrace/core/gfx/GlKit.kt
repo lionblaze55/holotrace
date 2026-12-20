@@ -57,7 +57,6 @@ class Program(private val gl: Gl, val name: String, vs: String, fs: String) {
     fun use() = gl.useProgram(id)
     fun f1(u: String, v: Float) { val l = loc(u); if (l >= 0) gl.uniform1f(l, v) }
     fun i1(u: String, v: Int) { val l = loc(u); if (l >= 0) gl.uniform1i(l, v) }
-    fun f2(u: String, a: Float, b: Float) { val l = loc(u); if (l >= 0) gl.uniform2f(l, a, b) }
     fun f3(u: String, a: Float, b: Float, c: Float) { val l = loc(u); if (l >= 0) gl.uniform3f(l, a, b, c) }
     fun rgb(u: String, rgb: Int, k: Float = 1f) = f3(u, ((rgb shr 16) and 255) / 255f * k, ((rgb shr 8) and 255) / 255f * k, (rgb and 255) / 255f * k)
     fun f4(u: String, a: Float, b: Float, c: Float, d: Float) { val l = loc(u); if (l >= 0) gl.uniform4f(l, a, b, c, d) }
@@ -151,5 +150,3 @@ object Tex {
 
 /** Uploads a vec3 array uniform (such as a cycle's palette). */
 fun Program.v3(gl: Gl, u: String, v: FloatArray) { val l = loc(u); if (l >= 0) gl.uniform3fv(l, v.size / 3, v) }
-/** Uploads a vec4 array uniform. */
-fun Program.v4(gl: Gl, u: String, v: FloatArray, count: Int = v.size / 4) { val l = loc(u); if (l >= 0) gl.uniform4fv(l, count, v) }

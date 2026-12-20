@@ -10,6 +10,7 @@
 package io.github.lionblaze55.holotrace.ui
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
@@ -20,10 +21,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -35,7 +32,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -44,13 +40,14 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
@@ -60,7 +57,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -107,17 +103,17 @@ fun MapVoteView(
 
     Box(Modifier.fillMaxSize().background(Color(0xF0030814)).clickable(remember { MutableInteractionSource() }, null) {}) {
         GridBackdrop()
-        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 22.dp, vertical = 12.dp)) {
+        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 18.dp, vertical = 8.dp)) {
             // header: title, pool and votes in, countdown
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(
                         when (stage) { VoteStage.VOTING -> "VOTE FOR THE MAP"; VoteStage.SPINNING -> "IT'S A TIE"; VoteStage.LANDED -> "NEXT MAP" },
-                        style = Holo.heading.copy(fontSize = 22.sp, color = if (stage == VoteStage.SPINNING) Holo.orange else Holo.text),
+                        style = Holo.heading.copy(fontSize = 19.sp, color = if (stage == VoteStage.SPINNING) Holo.orange else Holo.text),
                     )
                     val pool = poolLabel.uppercase() + " · " + (if (v.race) "SKYWAYS" else "ARENAS")
                     val sub = when (stage) {
-                        VoteStage.VOTING -> "$pool · ${v.votes.size} of ${v.voters.size} voted" + if (!canVote && !v.over) " · you'll ride the one they pick" else ""
+                        VoteStage.VOTING -> "$pool · ${v.cands.size} maps · ${v.votes.size} of ${v.voters.size} voted" + if (!canVote && !v.over) " · you'll ride the one they pick" else ""
                         VoteStage.SPINNING -> "Breaking the tie…"
                         VoteStage.LANDED -> (maps.getOrNull(lit)?.name ?: "") + " · loading"
                     }
@@ -129,15 +125,26 @@ fun MapVoteView(
             Box(Modifier.padding(top = 6.dp, bottom = 4.dp).fillMaxWidth().height(3.dp).background(Color(0x22FFFFFF))) {
                 if (stage == VoteStage.VOTING) Box(Modifier.fillMaxWidth(frac).height(3.dp).background(Brush.horizontalGradient(listOf(Holo.cyan, Holo.orange))))
             }
-            // the cards: two columns on a wide screen, one on a narrow one, scrolling down if they
-            // don't all fit (the tie spinner scrolls to whichever card is lit)
+            // the cards: as many small columns as fit, scrolling down through the rest of the pool
+            // (the tie spinner scrolls to whichever card is lit)
             BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.TopCenter) {
-                val cols = if (maxWidth >= 560.dp) 2 else 1
+                val cols = (maxWidth / 150.dp).toInt().coerceIn(2, 7)
+                val scroll = rememberScrollState()
+                // On opening, the list starts at its end and sweeps quickly back up to the top,
+                // slowing as it arrives: a glimpse of every map, and a hint that it scrolls.
+                // Touching the list stops the sweep.
+                LaunchedEffect(v.cands) {
+                    withFrameMillis { }                                   // let the list measure first
+                    if (scroll.maxValue > 0) {
+                        scroll.scrollTo(scroll.maxValue)
+                        scroll.animateScrollTo(0, tween((700 + scroll.maxValue / 3).coerceAtMost(1800), easing = CubicBezierEasing(0.15f, 0.7f, 0.3f, 1f)))
+                    }
+                }
                 Column(
-                    Modifier.widthIn(max = 920.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 8.dp),
+                    Modifier.widthIn(max = 1100.dp).fillMaxWidth().verticalScroll(scroll).padding(horizontal = 8.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    v.cands.indices.chunked(cols).forEach { row -> Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    v.cands.indices.chunked(cols).forEach { row -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         for (i in row) {
                         val id = v.cands[i]
                         val m = maps.getOrNull(i)
@@ -188,13 +195,13 @@ private fun GridBackdrop() {
 @Composable
 private fun Countdown(secs: Int, frac: Float) {
     val warn = secs <= 5
-    Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(42.dp), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val w = 3.dp.toPx()
             drawArc(Color(0x22FFFFFF), 0f, 360f, false, style = Stroke(w))
             drawArc(if (warn) Holo.orange else Holo.cyan, -90f, 360f * frac, false, style = Stroke(w, cap = StrokeCap.Round))
         }
-        Text("$secs", style = Holo.heading.copy(fontSize = 18.sp, color = if (warn) Holo.orange else Holo.text))
+        Text("$secs", style = Holo.heading.copy(fontSize = 15.sp, color = if (warn) Holo.orange else Holo.text))
     }
 }
 
@@ -206,9 +213,9 @@ private fun MapCard(
     votes: Int, voters: List<String>, mine: Boolean, lit: Boolean, tieCandidate: Boolean, stage: VoteStage,
     enabled: Boolean, modifier: Modifier, onClick: () -> Unit,
 ) {
-    // slide up and fade in, one card after another
+    // slide up and fade in, one card after another (quickly, with a big pool)
     val enter = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { delay(90L * index); enter.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessLow)) }
+    LaunchedEffect(Unit) { delay(20L * (index % 6)); enter.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessLow)) }
     val landed = stage == VoteStage.LANDED
     val scale by animateFloatAsState(
         when { landed && lit -> 1.07f; landed -> 0.93f; lit -> 1.04f; mine && stage == VoteStage.VOTING -> 1.03f; else -> 1f },
@@ -227,7 +234,7 @@ private fun MapCard(
     val seen = remember { BringIntoViewRequester() }
     LaunchedEffect(lit) { if (lit) seen.bringIntoView() }
 
-    Row(
+    Column(
         modifier
             .bringIntoViewRequester(seen)
             .graphicsLayer { alpha = enter.value * fade; translationY = (1f - enter.value) * 60.dp.toPx(); scaleX = scale; scaleY = scale }
@@ -236,28 +243,28 @@ private fun MapCard(
                 if (glow.alpha > 0f) for (k in 1..10) {
                     val g = k * 1.3f * density
                     val f = 1f - k / 11f
-                    drawPath(cutOutline(size.width, size.height, 14f * 2.6f * density, g), glow.copy(alpha = glow.alpha * f * f), style = Stroke(1.5f * density))
+                    drawPath(cutOutline(size.width, size.height, 10f * 2.6f * density, g), glow.copy(alpha = glow.alpha * f * f), style = Stroke(1.5f * density))
                 }
             }
-            .background(Holo.panel, cutShape(14.dp))
-            .border(if (frame.alpha > 0.5f) 2.dp else 1.dp, frame, cutShape(14.dp))
+            .background(Holo.panel, cutShape(10.dp))
+            .border(if (frame.alpha > 0.5f) 2.dp else 1.dp, frame, cutShape(10.dp))
             .clickable(remember { MutableInteractionSource() }, null, enabled = enabled) { onClick() }
-            .padding(10.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(7.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        MapPreviewView(preview, tint, race, highlight = lit || mine, modifier = Modifier.weight(0.4f).aspectRatio(1.55f))
-        Column(Modifier.weight(0.6f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Text(name.uppercase(), style = Holo.heading.copy(fontSize = 16.sp, lineHeight = 19.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
-        if (mapSize != null) SizeChip(mapSize)
-        // votes: a pip per vote and the voters' names
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            repeat(votes.coerceAtMost(8)) { Box(Modifier.size(9.dp, 9.dp).background(if (mine) Holo.cyan else tint, cutShape(3.dp))) }
-            if (votes == 0) Text("No votes", style = Holo.hint.copy(fontSize = 11.sp))
+        // the drawing, with the size in its corner
+        Box(Modifier.fillMaxWidth().aspectRatio(2.1f)) {
+            MapPreviewView(preview, tint, race, highlight = lit || mine, modifier = Modifier.fillMaxSize())
+            if (mapSize != null) Box(Modifier.align(Alignment.TopStart).padding(4.dp)) { SizeChip(mapSize) }
         }
-        if (voters.isNotEmpty()) Text(
-            voters.take(3).joinToString(", ") + if (voters.size > 3) " +${voters.size - 3}" else "",
-            style = Holo.hint.copy(fontSize = 11.sp), maxLines = 2, overflow = TextOverflow.Ellipsis,
-        )
+        Text(name.uppercase(), style = Holo.heading.copy(fontSize = 12.sp, lineHeight = 14.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        // votes: a pip per vote and who cast them
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            repeat(votes.coerceAtMost(8)) { Box(Modifier.size(8.dp, 8.dp).background(if (mine) Holo.cyan else tint, cutShape(2.dp))) }
+            Text(
+                if (voters.isEmpty()) "No votes" else voters.take(2).joinToString(", ") + if (voters.size > 2) " +${voters.size - 2}" else "",
+                style = Holo.hint.copy(fontSize = 10.sp), maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
@@ -268,8 +275,8 @@ private fun SizeChip(size: MapSize) {
     val c = when (size) { MapSize.SMALL -> Holo.good; MapSize.MEDIUM -> Holo.cyan; MapSize.LARGE -> Holo.orange }
     Text(
         size.label.uppercase(),
-        style = Holo.label.copy(fontSize = 9.sp, letterSpacing = 1.4.sp, color = c),
-        modifier = Modifier.border(1.dp, c.copy(alpha = 0.6f), cutShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
+        style = Holo.label.copy(fontSize = 8.sp, letterSpacing = 1.2.sp, color = c),
+        modifier = Modifier.background(Color(0xD9020A16), cutShape(3.dp)).border(1.dp, c.copy(alpha = 0.6f), cutShape(3.dp)).padding(horizontal = 5.dp, vertical = 1.dp),
     )
 }
 

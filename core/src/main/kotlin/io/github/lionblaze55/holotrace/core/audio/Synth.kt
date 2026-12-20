@@ -118,10 +118,6 @@ class Synth(val rate: Int) {
     }
     fun scrape() = queue { noise(0.09f, 0.07f, 3000f, 2200f, q = 5f); tone(Wave.SQUARE, 3100f, 0.03f, peak = 0.02f, bus = Bus.DIGI) }
     fun shield() = queue { fm(1200f, 1.5f, 3f, 0.35f, to = 500f, peak = 0.16f, room = 0.4f) }
-    fun armor() = queue {
-        fm(320f, 2.76f, 5f, 0.4f, to = 150f, peak = 0.24f, room = 0.3f); tone(Wave.SQUARE, 1500f, 0.12f, to = 200f, peak = 0.1f, bus = Bus.DIGI)
-        noise(0.15f, 0.22f, 3500f, 600f, q = 1f); tone(Wave.SINE, 100f, 0.2f, to = 40f, peak = 0.3f)
-    }
     /**
      * A rider derezzing, [near] 0..1 for how close it was: no explosion, the signal just breaks up.
      * A stepped fall through the bit-crusher, a scatter of blips as the voxels drop, a soft thud.

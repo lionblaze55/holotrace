@@ -50,14 +50,6 @@ object Mat4 {
         return m
     }
 
-    /** An orthographic projection onto the pixel rectangle 0..w, 0..h (y down), for the HUD. */
-    fun ortho2d(m: FloatArray, w: Float, h: Float): FloatArray {
-        m.fill(0f)
-        m[0] = 2f / w; m[5] = -2f / h; m[10] = -1f
-        m[12] = -1f; m[13] = 1f; m[15] = 1f
-        return m
-    }
-
     /** A view matrix for a camera at (ex, ey, ez) looking at (tx, ty, tz) with world up +y, rolled by [roll] radians. */
     fun lookAt(m: FloatArray, ex: Float, ey: Float, ez: Float, tx: Float, ty: Float, tz: Float, roll: Float = 0f): FloatArray {
         // forward

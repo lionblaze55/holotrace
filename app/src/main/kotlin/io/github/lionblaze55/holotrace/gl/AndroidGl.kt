@@ -42,12 +42,10 @@ class AndroidGl : Gl {
     override fun getUniformLocation(program: Int, name: String) = GLES30.glGetUniformLocation(program, name)
     override fun uniform1i(loc: Int, v: Int) = GLES30.glUniform1i(loc, v)
     override fun uniform1f(loc: Int, v: Float) = GLES30.glUniform1f(loc, v)
-    override fun uniform2f(loc: Int, a: Float, b: Float) = GLES30.glUniform2f(loc, a, b)
     override fun uniform3f(loc: Int, a: Float, b: Float, c: Float) = GLES30.glUniform3f(loc, a, b, c)
     override fun uniform4f(loc: Int, a: Float, b: Float, c: Float, d: Float) = GLES30.glUniform4f(loc, a, b, c, d)
     override fun uniformMatrix4fv(loc: Int, m: FloatArray) = GLES30.glUniformMatrix4fv(loc, 1, false, m, 0)
     override fun uniform3fv(loc: Int, count: Int, v: FloatArray) = GLES30.glUniform3fv(loc, count, v, 0)
-    override fun uniform4fv(loc: Int, count: Int, v: FloatArray) = GLES30.glUniform4fv(loc, count, v, 0)
 
     override fun genBuffer() = gen { GLES30.glGenBuffers(1, it, 0) }
     override fun bindBuffer(target: Int, buffer: Int) = GLES30.glBindBuffer(target, buffer)

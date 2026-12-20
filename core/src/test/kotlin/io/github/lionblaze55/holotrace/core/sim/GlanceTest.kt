@@ -35,7 +35,7 @@ class GlanceTest {
         while (x < 90) { x += 1.6; g.pushSeg(w, x, 0.0, 0.0) }
         // the rider, heading +x and into it from the -z side
         val r = g.cycle("r")!!; val a = Math.toRadians(deg)
-        r.h = a; r.armor = 0; r.shield = false; r.invulnT = 0.0; r.phaseT = 0.0
+        r.h = a; r.shield = false; r.invulnT = 0.0; r.phaseT = 0.0
         r.z = -start; r.x = -60.0; r.px = r.x; r.pz = r.z; r.lpx = r.x; r.lpz = r.z
         r.emitting = false
         var bounced = -1
@@ -111,7 +111,7 @@ class GlanceTest {
             r.x = -5.0 - rnd.nextDouble() * 25; r.z = 5.0 + rnd.nextDouble() * 25
             val aim = Math.atan2(-r.z + (rnd.nextDouble() - 0.5) * 12, -r.x + (rnd.nextDouble() - 0.5) * 12)
             r.h = aim; r.px = r.x; r.pz = r.z; r.lpx = r.x; r.lpz = r.z
-            r.armor = 0; r.shield = false; r.invulnT = 0.0; r.phaseT = 0.0
+            r.shield = false; r.invulnT = 0.0; r.phaseT = 0.0
             val frac = 0.2 + rnd.nextDouble() * 1.0
             for (k in 0 until 150) {
                 r.v = r.stats.vmax * frac

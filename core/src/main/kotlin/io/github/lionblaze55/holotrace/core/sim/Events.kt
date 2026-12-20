@@ -51,8 +51,6 @@ sealed interface GameEvent {
     data class Finish(val id: String, val place: Int) : GameEvent
     /** An Aegis shield absorbed a hit. */
     data class ShieldHit(val id: String) : GameEvent
-    /** An armor plate absorbed a hit; [left] plates remain. */
-    data class ArmorHit(val id: String, val left: Int) : GameEvent
     /** A pickup appeared. */
     data class PickupSpawned(val id: Int, val type: String, val x: Double, val z: Double, val y: Double) : GameEvent
     /** Cycle [by] picked up pickup [id] of [type]. */

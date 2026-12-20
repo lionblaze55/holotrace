@@ -87,12 +87,11 @@ data class TrailLength(val id: String, val name: String, val len: Double)
  * @property vmax top speed in m/s before boosting.
  * @property accel acceleration in m/s per second.
  * @property turn turning rate in radians per second at full lock.
- * @property plates how many hits on a wall its armor absorbs (0, 1 or 2).
  * @property boostRefill how fast the boost bar refills, as a multiple of normal.
  * @property mass weight in a ram.
  */
 data class Stats(
-    val speed: Int, val dex: Int, val armor: Int, val plates: Int,
+    val speed: Int, val dex: Int, val armor: Int,
     val vmax: Double, val accel: Double, val turn: Double, val boostCap: Double, val mass: Double,
     val boostRefill: Double = 1.0,
 )
@@ -114,9 +113,6 @@ object Rules {
         TrailLength("long", "Long", 640.0), TrailLength("endless", "Endless", 99999.0),
     )
 
-    /** Armor plates no longer absorb hits (armor makes glancing more forgiving instead); always 0. */
-    @Suppress("UNUSED_PARAMETER") fun platesFor(armor: Int): Int = 0
-
     /**
      * A cycle's driving numbers.
      * @param stock true in "stock" lobbies, where garage tuning is ignored so everyone rides the same.
@@ -127,7 +123,7 @@ object Rules {
         val t = if (stock || tune == null) Tune() else tune.sanitized()
         val armor = (c.armor + t.struts).coerceIn(1, 10)
         return Stats(
-            speed = c.speed, dex = c.dex, armor = armor, plates = platesFor(armor),
+            speed = c.speed, dex = c.dex, armor = armor,
             // gearing trades acceleration for top speed; quick steering costs a little top speed
             vmax = (37 + c.speed * 1.5 + t.engine * 1.6 - t.gyro * 0.7) * mul,
             // plating is weight: it slows acceleration and turning a little
@@ -161,6 +157,4 @@ object Pickups {
     /** What can appear on race tracks (surge twice, so it's the most common). */
     val RACE = listOf("surge", "phase", "aegis", "surge")
 
-    /** Item ids in network order; index 0 means "no item". */
-    val NET_ORDER = listOf(null, "surge", "phase", "aegis", "collapse", "longwake")
 }

@@ -35,12 +35,6 @@ fun lerp(a: Double, b: Double, t: Double): Double = a + (b - a) * t
 /** Linear blend from [a] to [b] by [t] (0 gives a, 1 gives b). */
 fun lerp(a: Float, b: Float, t: Float): Float = a + (b - a) * t
 
-/** The smooth 0..1 ramp used for easing: flat at both ends, steepest in the middle. */
-fun smooth01(t: Double): Double { val c = clamp(t, 0.0, 1.0); return c * c * (3 - 2 * c) }
-
-/** Sign of [v] as -1, 0 or 1. */
-fun sgn(v: Double): Double = if (v > 0) 1.0 else if (v < 0) -1.0 else 0.0
-
 /** True if [a] and [b] differ by less than [eps]. */
 fun near(a: Double, b: Double, eps: Double = 1e-9): Boolean = abs(a - b) < eps
 

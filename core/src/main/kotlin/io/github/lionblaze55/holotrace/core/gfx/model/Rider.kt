@@ -54,7 +54,9 @@ fun riderModel(ch: ChassisModel, d: Design): RiderModel {
     return riderCache.get(key) { buildRider(ch, d, key) }
 }
 
+/** The point [t] of the way from [p] to [q]. */
 private fun mid(p: FloatArray, q: FloatArray, t: Float) = f(p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t)
+/** [a] with [rest] appended. */
 private fun join(a: FloatArray, vararg rest: Float) = a + rest
 
 /** The result of [ik]: the joint (knee or elbow) and where the limb ends. */
@@ -78,6 +80,7 @@ private fun perp(p: FloatArray, q: FloatArray, sign: Float): FloatArray {
     return f(-dy / l * sign, dx / l * sign)
 }
 
+/** Builds the rider for design [o] sitting on chassis [ch]: suit, armour pieces, helmet and visor. [key] identifies it in the cache. */
 private fun buildRider(ch: ChassisModel, o: Design, key: String): RiderModel {
     val b = o.slider("bulk").toFloat(); val sc = RIDER_SCALE * o.slider("height").toFloat()
     val s0 = ch.seat

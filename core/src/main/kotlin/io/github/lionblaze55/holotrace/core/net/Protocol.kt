@@ -63,7 +63,10 @@ object MsgType {
 
 /** Small helpers for reading loosely typed JSON. */
 object J {
+    /** [s] as a JSON object, or null if it isn't one. */
     fun parse(s: String): JsonObject? = try { Json.parseToJsonElement(s) as? JsonObject } catch (e: Exception) { null }
+    // Fields read with a fallback instead of throwing, since messages come from other phones:
+    // s string, i int, d double, b boolean; on arrays, by index.
     fun JsonObject.s(k: String): String? = (this[k] as? JsonPrimitive)?.takeIf { it !is JsonNull }?.content
     fun JsonObject.i(k: String, d: Int = 0): Int = (this[k] as? JsonPrimitive)?.intOrNull ?: (this[k] as? JsonPrimitive)?.doubleOrNull?.toInt() ?: d
     fun JsonObject.d(k: String, d: Double = 0.0): Double = (this[k] as? JsonPrimitive)?.doubleOrNull ?: d
@@ -77,12 +80,14 @@ object J {
 
 /** Encoding of lobbies, tunes, match setups and controls. */
 object Codec {
+    /** A rider's tuning, both ways. Values out of range are clamped. */
     fun tune(t: Tune) = buildJsonObject { put("engine", t.engine); put("gyro", t.gyro); put("struts", t.struts); put("cap", t.cap) }
     fun tune(o: JsonObject?): Tune {
         fun f(k: String) = ((o?.get(k) as? JsonPrimitive)?.intOrNull ?: 0).coerceIn(Tune.MIN, Tune.MAX)
         return Tune(f("engine"), f("gyro"), f("struts"), f("cap"))
     }
 
+    /** The lobby, both ways: settings, people and bots. */
     fun lobby(l: Lobby): JsonObject = buildJsonObject {
         put("mode", l.mode.name); put("map", l.map); put("time", l.time); put("target", l.target); put("laps", l.laps)
         put("trailLen", l.trailLen); put("trailEndless", l.trailEndless); put("speed", l.speed); put("pickups", l.pickups)
@@ -109,6 +114,7 @@ object Codec {
     }
 
     /** Everything a rider needs to set up the host's match locally. */
+    /** A match setup (sent with "start"), both ways. */
     fun config(c: MatchConfig): JsonObject = buildJsonObject {
         put("mode", c.mode.name); put("map", c.map); put("seed", c.seed); put("trail", c.trail); c.trailLen?.let { put("trailLen", it) }
         put("laps", c.laps); put("pickups", c.pickups); put("stock", c.stock); put("speedMul", c.speedMul); put("target", c.target)
@@ -129,6 +135,7 @@ object Codec {
         )
     }
 
+    /** A rider's controls, both ways ([input] with [into] fills an existing Input to avoid garbage). */
     fun input(i: Input) = buildJsonObject {
         put("t", MsgType.IN); put("s", J.r(i.steer, 3)); put("b", i.boost); put("k", i.brake); put("h", J.r(i.thr, 2))
         put("j", i.jump); put("i", i.item); put("l", i.snapL); put("r", i.snapR)
@@ -144,6 +151,7 @@ object Codec {
 
 /** Events as JSON, so riders who joined hear and see the same things. */
 object Events {
+    /** A match event as JSON, for the snapshot it rides in; null for events riders don't need. */
     fun encode(e: GameEvent): JsonObject? = buildJsonObject {
         when (e) {
             is GameEvent.Countdown -> { put("k", "cd"); put("n", e.n) }
@@ -166,7 +174,6 @@ object Events {
             is GameEvent.Lap -> { put("k", "lap"); put("id", e.id); put("lap", e.lap) }
             is GameEvent.Finish -> { put("k", "fin"); put("id", e.id); put("p", e.place) }
             is GameEvent.ShieldHit -> { put("k", "shield"); put("id", e.id) }
-            is GameEvent.ArmorHit -> { put("k", "armor"); put("id", e.id); put("left", e.left) }
             is GameEvent.PickupSpawned -> { put("k", "pu+"); put("id", e.id); put("t", e.type); put("x", J.r(e.x, 2)); put("z", J.r(e.z, 2)); put("y", J.r(e.y, 2)) }
             is GameEvent.PickupTaken -> { put("k", "pu-"); put("id", e.id); put("by", e.by); put("t", e.type) }
             is GameEvent.PickupBack -> { put("k", "pu="); put("id", e.id) }
@@ -176,6 +183,7 @@ object Events {
         }
     }
 
+    /** An event back from JSON; null for anything unknown (a newer version's event, say). */
     fun decode(o: JsonObject): GameEvent? = with(J) {
         val id = o.s("id") ?: ""
         when (o.s("k")) {
@@ -190,7 +198,7 @@ object Events {
             "gl" -> GameEvent.Glance(id, o.s("by") ?: "wall", o.d("x"), o.d("z"), o.d("y"), o.d("nx"), o.d("nz"), o.d("tx"), o.d("tz"), o.d("p"))
             "scrape" -> GameEvent.Scrape(id, o.d("x"), o.d("z"), o.d("y"), o.d("sd"))
             "lap" -> GameEvent.Lap(id, o.i("lap")); "fin" -> GameEvent.Finish(id, o.i("p"))
-            "shield" -> GameEvent.ShieldHit(id); "armor" -> GameEvent.ArmorHit(id, o.i("left"))
+            "shield" -> GameEvent.ShieldHit(id)
             "pu+" -> GameEvent.PickupSpawned(o.i("id"), o.s("t") ?: "surge", o.d("x"), o.d("z"), o.d("y"))
             "pu-" -> GameEvent.PickupTaken(o.i("id"), o.s("by") ?: "", o.s("t") ?: "surge")
             "pu=" -> GameEvent.PickupBack(o.i("id"))
@@ -218,7 +226,7 @@ object Snapshots {
                 add(JsonPrimitive(q.id)); n(q.x, 2); n(q.z, 2); n(q.y, 2); n(q.h, 3); n(q.v, 1); add(JsonPrimitive(fl)); n(q.boost, 0); n(q.steer, 2)
                 n(q.lpx, 2); n(q.lpz, 2); n(q.lpy, 2); add(JsonPrimitive(q.segN)); add(JsonPrimitive(q.lap)); n(q.dist, 1); n(q.jumpT, 2); n(q.phaseT, 2); n(q.invulnT, 2)
                 n(q.surgeT, 2); add(JsonPrimitive(ITEMS.indexOf(q.item))); add(JsonPrimitive(q.roundWins)); add(JsonPrimitive(q.kills)); n(q.longT, 2); add(JsonPrimitive(q.place))
-                n(q.kx, 2); n(q.kz, 2); add(JsonPrimitive(q.armor)); n(q.vy, 1); add(JsonPrimitive(q.deaths)); add(JsonPrimitive(if (q.finished) J.r(q.finishT, 2) else 0.0))
+                n(q.kx, 2); n(q.kz, 2); n(q.vy, 1); add(JsonPrimitive(q.deaths)); add(JsonPrimitive(if (q.finished) J.r(q.finishT, 2) else 0.0))
             })
         })
         put("g", buildJsonObject {

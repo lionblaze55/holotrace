@@ -13,7 +13,6 @@ package io.github.lionblaze55.holotrace.core.data
 import io.github.lionblaze55.holotrace.core.sim.Track
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.random.Random
 
 /**
  * How big a map is.
@@ -87,19 +86,9 @@ object Maps {
         return all(race).filter { it.size == size }
     }
 
-    /**
-     * Up to [n] maps from [pool] to put to the vote. An arena and its variant are never both on
-     * offer, so every card is a different place.
-     */
-    fun candidates(race: Boolean, pool: String, n: Int = 4, rnd: Random = Random.Default): List<String> {
-        val out = ArrayList<MapInfo>()
-        for (m in pool(race, pool).shuffled(rnd)) {
-            if (out.size >= n) break
-            if (!race && out.any { Arenas.baseId(it.id) == Arenas.baseId(m.id) }) continue
-            out += m
-        }
-        return out.map { it.id }
-    }
+    /** Every map in [pool], to put to the vote: smallest first, then by name. */
+    fun candidates(race: Boolean, pool: String): List<String> =
+        pool(race, pool).sortedWith(compareBy({ it.size.ordinal }, { it.name })).map { it.id }
 
     /** The map drawn from above for its card. */
     fun preview(id: String, race: Boolean): MapPreview = if (race) trackPreview(Tracks.byId(id)) else arenaPreview(Arenas.byId(id))

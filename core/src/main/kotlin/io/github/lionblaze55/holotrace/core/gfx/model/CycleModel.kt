@@ -5,7 +5,6 @@ package io.github.lionblaze55.holotrace.core.gfx.model
 
 import io.github.lionblaze55.holotrace.core.data.Design
 import io.github.lionblaze55.holotrace.core.data.Paints
-import io.github.lionblaze55.holotrace.core.gfx.geom.Geo
 import io.github.lionblaze55.holotrace.core.gfx.geom.IndexedGeo
 
 /**

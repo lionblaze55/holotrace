@@ -15,18 +15,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.lionblaze55.holotrace.core.data.CampaignEvent
 import io.github.lionblaze55.holotrace.core.data.Design
+import io.github.lionblaze55.holotrace.core.data.Maps
 import io.github.lionblaze55.holotrace.core.match.BotSkill
 import io.github.lionblaze55.holotrace.core.match.Championship
 import io.github.lionblaze55.holotrace.core.match.Lobby
 import io.github.lionblaze55.holotrace.core.match.LobbyMode
 import io.github.lionblaze55.holotrace.core.match.LobbyPlayer
 import io.github.lionblaze55.holotrace.core.match.MapVote
-import io.github.lionblaze55.holotrace.core.match.TieSpin
-import io.github.lionblaze55.holotrace.core.data.Maps
 import io.github.lionblaze55.holotrace.core.match.Results
 import io.github.lionblaze55.holotrace.core.match.Reward
 import io.github.lionblaze55.holotrace.core.match.Rewards
 import io.github.lionblaze55.holotrace.core.match.Setup
+import io.github.lionblaze55.holotrace.core.match.TieSpin
 import io.github.lionblaze55.holotrace.core.net.ClientWorld
 import io.github.lionblaze55.holotrace.core.net.Codec
 import io.github.lionblaze55.holotrace.core.net.J.i
@@ -163,12 +163,12 @@ class Session(val kind: Kind, private val store: SaveStore, private val engine: 
     /** How long the result stays on screen before the match loads, after any tie spin. */
     private val revealMs = 1500L
 
-    /** Draws maps from the lobby's pool and opens the vote to every person in the room. */
+    /** Puts every map in the lobby's pool to the vote, for every person in the room. */
     private fun beginVote() {
         val race = lobby.mode == LobbyMode.RACE
         val cands = Maps.candidates(race, lobby.mapPool)
         if (cands.size <= 1) { cands.firstOrNull()?.let { m -> lobby = lobby.copy(map = m) }; startMatch(); return }
-        val v = MapVote(race, cands, lobby.players.map { it.id })
+        val v = MapVote(race, cands, lobby.players.map { it.id }, seconds = MapVote.secondsFor(cands.size))
         vote = v; voteEndsAt = SystemClock.elapsedRealtime() + v.seconds * 1000L
         sendVote()
         main.postDelayed(voteTick, 250)

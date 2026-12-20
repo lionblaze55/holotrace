@@ -79,8 +79,11 @@ data class MapVote(
     }
 
     companion object {
-        /** How long a vote runs, in seconds. */
+        /** How long a vote runs, in seconds (longer with lots of maps to look through, see [secondsFor]). */
         const val SECONDS = 15
+
+        /** How long a vote with [maps] maps runs: 15 s, plus a second for every map past four, up to 30 s. */
+        fun secondsFor(maps: Int): Int = (SECONDS + (maps - 4).coerceAtLeast(0)).coerceAtMost(30)
 
         /** Reads a "vote" message. */
         fun fromJson(o: JsonObject): MapVote {
@@ -112,7 +115,8 @@ object TieSpin {
      */
     fun hops(count: Int, winner: Int): List<Pair<Int, Long>> {
         if (count <= 1) return listOf(winner to 0L)
-        val n = BASE_HOPS + count
+        // a few more hops for a few more maps, but never so many it drags on
+        val n = BASE_HOPS + minOf(count, 4)
         // start where walking n-1 hops round the cards ends exactly on the winner
         val start = ((winner - (n - 1)) % count + count) % count
         var d = FIRST_MS

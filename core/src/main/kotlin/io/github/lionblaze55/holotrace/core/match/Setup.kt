@@ -5,12 +5,12 @@
 package io.github.lionblaze55.holotrace.core.match
 
 import io.github.lionblaze55.holotrace.core.data.Arenas
-import io.github.lionblaze55.holotrace.core.data.Maps
 import io.github.lionblaze55.holotrace.core.data.Campaign
 import io.github.lionblaze55.holotrace.core.data.CampaignEvent
 import io.github.lionblaze55.holotrace.core.data.Design
 import io.github.lionblaze55.holotrace.core.data.DesignSchema
 import io.github.lionblaze55.holotrace.core.data.Goal
+import io.github.lionblaze55.holotrace.core.data.Maps
 import io.github.lionblaze55.holotrace.core.data.Paints
 import io.github.lionblaze55.holotrace.core.data.Rules
 import io.github.lionblaze55.holotrace.core.data.Tracks

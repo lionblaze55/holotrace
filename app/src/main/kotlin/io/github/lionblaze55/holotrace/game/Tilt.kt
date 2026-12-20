@@ -13,15 +13,17 @@ import android.view.Surface
 import android.view.WindowManager
 import kotlin.math.atan2
 
+/** The phone's tilt from the accelerometer, for tilt steering. Listens only between [start] and [stop]. */
 class Tilt(private val ctx: Context) : SensorEventListener {
     private val sm = ctx.getSystemService(Context.SENSOR_SERVICE) as SensorManager
     private val sensor: Sensor? = sm.getDefaultSensor(Sensor.TYPE_GRAVITY) ?: sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
     /** The steering angle in radians, positive turning right. */
     @Volatile var angle = 0.0; private set
-    val available get() = sensor != null
     private var on = false
 
+    /** Starts listening to the sensor (when the app comes to the front). */
     fun start() { if (!on && sensor != null) { sm.registerListener(this, sensor, SensorManager.SENSOR_DELAY_GAME); on = true } }
+    /** Stops listening, to save battery (when the app goes to the back). */
     fun stop() { if (on) { sm.unregisterListener(this); on = false } }
 
     override fun onSensorChanged(e: SensorEvent) {

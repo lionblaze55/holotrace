@@ -142,8 +142,6 @@ class Engine(private val audio: AudioOut, private val haptics: Haptics, private 
     /** Shows [d] on the garage pedestal, or leaves the garage with null. */
     fun showroom(d: Design?) { showroomDesign = d; if (d != null) renderer?.setShowroom(d) else renderer?.exitShowroom() }
     private var showroomDesign: Design? = null
-    /** Turns the showroom cycle to a fixed angle (null: slowly round). */
-    fun showroomAngle(a: Float?) { renderer?.setShowroomAngle(a) }
     /** Moves the showroom cycle aside for a side panel. */
     fun showroomSide(s: Float) { renderer?.setShowroomSide(s) }
 
@@ -315,7 +313,6 @@ class Engine(private val audio: AudioOut, private val haptics: Haptics, private 
             // the touch: a thump in the hand scaled by how hard it hit (if Vibration is on in Settings)
             is GameEvent.Glance -> if (e.id == lid) { val p = e.power.toFloat(); sy.glance(p); haptics.buzz((14 + p * 46).toInt(), 0.3f + p * 0.7f); renderer?.shake(0.12f + p * 0.45f) } else if (near(e.x, e.z) > 0.6f) sy.glance(e.power.toFloat() * 0.4f)
             is GameEvent.ShieldHit -> sy.shield()
-            is GameEvent.ArmorHit -> { sy.armor(); if (e.id == lid) { flash = Triple(0xffcfd6ff.toInt(), 0.4f, ms()); centreMsg("", "ARMOR PLATE LOST", 1.0); haptics.buzz(60); renderer?.shake(0.8f) } }
             is GameEvent.Lap -> if (e.id == lid) {
                 val laps = (s as? Game)?.laps ?: (s as? ClientWorld)?.laps ?: 3
                 if (e.lap in 1 until laps) { centreMsg(if (e.lap == laps - 1) "FINAL LAP" else "LAP ${e.lap + 1}"); sy.lap() }
@@ -346,7 +343,6 @@ class Engine(private val audio: AudioOut, private val haptics: Haptics, private 
         hud = slow.copy(
             speed = ((c?.v ?: 0.0) * 3.6).roundToInt(),
             charge = c?.let { (it.boost / it.stats.boostCap).toFloat().coerceIn(0f, 1f) } ?: 0f,
-            armor = c?.armor ?: 0, plates = c?.stats?.plates ?: 0,
             item = c?.item?.let { Pickups.ALL[it]?.name }, itemColor = c?.item?.let { 0xff000000.toInt() or Paints.rgb(Pickups.ALL[it]?.hex ?: "#ffffff") } ?: 0,
             jumpReady = (c?.jumpT ?: 0.0) <= 0, center = centre, feed = feed.toList(), map = map, flash = flash, fps = fpsText,
             tags = r?.nameTags?.toList() ?: emptyList(), bufW = w, bufH = h,

@@ -122,6 +122,7 @@ object Online {
 
     // Converting offers, answers and ICE candidates to and from the JSON PeerJS passes along.
     private fun sdpJson(d: SessionDescription) = buildJsonObject { put("type", d.type.canonicalForm()); put("sdp", d.description) }
+    // ICE candidates and fields in the JSON PeerJS passes along.
     private fun candJson(c: IceCandidate) = buildJsonObject { put("candidate", c.sdp); put("sdpMid", c.sdpMid); put("sdpMLineIndex", c.sdpMLineIndex) }
     private fun JsonObject.str(k: String) = (this[k] as? JsonPrimitive)?.content
     private fun candFrom(o: JsonObject) = IceCandidate(o.str("sdpMid") ?: "0", o.str("sdpMLineIndex")?.toIntOrNull() ?: 0, o.str("candidate") ?: "")
@@ -136,6 +137,7 @@ object Online {
         override val kind = "online"
         private val f = factory(ctx)
         private val ice = iceServers(turn.url, turn.user, turn.pass)
+        /** One rider's connection to this host: the peer connection, its data channel and their room id once it opens. */
         private class Peer(val pc: PeerConnection) { var dc: DataChannel? = null; var id: String? = null }
         private val peers = ConcurrentHashMap<String, Peer>()      // by the rider's signalling id
         private val byId = ConcurrentHashMap<String, Peer>()       // by room id ("p1", "p2", ...)

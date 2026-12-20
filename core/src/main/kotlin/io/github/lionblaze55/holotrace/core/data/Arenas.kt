@@ -198,7 +198,6 @@ object Arenas {
             pads = listOf(pad(24.0, 24.0, 4.5, 3.0), pad(-24.0, 24.0, 4.5, 3.0), pad(24.0, -24.0, 4.5, 3.0), pad(-24.0, -24.0, 4.5, 3.0), pad(70.0, 50.0, 4.5), pad(-70.0, -50.0, 4.5))),
     )
 
-
     /** Every arena at its own size, the one campaign events use. Glass Basin is the default. */
     val ALL: List<Arena> = build().onEach { a -> a.size = SIZES[a.id] ?: MapSize.MEDIUM; openOut(a, a.size.scale) }
 

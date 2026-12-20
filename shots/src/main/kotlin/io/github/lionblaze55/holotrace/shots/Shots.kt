@@ -59,6 +59,8 @@ fun main(args: Array<String>) {
     if (on("vote-tie")) shoot("vote-tie") { vote(false, arenas, mapOf("me" to "terrace", "p1" to "causeway", "p2" to "terrace", "p3" to "causeway"), VoteStage.SPINNING, 3, listOf("terrace", "causeway"), "terrace") }
     if (on("vote-landed")) shoot("vote-landed") { vote(false, arenas, mapOf("me" to "terrace", "p1" to "causeway", "p2" to "terrace", "p3" to "causeway"), VoteStage.LANDED, 2, listOf("terrace", "causeway"), "terrace") }
     if (on("vote-race")) shoot("vote-race") { vote(true, tracks, mapOf("p1" to "lattice"), VoteStage.VOTING, -1, pool = "all") }
+    if (on("vote-all-sweep")) shoot("vote-all-sweep", ms = 350) { vote(false, Maps.candidates(false, "all"), mapOf("me" to "citadel", "p1" to "oval", "p2" to "citadel"), VoteStage.VOTING, -1) }
+    if (on("vote-all")) shoot("vote-all") { vote(false, Maps.candidates(false, "all"), mapOf("me" to "citadel", "p1" to "oval", "p2" to "citadel"), VoteStage.VOTING, -1) }
     // cards:<id>,<id>,... draws those arenas as vote cards, for checking map drawings
     for (a in args.filter { it.startsWith("cards:") }) {
         val ids = a.removePrefix("cards:").split(",")

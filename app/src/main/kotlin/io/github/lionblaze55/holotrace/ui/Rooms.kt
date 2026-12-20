@@ -32,12 +32,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.lionblaze55.holotrace.core.data.Arenas
-import io.github.lionblaze55.holotrace.core.data.Maps
 import io.github.lionblaze55.holotrace.core.data.Cycles
+import io.github.lionblaze55.holotrace.core.data.Maps
 import io.github.lionblaze55.holotrace.core.data.Paints
 import io.github.lionblaze55.holotrace.core.data.Rules
-import io.github.lionblaze55.holotrace.core.data.Tracks
 import io.github.lionblaze55.holotrace.core.match.BotSkill
 import io.github.lionblaze55.holotrace.core.match.LobbyMode
 import io.github.lionblaze55.holotrace.core.match.Teams

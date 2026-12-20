@@ -98,7 +98,7 @@ private fun glance(r: Renderer, deg: Double, frac: Double, w: Int, h: Int) {
     wl.x = 70.0; wl.z = 0.0; wl.h = 0.0; wl.lpx = -60.0; wl.lpz = 0.0; wl.lpy = 0.0
     var x = -60.0; while (x < 68) { x += 1.6; g.pushSeg(wl, x, 0.0, 0.0) }
     val c = g.cycle("r")!!; val a = Math.toRadians(deg)
-    c.v = c.stats.vmax * frac; c.h = a; c.armor = 0; c.invulnT = 0.0
+    c.v = c.stats.vmax * frac; c.h = a; c.invulnT = 0.0
     c.x = -30.0; c.z = -kotlin.math.sin(a) * 30.0; c.px = c.x; c.pz = c.z; c.lpx = c.x; c.lpz = c.z
     var hitAt = -1
     for (k in 0 until 240) {

@@ -41,7 +41,8 @@ This draws some of the app's Compose screens with Compose for Desktop, using the
 ```
 
 Pictures land in `shots/out/`. The shots are listed in
-`shots/src/main/kotlin/.../shots/Shots.kt`; add your own there. Set `SHOTS_W` and `SHOTS_H` (in dp)
+`shots/src/main/kotlin/.../shots/Shots.kt`; add your own there. `cards:<id>,<id>,...` draws any
+arenas as vote cards, which is handy for checking a new map's drawing. Set `SHOTS_W` and `SHOTS_H` (in dp)
 to try another screen size, such as `SHOTS_W=640 SHOTS_H=300` for a small phone.
 
 The computer's fonts stand in for Android's, so text is a little different from the phone.

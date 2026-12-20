@@ -11,7 +11,6 @@ import io.github.lionblaze55.holotrace.core.gfx.model.CycleModel
 import io.github.lionblaze55.holotrace.core.gfx.model.MODEL_SCALE
 import io.github.lionblaze55.holotrace.core.gfx.model.MeshData
 import io.github.lionblaze55.holotrace.core.gfx.model.ModelMesh
-import io.github.lionblaze55.holotrace.core.gfx.model.Slots
 import io.github.lionblaze55.holotrace.core.gfx.model.cycleModel
 import io.github.lionblaze55.holotrace.core.gfx.model.glowRgb
 import io.github.lionblaze55.holotrace.core.gfx.model.palette

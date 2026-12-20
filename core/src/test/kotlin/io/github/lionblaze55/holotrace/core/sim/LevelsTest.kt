@@ -5,8 +5,8 @@
 package io.github.lionblaze55.holotrace.core.sim
 
 import io.github.lionblaze55.holotrace.core.data.Arenas
-import io.github.lionblaze55.holotrace.core.data.Design
 import io.github.lionblaze55.holotrace.core.data.DeckKind
+import io.github.lionblaze55.holotrace.core.data.Design
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.atan2
@@ -23,7 +23,7 @@ class LevelsTest {
         g.cycle("a")!!.let { it.x = -far; it.z = far * 0.9; it.h = 0.0; it.lpx = it.x; it.lpz = it.z }
         g.cycle("b")!!.let { it.x = far; it.z = far * 0.9; it.h = Math.PI; it.lpx = it.x; it.lpz = it.z }
         val r = g.cycle("r")!!
-        r.invulnT = 0.0; r.armor = 0
+        r.invulnT = 0.0
         return g to r
     }
 

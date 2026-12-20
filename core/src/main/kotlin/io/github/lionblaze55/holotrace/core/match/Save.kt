@@ -7,7 +7,6 @@
  */
 package io.github.lionblaze55.holotrace.core.match
 
-import io.github.lionblaze55.holotrace.core.data.Cycles
 import io.github.lionblaze55.holotrace.core.data.Design
 import io.github.lionblaze55.holotrace.core.data.DesignSchema
 import io.github.lionblaze55.holotrace.core.data.Paints
@@ -43,8 +42,8 @@ data class Settings(
 /** A design kept in the garage's list, under a name. */
 data class SavedDesign(val name: String, val design: Design)
 
-/** What the player owns. */
-data class Owned(val chassis: Set<String>, val helmets: Set<String>, val styles: Set<String>, val colours: Set<String>)
+/** The cosmetics the player owns (every cycle is free, so cycles aren't listed). */
+data class Owned(val helmets: Set<String>, val styles: Set<String>, val colours: Set<String>)
 
 /** Lifetime numbers shown on the menu. */
 data class Stats(val matches: Int = 0, val wins: Int = 0, val shatters: Int = 0)
@@ -68,8 +67,6 @@ data class SaveData(
 ) {
     /** True if [paint] can be used: free, bought, or unlocked by a campaign reward. */
     fun ownsColour(paint: String): Boolean = Paints.isHex(paint) || paint in owned.colours || Paints.byId(paint).reward?.let { it in rewards } == true
-    /** Every cycle is free. (Kept so older code and saves read the same.) */
-    @Suppress("UNUSED_PARAMETER") fun ownsChassis(id: String): Boolean = true
     fun ownsHelmet(id: String): Boolean = id in owned.helmets || DesignSchema.HELMETS.firstOrNull { it.id == id }?.reward?.let { it in rewards } == true
     fun ownsStyle(id: String): Boolean = id in owned.styles || DesignSchema.TRAIL_STYLES.firstOrNull { it.id == id }?.reward?.let { it in rewards } == true
 
@@ -83,7 +80,7 @@ data class SaveData(
         put("tune", buildJsonObject { put("engine", tune.engine); put("gyro", tune.gyro); put("struts", tune.struts); put("cap", tune.cap) })
         put("credits", credits)
         put("owned", buildJsonObject {
-            put("chassis", JsonArray(owned.chassis.map { JsonPrimitive(it) })); put("helmets", JsonArray(owned.helmets.map { JsonPrimitive(it) }))
+            put("helmets", JsonArray(owned.helmets.map { JsonPrimitive(it) }))
             put("styles", JsonArray(owned.styles.map { JsonPrimitive(it) })); put("colours", JsonArray(owned.colours.map { JsonPrimitive(it) }))
         })
         put("designs", JsonArray(designs.map { buildJsonObject { put("name", it.name); put("design", it.design.toJson()) } }))
@@ -96,7 +93,6 @@ data class SaveData(
     companion object {
         /** Everything with no price or reward is owned from the start. */
         fun defaultOwned() = Owned(
-            chassis = Cycles.ALL.map { it.id }.toSet(),
             helmets = DesignSchema.HELMETS.filter { it.price == 0 && it.reward == null }.map { it.id }.toSet(),
             styles = DesignSchema.TRAIL_STYLES.filter { it.price == 0 && it.reward == null }.map { it.id }.toSet(),
             colours = Paints.ALL.filter { it.price == 0 && it.reward == null }.map { it.id }.toSet(),
@@ -151,7 +147,7 @@ data class SaveData(
                 design = (o["design"] as? JsonObject)?.let { Design.fromJson(it) } ?: f.design,
                 tune = Tune(lvl("engine"), lvl("gyro"), lvl("struts"), lvl("cap")),
                 credits = (o.int("credits") ?: 300).coerceAtLeast(0),
-                owned = Owned(base.chassis + (ow?.strings("chassis") ?: emptySet()), base.helmets + (ow?.strings("helmets") ?: emptySet()),
+                owned = Owned(base.helmets + (ow?.strings("helmets") ?: emptySet()),
                     base.styles + (ow?.strings("styles") ?: emptySet()), base.colours + (ow?.strings("colours") ?: emptySet())),
                 designs = (o["designs"] as? JsonArray)?.mapNotNull { e -> (e as? JsonObject)?.let { SavedDesign(it.str("name") ?: "Design", Design.fromJson(it["design"])) } } ?: emptyList(),
                 campaign = listOf("arena", "race").associateWith { m -> ((o["campaign"] as? JsonObject)?.get(m) as? JsonObject)?.mapNotNull { (k, v) -> (v as? JsonPrimitive)?.intOrNull?.let { k to it } }?.toMap() ?: emptyMap() },

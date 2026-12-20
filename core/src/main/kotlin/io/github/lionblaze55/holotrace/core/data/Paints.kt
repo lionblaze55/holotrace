@@ -71,9 +71,6 @@ object Paints {
     /** True if [s] is a custom colour like "#33bbff". */
     fun isHex(s: String?): Boolean = s != null && HEX.matches(s)
 
-    /** True if [s] is a paint id or a custom colour. */
-    fun isValid(s: String?): Boolean = s != null && (isHex(s) || ALL.any { it.id == s })
-
     /** The paint for [id]. A "#rrggbb" value becomes a custom paint; anything unknown becomes Arc. */
     fun byId(id: String?): Paint {
         if (id != null && isHex(id)) return Paint(id.lowercase(), "Custom", id.lowercase(), custom = true)

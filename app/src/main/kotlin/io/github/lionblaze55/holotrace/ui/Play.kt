@@ -48,11 +48,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -128,7 +128,7 @@ private fun Hud(h: HudFrame, throttle: Boolean) {
                 if (c.big.isNotEmpty()) Text(c.big.uppercase(), style = Holo.heading.copy(fontSize = 64.sp, fontWeight = FontWeight.Black, letterSpacing = 6.sp, shadow = Shadow(Color(0xE6FF7A1A), Offset.Zero, 34f)), textAlign = TextAlign.Center)
             }
         }
-        // bottom centre: speed, boost charge, armor plates
+        // bottom centre: speed and boost charge
         Column(Modifier.align(Alignment.BottomCenter), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (throttle) Box(Modifier.size(6.dp, 30.dp).background(Color(0x33FFFFFF)))
@@ -137,7 +137,6 @@ private fun Hud(h: HudFrame, throttle: Boolean) {
                 Box(Modifier.padding(bottom = 10.dp).width(180.dp).height(8.dp).background(Color(0x22FFFFFF))) {
                     Box(Modifier.fillMaxWidth(h.charge).height(8.dp).background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Holo.cyan, Holo.orange))))
                 }
-                Row(Modifier.padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) { repeat(h.plates) { i -> Box(Modifier.size(10.dp, 8.dp).background(if (i < h.armor) Color(0xFFCFD6FF) else Color(0x33FFFFFF))) } }
             }
         }
     }

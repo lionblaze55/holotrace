@@ -54,12 +54,10 @@ class LwjglGl : Gl {
     override fun getUniformLocation(program: Int, name: String) = GLES30.glGetUniformLocation(program, name)
     override fun uniform1i(loc: Int, v: Int) = GLES30.glUniform1i(loc, v)
     override fun uniform1f(loc: Int, v: Float) = GLES30.glUniform1f(loc, v)
-    override fun uniform2f(loc: Int, a: Float, b: Float) = GLES30.glUniform2f(loc, a, b)
     override fun uniform3f(loc: Int, a: Float, b: Float, c: Float) = GLES30.glUniform3f(loc, a, b, c)
     override fun uniform4f(loc: Int, a: Float, b: Float, c: Float, d: Float) = GLES30.glUniform4f(loc, a, b, c, d)
     override fun uniformMatrix4fv(loc: Int, m: FloatArray) = GLES30.glUniformMatrix4fv(loc, false, m)
     override fun uniform3fv(loc: Int, count: Int, v: FloatArray) = if (v.size == count * 3) GLES30.glUniform3fv(loc, v) else GLES30.glUniform3fv(loc, v.copyOf(count * 3))
-    override fun uniform4fv(loc: Int, count: Int, v: FloatArray) = if (v.size == count * 4) GLES30.glUniform4fv(loc, v) else GLES30.glUniform4fv(loc, v.copyOf(count * 4))
 
     override fun genBuffer() = GLES30.glGenBuffers()
     override fun bindBuffer(target: Int, buffer: Int) = GLES30.glBindBuffer(target, buffer)

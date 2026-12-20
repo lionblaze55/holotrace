@@ -45,9 +45,12 @@ Under **Maps** the host picks either one map (**Pick one**) or a pool to vote fr
 
 With a pool, pressing **Start match** opens the vote for everyone in the room:
 
-- Four maps from the pool appear as cards, each with a drawing of the map, its name and its size.
+- Every map in the pool appears as a card, with a drawing of the map from above, its name and its
+  size, smallest first. The list opens at its end and sweeps back up to the top, so you get a
+  glimpse of every map; scroll to look again.
 - Tap a card to vote. You can change your mind until the vote closes. Bots don't vote.
-- The vote closes when everyone has voted, or after 15 seconds.
+- The vote closes when everyone has voted, or when the clock runs out: 15 seconds, plus a second
+  for every map past four (at most 30).
 - The map with the most votes wins. On a tie, a highlight bounces between the tied maps, slowing
   down until it lands on one. If nobody votes, every map is in the tie.
 - Then the match loads.

@@ -32,6 +32,7 @@ import io.github.lionblaze55.holotrace.ui.HolotraceUi
 import io.github.lionblaze55.holotrace.update.AppUpdater
 import kotlin.math.roundToInt
 
+/** The one activity: see the file comment for its three layers. */
 class MainActivity : ComponentActivity() {
     private lateinit var app: AppModel
     private lateinit var surface: GLSurfaceView
@@ -96,6 +97,7 @@ class MainActivity : ComponentActivity() {
         surface.holder.setFixedSize((fullW * s).roundToInt(), (fullH * s).roundToInt())
     }
 
+    // lifecycle: the game view, sound and tilt sensor run only while the app is in front
     override fun onResume() { super.onResume(); surface.onResume(); audio.start(); tilt.start() }
     override fun onPause() {
         super.onPause()
@@ -104,6 +106,7 @@ class MainActivity : ComponentActivity() {
     }
     override fun onDestroy() { super.onDestroy(); app.endSession(); audio.stop() }
 
+    /** Keyboard and controller buttons go to the controls during play, and to the menus otherwise. */
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
         if (app.screen == io.github.lionblaze55.holotrace.ui.Screen.PLAY && e.keyCode != KeyEvent.KEYCODE_BACK) {
             val used = app.controls.key(e.keyCode, e.action == KeyEvent.ACTION_DOWN)
@@ -112,6 +115,7 @@ class MainActivity : ComponentActivity() {
         return super.dispatchKeyEvent(e)
     }
 
+    /** A controller's sticks. */
     override fun dispatchGenericMotionEvent(e: MotionEvent): Boolean {
         if (e.source and InputDevice.SOURCE_JOYSTICK == InputDevice.SOURCE_JOYSTICK && e.action == MotionEvent.ACTION_MOVE) {
             app.controls.stick(e.getAxisValue(MotionEvent.AXIS_X), e.getAxisValue(MotionEvent.AXIS_Y)); return true

@@ -21,7 +21,6 @@ object Prims {
         fun vert(x: Float, y: Float, z: Float, nx: Float, ny: Float, nz: Float): Int { p += x; p += y; p += z; n += nx; n += ny; n += nz; return p.size / 3 - 1 }
         fun tri(a: Int, b: Int, c: Int) { idx += a; idx += b; idx += c }
         fun build(): Geo = Geo.expand(p.toFloatArray(), n.toFloatArray(), idx.toIntArray())
-        fun buildIndexed(): Pair<FloatArray, IntArray> = p.toFloatArray() to idx.toIntArray()
     }
 
     /** A box [w] wide (x), [h] high (y) and [d] deep (z), centred on the origin. */
@@ -257,6 +256,4 @@ object Prims {
         return Geo.flat(p)
     }
 
-    /** Never less than [min]: guards radii that must stay above zero. */
-    fun atLeast(v: Float, min: Float) = max(v, min)
 }

@@ -18,7 +18,9 @@ computer. The Android app wraps them in a view, touch controls, menus and networ
 ```
 core/src/main/kotlin/io/github/lionblaze55/holotrace/core/
   data/      cycles, paints, designs, arenas, skyways, map sizes, campaign events, the story
-  sim/       Game (the match), Cycle, Motion (physics), Track (skyway geometry), events
+  sim/       Game (rounds, the tick, movement, respawns, pickups), Walls (hits, glancing, rams),
+             Bots (bot steering), Cycle, Motion (physics constants and one cycle's movement),
+             Track (skyway geometry), Geometry (wake segments and the grid), events
   match/     Lobby and Setup (lobby → match config), Teams, Results and Rewards, Save, MapVote
   net/       Protocol (JSON messages), ClientWorld (a joined rider's copy of the match)
   gfx/       Renderer and everything it draws; gfx/world (decks, skyways, sky), gfx/model (cycles, riders)
@@ -80,12 +82,52 @@ Two transports carry the messages, both behind the same interfaces (`net/Transpo
 - **LAN** (`net/Lan.kt`): TCP on port 47730, one JSON message per line, and UDP broadcast on port
   47731 so rooms can be found.
 
+## Hitting things
+
+`sim/Walls.kt` holds everything a cycle can run into. Each tick, after every cycle has moved,
+`Game.moveAll` checks each cycle's path for the first thing it crossed: the deck edge, a raised
+deck's side, or a wake. A shallow enough hit glances (the limit depends on speed and armor, see
+`Physics.glanceLimit`); anything steeper shatters the cycle, unless an Aegis shield takes it.
+
+A glance is a bounce, not a corner: a cycle that sees a wall coming within its body's width starts
+curving in along an arc, touches alongside it, bounces off (the speed into the wall comes back out
+halved, friction scrubs speed along it) and curves out again. Wakes are laid only after every hit
+is settled, so a bounced cycle's own wake never pokes through the wall it hit.
+
+Cycles meeting each other are shoved apart by weight; a head-on ram is won by whoever hits harder,
+weight times speed (`headOn`).
+
+## Raised decks and jumping
+
+Arenas are flat floors with raised decks on them: boxes, discs, ramps and diamond mounds
+(`data/Arenas.kt`). The floor height anywhere is the tallest deck there. On a deck, a cycle keeps
+the upward speed the ground gave it, so riding over a crest or off a ramp top at speed throws it
+into the air. Launch pads throw it about 11 m up.
+
 ## The map vote
 
-`core/.../match/MapVote.kt` holds the rules. The host's `Session` draws four maps from the pool,
-counts votes, and ends the vote when everyone has voted or 15 seconds pass. On a tie the host picks
+`core/.../match/MapVote.kt` holds the rules. The host's `Session` puts every map in the pool to
+the vote, counts votes, and ends the vote when everyone has voted or the clock runs out. On a tie the host picks
 the winner, and every phone plays the same tie spin, worked out by `TieSpin` from the tied maps and
 the winner. `ui/MapVote.kt` draws it; `ui/MapVoteScreen.kt` connects it to the session.
+
+## Adding a map
+
+**An arena** is one entry in `Arenas.build()` (`core/.../data/Arenas.kt`): an id, a name, a line
+of description, the edge as a polygon (`circle`, `rect`, `capsule`, `hex`, `star`, `ellipse`), a
+rough radius, a light colour, and any raised decks and launch pads. Lay it out at the compact size
+the others use; `openOut` scales it up for its size. Then give it a size in `Arenas.SIZES`.
+
+- Raised decks: `deckBox`, `deckCircle`, `diamond`, and `ramp` to get onto them. A ramp's top edge
+  should meet the deck it climbs to; a ramp between two raised decks sets `base` to the lower one.
+- Anything taller than a jump (about 2.6 m) needs a ramp up to it, or a launch pad that clears it.
+  `LevelsTest` checks this, and that no arena has a solid obstacle.
+- Check it with `./gradlew :desktop:run --args="intro:<id>:1@high"` (from above) and
+  `./gradlew :shots:run --args="cards:<id>"` (its vote card), then run the tests: `MatchTest`
+  plays bot matches on every arena.
+
+**A skyway** is a `TrackDef` in `Tracks.ALL`: control points the road runs through, a width, a lap
+count, and optional boost strips, gaps and tunnels. Its size comes from its lap length.
 
 ## Saving
 

@@ -143,10 +143,3 @@ class UvBatch {
     companion object { const val STRIDE = 5 }
 }
 
-/** Turns a triangle list's winding over (for shapes seen from inside). */
-fun flipWinding(p: FloatArray): FloatArray {
-    val o = p.copyOf()
-    for (t in 0 until p.size / 9) for (k in 0 until 3) { o[t * 9 + 3 + k] = p[t * 9 + 6 + k]; o[t * 9 + 6 + k] = p[t * 9 + 3 + k] }
-    return o
-}
-

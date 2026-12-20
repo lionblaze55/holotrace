@@ -37,9 +37,12 @@ runs the tests in `core/src/test/`. They need no phone and take about a minute:
 
 - **MatchTest** plays bot matches on every arena and skyway at two skill levels and checks they
   finish properly: no one stuck, no one falling through the world, rounds and laps counted.
-- **GlanceTest** rides a cycle into a wake at different angles and speeds and checks it glances or
-  shatters as it should, stays on its own side, and leaves at an angle (and speed) that follows
-  from how it hit.
+- **GlanceTest** rides a cycle into a wake at different angles, speeds and weights and checks it
+  glances or shatters as it should, stays on its own side, and leaves at an angle (and speed) that
+  follows from how it hit; throws riders into a corner from every angle to check nobody gets
+  through a wall; and checks head-on rams go to the harder hitter.
+- **LevelsTest** checks the Oval's diamond throws you into the air, launch pads reach the tallest
+  decks, and every raised deck has a way up.
 - **ProtocolTest** sends a lobby and a match across the protocol and checks a rider who joined sees
   what the host sees.
 - **MapVoteTest** checks map sizes, pools, vote counting, ties, and that the tie spin lands on the

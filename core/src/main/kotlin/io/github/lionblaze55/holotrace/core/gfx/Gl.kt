@@ -45,14 +45,12 @@ interface Gl {
     fun getUniformLocation(program: Int, name: String): Int
     fun uniform1i(loc: Int, v: Int)
     fun uniform1f(loc: Int, v: Float)
-    fun uniform2f(loc: Int, a: Float, b: Float)
     fun uniform3f(loc: Int, a: Float, b: Float, c: Float)
     fun uniform4f(loc: Int, a: Float, b: Float, c: Float, d: Float)
     fun uniformMatrix4fv(loc: Int, m: FloatArray)
     /** Uploads [count] vec3 values from [v] to an array uniform. */
     fun uniform3fv(loc: Int, count: Int, v: FloatArray)
     /** Uploads [count] vec4 values from [v] to an array uniform. */
-    fun uniform4fv(loc: Int, count: Int, v: FloatArray)
 
     // buffers and vertex arrays
     fun genBuffer(): Int
@@ -100,8 +98,6 @@ interface Gl {
         const val POINTS = 0x0000
         const val LINES = 0x0001
         const val TRIANGLES = 0x0004
-        const val TRIANGLE_STRIP = 0x0005
-        const val ZERO = 0
         const val ONE = 1
         const val SRC_ALPHA = 0x0302
         const val ONE_MINUS_SRC_ALPHA = 0x0303
@@ -114,12 +110,10 @@ interface Gl {
         const val LEQUAL = 0x0203
         const val CW = 0x0900
         const val CCW = 0x0901
-        const val ALWAYS = 0x0207
         const val TEXTURE_2D = 0x0DE1
         const val TEXTURE_CUBE_MAP = 0x8513
         const val TEXTURE_CUBE_MAP_POSITIVE_X = 0x8515
         const val UNSIGNED_BYTE = 0x1401
-        const val UNSIGNED_SHORT = 0x1403
         const val UNSIGNED_INT = 0x1405
         const val FLOAT = 0x1406
         const val RED = 0x1903
@@ -127,7 +121,6 @@ interface Gl {
         const val RGBA = 0x1908
         const val R8 = 0x8229
         const val RGBA8 = 0x8058
-        const val VENDOR = 0x1F00
         const val RENDERER = 0x1F01
         const val VERSION = 0x1F02
         const val NEAREST = 0x2600
@@ -137,7 +130,6 @@ interface Gl {
         const val TEXTURE_MIN_FILTER = 0x2801
         const val TEXTURE_WRAP_S = 0x2802
         const val TEXTURE_WRAP_T = 0x2803
-        const val TEXTURE_WRAP_R = 0x8072
         const val REPEAT = 0x2901
         const val CLAMP_TO_EDGE = 0x812F
         const val TEXTURE0 = 0x84C0
@@ -145,11 +137,9 @@ interface Gl {
         const val ELEMENT_ARRAY_BUFFER = 0x8893
         const val STATIC_DRAW = 0x88E4
         const val DYNAMIC_DRAW = 0x88E8
-        const val STREAM_DRAW = 0x88E0
         const val FRAGMENT_SHADER = 0x8B30
         const val VERTEX_SHADER = 0x8B31
         const val FRAMEBUFFER = 0x8D40
         const val COLOR_ATTACHMENT0 = 0x8CE0
-        const val FRAMEBUFFER_COMPLETE = 0x8CD5
     }
 }

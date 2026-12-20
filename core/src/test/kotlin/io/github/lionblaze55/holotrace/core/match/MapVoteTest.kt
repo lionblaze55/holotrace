@@ -1,14 +1,18 @@
+/*
+ * Map sizes, pools and the map vote: every size has maps, variants resolve, the vote offers the
+ * whole pool, votes count and tie, and the tie spin lands on the winner.
+ */
 package io.github.lionblaze55.holotrace.core.match
 
 import io.github.lionblaze55.holotrace.core.data.Arenas
 import io.github.lionblaze55.holotrace.core.data.MapSize
 import io.github.lionblaze55.holotrace.core.data.Maps
 import io.github.lionblaze55.holotrace.core.data.Tracks
-import kotlin.random.Random
-import org.junit.Test
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.random.Random
 
 class MapVoteTest {
     @Test
@@ -35,12 +39,8 @@ class MapVoteTest {
     }
 
     @Test
-    fun candidatesAreDistinctPlaces() {
-        repeat(50) { seed ->
-            val c = Maps.candidates(false, "all", 4, Random(seed))
-            assertEquals(4, c.size)
-            assertEquals(4, c.map { Arenas.baseId(it) }.toSet().size)
-        }
+    fun theVoteOffersTheWholePool() {
+        for (race in listOf(false, true)) for (p in Maps.POOLS) assertEquals(Maps.pool(race, p).size, Maps.candidates(race, p).size)
         for (race in listOf(false, true)) for (m in Maps.all(race)) assertNotNull(Maps.preview(m.id, race))
     }
 
@@ -63,7 +63,7 @@ class MapVoteTest {
 
     @Test
     fun spinLandsOnTheWinnerAndSlowsDown() {
-        for (n in 2..4) for (w in 0 until n) {
+        for (n in 2..17) for (w in 0 until n) {
             val hops = TieSpin.hops(n, w)
             assertEquals(w, hops.last().first)
             assertTrue(hops.zipWithNext().all { (a, b) -> b.second >= a.second && a.first != b.first })

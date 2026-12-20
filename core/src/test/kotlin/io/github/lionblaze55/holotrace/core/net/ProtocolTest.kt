@@ -1,10 +1,14 @@
+/*
+ * The multiplayer protocol: lobbies and matches survive the trip to JSON and back, and a rider
+ * who joined sees the same match as the host.
+ */
 package io.github.lionblaze55.holotrace.core.net
 
 import io.github.lionblaze55.holotrace.core.data.Design
+import io.github.lionblaze55.holotrace.core.data.Tune
 import io.github.lionblaze55.holotrace.core.match.Lobby
 import io.github.lionblaze55.holotrace.core.match.LobbyPlayer
 import io.github.lionblaze55.holotrace.core.match.Setup
-import io.github.lionblaze55.holotrace.core.data.Tune
 import io.github.lionblaze55.holotrace.core.sim.Game
 import io.github.lionblaze55.holotrace.core.sim.Phase
 import kotlinx.serialization.json.Json
