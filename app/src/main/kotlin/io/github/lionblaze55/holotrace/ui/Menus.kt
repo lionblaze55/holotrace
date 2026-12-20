@@ -101,7 +101,7 @@ fun HowTo(app: AppModel) {
         Panel(Modifier.widthIn(max = 760.dp).verticalScroll(rememberScrollState())) {
             @Composable fun P(bold: String, rest: String) = Text(buildAnnotatedString { withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(bold) }; append(" "); append(rest) }, style = Holo.body.copy(lineHeight = 20.sp))
             P("Your cycle leaves a wall of light behind it.", "Anyone who drives into a wall shatters, including you. Steering is fully analog, so you can carve arcs, cut across, and box people in.")
-            P("Glancing:", "clip a wall or wake at a shallow angle and you bounce off it in a shower of sparks instead of shattering. The faster you go, the shallower it has to be: slow, you can bounce off a steep hit; at top speed you have to be skimming it.")
+            P("Glancing:", "clip a wall or wake at a shallow angle and you bounce off it in a shower of sparks instead of shattering. The angle you hit at sets the angle you leave at, and a harder hit costs more speed. The faster you go, the shallower it has to be: at top speed you have to be skimming it, and over 45° always shatters you.")
             P("Arena:", "last rider standing wins the round. Win enough rounds to take the match. After 70 seconds the deck edge starts closing in.")
             P("Deathmatch:", "everyone respawns a couple of seconds after shattering. Whoever has the most shatters when the clock runs out wins.")
             P("Race:", "laps around a skyway. Hitting a wake shatters you and you respawn a moment later. Bump rivals into walls, hit the blue chevrons for a burst of speed and the orange ramps for big air.")

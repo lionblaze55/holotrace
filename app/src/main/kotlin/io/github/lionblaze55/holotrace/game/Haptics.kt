@@ -14,10 +14,14 @@ class Haptics(ctx: Context) {
         else @Suppress("DEPRECATION") (ctx.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator)
     @Volatile var enabled = true
 
-    /** Vibrates for [ms] milliseconds. */
-    fun buzz(ms: Int) {
+    /**
+     * Vibrates for [ms] milliseconds, at [strength] 0..1 of the motor's force where the phone can
+     * vary it (most can; others buzz at their one strength). Does nothing with Vibration off.
+     */
+    fun buzz(ms: Int, strength: Float = -1f) {
         val v = vib
         if (!enabled || v == null || !v.hasVibrator()) return
-        runCatching { v.vibrate(VibrationEffect.createOneShot(ms.toLong(), VibrationEffect.DEFAULT_AMPLITUDE)) }
+        val amp = if (strength < 0 || !v.hasAmplitudeControl()) VibrationEffect.DEFAULT_AMPLITUDE else (strength.coerceIn(0f, 1f) * 254 + 1).toInt()
+        runCatching { v.vibrate(VibrationEffect.createOneShot(ms.toLong(), amp)) }
     }
 }

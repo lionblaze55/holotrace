@@ -21,3 +21,11 @@
     })
     .catch(function () {});
 })();
+
+// On a phone the wiki's page list is one row you swipe along: start it at the page you're on.
+(function () {
+  var cur = document.querySelector(".wiki-nav a[aria-current]");
+  if (cur && cur.parentElement.scrollWidth > cur.parentElement.clientWidth) {
+    cur.parentElement.scrollLeft = cur.offsetLeft - cur.parentElement.clientWidth / 2 + cur.clientWidth / 2;
+  }
+})();

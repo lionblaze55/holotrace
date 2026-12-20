@@ -30,6 +30,7 @@ import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.ceil
 import kotlin.math.cos
+import kotlin.math.exp
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
@@ -324,6 +325,12 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
             if (coast) { c.input.steer *= 0.3; c.input.boost = false; c.input.brake = false }
             stepMotion(c, dt, race, this, ground)
             if (c.glanceT > 0) c.glanceT -= dt
+            if (c.pushX != 0.0 || c.pushZ != 0.0) {
+                val f = 1 - exp(-dt / 0.1)
+                c.kx += c.pushX * f; c.kz += c.pushZ * f; c.pushX *= 1 - f; c.pushZ *= 1 - f
+                if (abs(c.pushX) + abs(c.pushZ) < 0.05) { c.pushX = 0.0; c.pushZ = 0.0 }
+            }
+            if (c.arc == 0) seeWallComing(c) else steerArc(c, dt)
             if (c.ledge) {
                 c.ledge = false
                 val hit = ledgeHit(c)
@@ -473,43 +480,155 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
         return null
     }
 
+    // ------------------------------------------------------------------ glancing
+    //
+    // Clipping a wall or a wake at a shallow enough angle (Physics.glanceLimit) bounces you off
+    // it instead of shattering you, the way a real bike glances off a barrier:
+    //
+    //  - The bike's body touches before its centre gets there, so from the moment it's within
+    //    Physics.GLANCE_SKIN of the wall it curves in, along an arc that brings it alongside just
+    //    as it meets the wall (seeWallComing, steerArc). The path rounds off instead of kinking.
+    //  - At the touch it bounces (bounce): the speed into the wall comes back out reduced by the
+    //    restitution, and friction scrubs speed along it, harder for a steeper hit. So the angle it
+    //    leaves at follows from the angle it came in at: a steep hit kicks it well away and slows
+    //    it a lot, a skim barely changes anything.
+    //  - It then curves out to that leaving angle along an arc the same size, and gets a small
+    //    push away from the wall, fed in over a few ticks.
+    //
+    // If the bike crosses the line anyway (it turned into the wall too late to see it coming),
+    // glance() puts it back alongside and bounces it the same way.
+
     /**
-     * Tries to glance cycle [c] off [hit] instead of shattering it. Whether it can depends on how
-     * steeply it hit and how fast it was going ([Physics.glanceLimit]): the faster, the closer to
-     * skimming it has to be. A glance turns the cycle to slide along the surface (angled a little
-     * away), puts it back on its own side, knocks it outwards and scrubs off speed, more for a
-     * steeper hit. Returns false if the hit was too steep, and the cycle should crash.
+     * Tries to glance cycle [c] off [hit] after it crossed it. Returns false if the hit was too
+     * steep for its speed, and it should crash.
      */
     private fun glance(c: Cycle, hit: Hit): Boolean {
         if (hit.nx == 0.0 && hit.nz == 0.0) return false
         val hx = cos(c.h); val hz = sin(c.h)
         // how directly into the surface the cycle was heading: 0 alongside, 1 head-on
         val into = -(hx * hit.nx + hz * hit.nz)
-        val angle = Math.asin(into.coerceIn(0.0, 1.0))
-        if (angle > Physics.glanceLimit(c.v / c.stats.vmax)) return false
-        // slide along the surface the way it was going, turned slightly away from it
+        // if it was already arcing in to this, the hit is as hard as the angle the arc began at
+        val sev = if (c.arc == 1) max(into, c.arcInto) else into
+        if (Math.asin(into.coerceIn(0.0, 1.0)) > Physics.glanceLimit(c.v / c.stats.vmax)) return false
+        // alongside the surface, the way it was going, back on its own side
         var tx = -hit.nz; var tz = hit.nx
         if (tx * hx + tz * hz < 0) { tx = -tx; tz = -tz }
-        val away = min(angle * 0.35, 0.16)
-        val th = atan2(tz, tx); val side = if (tx * hit.nz - tz * hit.nx > 0) -1.0 else 1.0
-        c.h = th + side * away
-        // back on its own side of the surface
+        c.h = atan2(tz, tx)
         c.x = hit.px + hit.nx * 0.45; c.z = hit.pz + hit.nz * 0.45
         if (c.x.isNaN() || c.z.isNaN()) { c.x = c.px; c.z = c.pz }
-        // knock it away, harder the harder it hit; scrub off speed the same way
-        val kick = 3.0 + c.v * into * 0.9
-        c.kx += hit.nx * kick; c.kz += hit.nz * kick
-        val kn = c.kx * hit.nx + c.kz * hit.nz
-        if (kn < 0) { c.kx -= hit.nx * kn; c.kz -= hit.nz * kn }   // no knock carrying it back in
-        c.v *= 1 - (0.03 + 0.5 * into)
         // on its old level again (riding into a raised deck had lifted it onto it)
         if (!race && !c.air) { c.y = arena!!.groundAt(c.x, c.z); c.gy = c.y }
-        // the effect: a big one for a real hit, then a light trickle while it slides
-        if (c.glanceT <= 0 || into > 0.15) {
-            emit(GameEvent.Glance(c.id, hit.by, hit.px, hit.pz, c.y, hit.nx, hit.nz, cos(c.h), sin(c.h), (0.25 + into * 1.5 + c.v / c.stats.vmax * 0.25).coerceAtMost(1.0)))
-            c.glanceT = 0.09
-        }
+        bounce(c, hit.nx, hit.nz, hit.by, hit.px, hit.pz, sev, (c.v * 0.12).coerceIn(2.5, 8.0))
         return true
+    }
+
+    /**
+     * The touch: cycle [c], now alongside the wall with normal (nx, nz), bounces off it. [into] is
+     * how directly it hit (the sine of the angle it came in at). The speed into the wall comes back
+     * out times [Physics.GLANCE_RESTITUTION], friction takes speed off along it, and the cycle then
+     * curves out to the angle that leaves it, along an arc of radius [r].
+     */
+    private fun bounce(c: Cycle, nx: Double, nz: Double, by: String, x: Double, z: Double, into: Double, r: Double) {
+        val sinIn = into.coerceIn(0.0, 1.0); val cosIn = sqrt(1 - sinIn * sinIn)
+        val vn = c.v * sinIn; val vt = c.v * cosIn
+        val vnOut = vn * Physics.GLANCE_RESTITUTION
+        val vtOut = max(vt - Physics.GLANCE_FRICTION * (vn + vnOut), vt * 0.3)
+        c.v = hypot(vtOut, vnOut)
+        val out = atan2(vnOut, vtOut)
+        // a little push away as well, fed in over the next few ticks (see Cycle.pushX)
+        val kn = c.kx * nx + c.kz * nz
+        if (kn < 0) { c.kx -= nx * kn; c.kz -= nz * kn }   // no knock carrying it back in
+        val push = 1.0 + vnOut * 0.35
+        c.pushX += nx * push; c.pushZ += nz * push
+        // curve out to the leaving angle: turning the heading towards the wall's normal
+        val side = if (cos(c.h) * nz - sin(c.h) * nx > 0) 1.0 else -1.0
+        c.arc = 2; c.arcTo = c.h + side * out; c.arcNx = nx; c.arcNz = nz; c.arcBy = by; c.arcInto = into; c.arcT = 0.0; c.arcR = r
+        // the effect, scaled by how hard it hit
+        val power = (0.15 + sinIn * 1.6 + c.v / c.stats.vmax * 0.2).coerceAtMost(1.0)
+        // (a feather-light touch right after another one isn't worth another burst)
+        if (c.glanceT <= 0 || sinIn > 0.1) { emit(GameEvent.Glance(c.id, by, x, z, c.y, nx, nz, cos(c.arcTo), sin(c.arcTo), power)); c.glanceT = 0.15 }
+    }
+
+    /**
+     * Looks ahead of cycle [c] for a wall it's about to glance off. Once its body would touch
+     * (the centre within [Physics.GLANCE_SKIN] of the wall), it starts curving in along the arc
+     * that brings it alongside right at the wall.
+     */
+    private fun seeWallComing(c: Cycle) {
+        if (c.phaseT > 0 || c.invulnT > 0 || c.v < 4) return
+        val hx = cos(c.h); val hz = sin(c.h)
+        // far enough to see the skin at the shallowest angle anyone glances at
+        val look = Physics.GLANCE_SKIN / sin(Math.toRadians(2.5)) + c.v * Physics.TICK * 2
+        val (hit, dist) = rayHit(c, c.x + hx * look, c.z + hz * look) ?: return
+        val into = -(hx * hit.nx + hz * hit.nz)
+        if (into <= 0.005) return
+        val angle = Math.asin(into.coerceIn(0.0, 1.0))
+        if (angle > Physics.glanceLimit(c.v / c.stats.vmax)) return     // too steep: it'll crash
+        val gap = dist * into                                             // distance to the wall along its normal
+        if (gap > Physics.GLANCE_SKIN + c.v * Physics.TICK * into) return
+        // the arc that turns the heading alongside over exactly that distance
+        val r = max(2.0, (gap - 0.15) / (1 - cos(angle)).coerceAtLeast(1e-6))
+        var tx = -hit.nz; var tz = hit.nx
+        if (tx * hx + tz * hz < 0) { tx = -tx; tz = -tz }
+        c.arc = 1; c.arcTo = atan2(tz, tx); c.arcNx = hit.nx; c.arcNz = hit.nz; c.arcBy = hit.by; c.arcInto = into; c.arcT = 0.0; c.arcR = r
+    }
+
+    /** Turns cycle [c] along its arc; at the end of the curve in, the bounce, and at the end of the curve out, done. */
+    private fun steerArc(c: Cycle, dt: Double) {
+        c.arcT += dt
+        if (!c.alive || c.arcT > 1.5) { c.arc = 0; return }
+        val rate = c.v / c.arcR * dt
+        // steering further away from the wall than the arc wants is fine; it's done then
+        val tox = cos(c.arcTo); val toz = sin(c.arcTo)
+        val done = cos(c.h) * c.arcNx + sin(c.h) * c.arcNz >= tox * c.arcNx + toz * c.arcNz - 1e-4
+        if (!done) {
+            val d = wrapAng(c.arcTo - c.h)
+            if (abs(d) > rate) { c.h += sign(d) * rate; return }
+            c.h = c.arcTo
+        }
+        if (c.arc == 1) bounce(c, c.arcNx, c.arcNz, c.arcBy, c.x - c.arcNx * 0.5, c.z - c.arcNz * 0.5, c.arcInto, c.arcR)
+        else c.arc = 0
+    }
+
+    /**
+     * The nearest wall on the line from cycle [c] to (ex, ez): a wake, the deck edge or an
+     * obstacle, with the distance to it. Wakes at a height the cycle would clear are skipped.
+     */
+    private fun rayHit(c: Cycle, ex: Double, ez: Double): Pair<Hit, Double>? {
+        val x0 = c.x; val z0 = c.z; val len = hypot(ex - x0, ez - z0)
+        var best = 2.0; var hit: Hit? = null
+        fun consider(by: String, ax: Double, az: Double, bx: Double, bz: Double) {
+            val t = segHit(x0, z0, ex, ez, ax, az, bx, bz)
+            if (t < 0 || t >= best) return
+            val h = lineHit(by, ax, az, bx, bz, x0, z0, x0 + (ex - x0) * t, z0 + (ez - z0) * t) ?: return
+            best = t; hit = h
+        }
+        val top = if (c.air) 0.9 else 1.4
+        fun inHeight(sy: Double): Boolean { val d = c.y - sy; return d > -1.4 && d < top }
+        grid.query(min(x0, ex) - 0.1, min(z0, ez) - 0.1, max(x0, ex) + 0.1, max(z0, ez) + 0.1) { s ->
+            if (!(s.owner == c.id && s.n >= c.segN - 3) && inHeight((s.ay + s.by) / 2)) consider(s.owner, s.ax, s.az, s.bx, s.bz)
+            false
+        }
+        for (o in cycles) if (o !== c && o.alive && o.emitting && inHeight((o.lpy + o.y) / 2)) consider(o.id, o.lpx, o.lpz, o.x, o.z)
+        val a = arena
+        if (a != null) {
+            val b = a.boundary
+            for (i in b.indices) { val p = b[i]; val q = b[(i + 1) % b.size]; consider("wall", p.x * shrink, p.z * shrink, q.x * shrink, q.z * shrink) }
+            for (o in a.obstacles) {
+                val m = 0.6
+                if (o.circle) {
+                    // a pillar, as a square of its grown size is close enough to see it coming
+                    val r = o.r + m; consider("wall", o.x - r, o.z - r, o.x + r, o.z - r); consider("wall", o.x + r, o.z - r, o.x + r, o.z + r)
+                    consider("wall", o.x + r, o.z + r, o.x - r, o.z + r); consider("wall", o.x - r, o.z + r, o.x - r, o.z - r)
+                } else {
+                    val hx = o.hx + m; val hz = o.hz + m
+                    consider("wall", o.x - hx, o.z - hz, o.x + hx, o.z - hz); consider("wall", o.x + hx, o.z - hz, o.x + hx, o.z + hz)
+                    consider("wall", o.x + hx, o.z + hz, o.x - hx, o.z + hz); consider("wall", o.x - hx, o.z + hz, o.x - hx, o.z - hz)
+                }
+            }
+        }
+        val h = hit ?: return null
+        return h to best * len
     }
 
     /** A hit: a shield or armor plate absorbs it (and bounces you back), otherwise you shatter. */
@@ -550,7 +669,7 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
         c.alive = true; c.x = bx; c.z = bz; c.h = atan2(-bz, -bx) + (rng.next() - 0.5) * 0.8; c.v = c.stats.vmax * 0.5; c.kx = 0.0; c.kz = 0.0; c.steer = 0.0
         c.y = a.groundAt(bx, bz); c.gy = c.y; c.air = false; c.vy = 0.0
         c.jumpT = 0.0; c.emitting = true; c.lpx = c.x; c.lpz = c.z; c.lpy = c.y; c.invulnT = 2.0
-        c.px = c.x; c.pz = c.z; c.py = c.y; c.ph = c.h; c.armor = c.stats.plates; c.boost = c.stats.boostCap * 0.6; c.item = null; c.shield = false
+        c.px = c.x; c.pz = c.z; c.py = c.y; c.ph = c.h; c.armor = c.stats.plates; c.boost = c.stats.boostCap * 0.6; c.item = null; c.shield = false; c.arc = 0; c.pushX = 0.0; c.pushZ = 0.0
         emit(GameEvent.Respawn(c.id, c.x, c.z))
     }
 
@@ -561,7 +680,7 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
         while (tr.s[si].gap || tr.s[si].noSpawn) si = (si - 1 + tr.n) % tr.n
         val s = tr.s[si]
         c.alive = true; c.x = s.x; c.z = s.z; c.y = s.y; c.h = s.h; c.si = si; c.v = c.stats.vmax * 0.55; c.kx = 0.0; c.kz = 0.0
-        c.jumpT = 0.0; c.air = false; c.vy = 0.0; c.groundY = c.y; c.emitting = true; c.lpx = c.x; c.lpz = c.z; c.lpy = c.y; c.invulnT = 2.2; c.armor = c.stats.plates
+        c.jumpT = 0.0; c.air = false; c.vy = 0.0; c.groundY = c.y; c.emitting = true; c.lpx = c.x; c.lpz = c.z; c.lpy = c.y; c.invulnT = 2.2; c.armor = c.stats.plates; c.arc = 0; c.pushX = 0.0; c.pushZ = 0.0
         c.py = c.y; c.ph = c.h; c.px = c.x; c.pz = c.z
         c.dist = s.d
         emit(GameEvent.Respawn(c.id, c.x, c.z))

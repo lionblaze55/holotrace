@@ -16,21 +16,29 @@ Any mode can be played in **teams**, Red against Blue (see [Multiplayer](Multipl
 
 ## Glancing off walls
 
-Clip a wall of light, a deck edge or a pillar at a shallow angle and you don't shatter: the cycle
-glances off in a spray of sparks, slides along the surface, and gets knocked back from it. How
-shallow is shallow enough depends on your speed:
+Clip a wall of light, a deck edge, a pillar or the side of a raised deck at a shallow angle and you
+don't shatter: you bounce off it, the way a bike glances off a barrier.
+
+- **How you hit it decides how you leave it.** Half of your speed into the wall comes back out of
+  it, and friction against it scrubs off speed along it. A skim barely changes your line; a steep
+  hit throws you well away from the wall and costs you a lot of speed.
+- **It's a curve, not a corner.** Your bike's body touches before its centre gets there, so it rounds
+  in to meet the wall, bounces, and curves out again.
+- **You feel it.** Sparks fly off the contact, there's a metallic zing, and the phone gives a thump
+  sized to the hit (if **Vibration** is on in Settings).
+
+How shallow is shallow enough depends on your speed:
 
 | Speed | Steepest angle you can glance off |
 |---|---|
-| A crawl | about 55° |
-| Half speed | about 35° |
+| A crawl | 45° |
+| Half speed | about 33° |
 | Most of top speed | about 15° |
 | Top speed | about 7°, you have to be nearly skimming it |
 | Boosting | about 3° |
 
-Anything steeper shatters you as before (unless an armor plate or shield takes the hit). Every
-glance scrubs off speed, more for a harder hit, and the knock pushes you away from the wall, so you
-can't ride along a wake forever by leaning on it.
+Anything steeper than that, and anything over 45° at any speed, shatters you as before (unless an
+armor plate or shield takes the hit).
 
 ## Cycles
 

@@ -48,7 +48,13 @@ h1, h2, h3, .brand, .btn, .eyebrow { font-style: italic; font-weight: 800; text-
 .top-nav a[aria-current], .top-nav a:hover { color: var(--text); text-decoration: none; }
 .top-nav a[aria-current] { box-shadow: 0 2px 0 var(--orange); }
 .foot { border-top: 1px solid var(--line); margin-top: 90px; padding: 26px 0 40px; color: var(--dim); font-size: 14px; }
-@media (max-width: 640px) { .top-nav { gap: 14px; } .top-nav a:not(.gh):nth-child(n+3) { display: none; } }
+/* phones: keep Wiki, Download and GitHub in the bar; the brand shrinks, then drops its name */
+@media (max-width: 640px) {
+  .top-nav { gap: 16px; }
+  .top-nav a:nth-child(1), .top-nav a:nth-child(3) { display: none; }
+  .brand { font-size: 16px; gap: 8px; }
+}
+@media (max-width: 380px) { .brand span { display: none; } }
 
 /* buttons: angled, bright cyan when primary */
 .btn {
@@ -67,18 +73,20 @@ h1, h2, h3, .brand, .btn, .eyebrow { font-style: italic; font-weight: 800; text-
 .hero-bg::after { content: ""; position: absolute; inset: 0;
   background: linear-gradient(90deg, rgba(3, 8, 20, .96) 0, rgba(3, 8, 20, .75) 45%, rgba(3, 8, 20, .2) 100%), linear-gradient(0deg, var(--bg) 0, transparent 40%); }
 .hero h1 {
-  font-size: 84px; line-height: 1; margin: 0 0 18px; letter-spacing: .02em;
+  font-size: clamp(40px, 12.5vw, 84px); line-height: 1; margin: 0 0 18px; letter-spacing: .02em;
+  padding-right: .08em;   /* room for the italic's last letter */
   background: linear-gradient(90deg, #fff 30%, var(--cyan) 75%, var(--orange)); -webkit-background-clip: text; background-clip: text; color: transparent;
   filter: drop-shadow(0 0 22px rgba(49, 216, 255, .35));
 }
 .lede { font-size: 19px; color: #c9d8ea; max-width: 31em; }
 .cta { display: flex; gap: 12px; flex-wrap: wrap; margin: 28px 0 12px; }
 .meta { color: var(--dim); font-size: 14px; }
-@media (max-width: 760px) { .hero { padding: 70px 0 60px; } .hero h1 { font-size: 54px; } }
+@media (max-width: 760px) { .hero { padding: 64px 0 56px; } .lede { font-size: 17px; } }
+@media (max-width: 460px) { .cta .btn { flex: 1 1 100%; text-align: center; } section h2 { font-size: 24px; } }
 
 section h2 { font-size: 30px; margin: 0 0 18px; display: flex; align-items: center; gap: 14px; }
 section h2::after { content: ""; flex: 1; height: 2px; background: linear-gradient(90deg, var(--orange), transparent 60%); opacity: .7; }
-.section { padding: 64px 0 0; }
+.section { padding-top: 64px; }   /* only the top: .wrap gives the sides */
 .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
 .feat { padding: 20px 22px; }
 .feat h3 { margin: 0 0 6px; font-size: 16px; color: var(--text); }
@@ -130,4 +138,15 @@ section h2::after { content: ""; flex: 1; height: 2px; background: linear-gradie
 .wiki-nav a:hover { color: var(--text); text-decoration: none; }
 .wiki article { min-width: 0; }
 .edit { margin-top: 40px; font-size: 14px; }
-@media (max-width: 780px) { .wiki { grid-template-columns: 1fr; } .wiki-nav { position: static; flex-direction: row; flex-wrap: wrap; } }
+/* phones: the wiki's page list becomes one row you can swipe along */
+@media (max-width: 780px) {
+  .wiki { grid-template-columns: 1fr; gap: 20px; padding-top: 20px; }
+  .wiki-nav { position: static; flex-direction: row; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
+    margin: 0 -22px; padding: 0 22px 6px; border-bottom: 1px solid var(--line2); }
+  .wiki-nav::-webkit-scrollbar { display: none; }
+  .wiki-nav .eyebrow { display: none; }
+  .wiki-nav a { white-space: nowrap; border-left: 0; border-bottom: 2px solid transparent; }
+  .wiki-nav a[aria-current] { border-bottom-color: var(--cyan); background: none; }
+  .prose h1 { font-size: 28px; }
+  .prose table { display: block; overflow-x: auto; }
+}

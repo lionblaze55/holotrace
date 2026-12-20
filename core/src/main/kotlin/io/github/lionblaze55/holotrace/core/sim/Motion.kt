@@ -34,9 +34,9 @@ object Physics {
 
     /**
      * The steepest angle (radians, 0 = riding alongside) at which a cycle glances off a wall or
-     * wake instead of shattering, for speed [f] as a fraction of its top speed. Slow, you can bounce
-     * off almost anything that isn't head-on; at top speed you have to be nearly skimming it, and
-     * boosting past top speed leaves even less room.
+     * wake instead of shattering, for speed [f] as a fraction of its top speed. Never more than 45°,
+     * however slow; at top speed you have to be nearly skimming it, and boosting past top speed
+     * leaves even less room.
      */
     fun glanceLimit(f: Double): Double {
         val k = GLANCE_DEG
@@ -49,7 +49,14 @@ object Physics {
     }
 
     /** (speed as a fraction of top speed, steepest glancing angle in degrees), slowest first. */
-    private val GLANCE_DEG = listOf(0.3 to 55.0, 0.55 to 32.0, 0.8 to 15.0, 1.0 to 7.0, 1.35 to 3.0)
+    private val GLANCE_DEG = listOf(0.3 to 45.0, 0.55 to 30.0, 0.8 to 15.0, 1.0 to 7.0, 1.35 to 3.0)
+
+    /** How much of a glancing cycle's speed into a wall comes back out of it (0 none, 1 all). */
+    const val GLANCE_RESTITUTION = 0.5
+    /** Friction against the wall in a glance: speed lost along it per unit of speed into and out of it. */
+    const val GLANCE_FRICTION = 0.25
+    /** How far from a wall a cycle's centre is when its body first touches, in metres. */
+    const val GLANCE_SKIN = 0.9
 }
 
 /** What [stepMotion] needs from the match it runs in (the host's [Game]); prediction passes null. */

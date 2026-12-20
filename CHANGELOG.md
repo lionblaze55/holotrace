@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.2.0
+
+- **Glancing feels real.** You bounce off a wall the way a bike would: the angle you hit at sets the
+  angle you leave at, and a harder hit throws you further out and costs more speed. The bounce is a
+  smooth curve in and out instead of a sharp corner.
+- Anything over 45° always shatters you, however slow you're going.
+- The phone gives a thump on contact, sized to how hard you hit (with Vibration on).
+
 ## 2.1.0
 
 - **Glancing.** Clip a wall of light, a deck edge or a pillar at a shallow enough angle and you

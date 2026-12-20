@@ -136,6 +136,26 @@ class Cycle(slot: PlayerSlot, val idx: Int, var stats: Stats) {
     var phaseT = 0.0
     /** Counts down after glancing off something, so sliding along a wall doesn't flood the effects. */
     var glanceT = 0.0
+    /**
+     * The glancing arc in progress: 0 none, 1 curving in to meet a wall alongside (its body is
+     * touching it), 2 curving out after bouncing off. See the glancing notes in Game.kt.
+     */
+    var arc = 0
+    /** The heading the arc is turning towards, in radians. */
+    var arcTo = 0.0
+    /** The wall being glanced: its normal (pointing back at the cycle) and who it belongs to. */
+    var arcNx = 0.0; var arcNz = 0.0; var arcBy = "wall"
+    /** How hard the glance is, 0..1 (how directly the cycle was heading into the wall when the arc began). */
+    var arcInto = 0.0
+    /** Seconds the arc has run; it gives up after a second and a half, whatever happens. */
+    var arcT = 0.0
+    /** The radius of the arc, in metres. */
+    var arcR = 5.0
+    /**
+     * Knockback still to come (m/s): a glance's knock is fed into [kx]/[kz] over about a tenth of
+     * a second rather than all at once, so the cycle curves away instead of jinking.
+     */
+    var pushX = 0.0; var pushZ = 0.0
     /** Seconds left of a Surge burst or a boost pad. */
     var surgeT = 0.0
     /** Seconds left of Long Wake. */
