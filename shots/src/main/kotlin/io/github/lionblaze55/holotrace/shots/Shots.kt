@@ -51,7 +51,7 @@ private fun vote(race: Boolean, cands: List<String>, votes: Map<String, String>,
 fun main(args: Array<String>) {
     System.setProperty("skiko.renderApi", "SOFTWARE")
     val want = args.toSet()
-    fun on(n: String) = want.isEmpty() || n in want
+    fun on(n: String) = (want.isEmpty() || n in want) && want.none { it.startsWith("cards:") }
     val arenas = listOf("narrows", "basin@s", "terrace", "causeway")
     // longest skyway names, to check they fit
     val tracks = listOf("switchback", "glasswater", "lattice", "trefoil")
@@ -59,5 +59,10 @@ fun main(args: Array<String>) {
     if (on("vote-tie")) shoot("vote-tie") { vote(false, arenas, mapOf("me" to "terrace", "p1" to "causeway", "p2" to "terrace", "p3" to "causeway"), VoteStage.SPINNING, 3, listOf("terrace", "causeway"), "terrace") }
     if (on("vote-landed")) shoot("vote-landed") { vote(false, arenas, mapOf("me" to "terrace", "p1" to "causeway", "p2" to "terrace", "p3" to "causeway"), VoteStage.LANDED, 2, listOf("terrace", "causeway"), "terrace") }
     if (on("vote-race")) shoot("vote-race") { vote(true, tracks, mapOf("p1" to "lattice"), VoteStage.VOTING, -1, pool = "all") }
+    // cards:<id>,<id>,... draws those arenas as vote cards, for checking map drawings
+    for (a in args.filter { it.startsWith("cards:") }) {
+        val ids = a.removePrefix("cards:").split(",")
+        shoot("cards-" + ids.joinToString("-").replace("@", "")) { vote(false, ids, emptyMap(), VoteStage.VOTING, -1) }
+    }
     System.exit(0)
 }

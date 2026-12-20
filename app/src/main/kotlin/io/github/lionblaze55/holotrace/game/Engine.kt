@@ -411,7 +411,12 @@ class Engine(private val audio: AudioOut, private val haptics: Haptics, private 
             val sh = s.shrink
             outline = FloatArray(a.boundary.size * 2) { i -> val p = a.boundary[i / 2]; ((if (i % 2 == 0) p.x * sh else p.z * sh) * k + 0.5).toFloat() }
             fun put(kind: Int, x: Double, z: Double, w: Double, h: Double) { shapes += kind.toFloat(); shapes += (x * k + 0.5).toFloat(); shapes += (z * k + 0.5).toFloat(); shapes += (w * k).toFloat(); shapes += (h * k).toFloat() }
-            for (d in Arenas.byId(a.id).decks) if (d.kind == DeckKind.CIRCLE) put(1, d.x, d.z, d.r * 2, d.r * 2) else put(if (d.kind == DeckKind.RAMP) 2 else 3, d.x, d.z, d.hx * 2, d.hz * 2)
+            for (d in Arenas.byId(a.id).decks) when (d.kind) {
+                DeckKind.CIRCLE -> put(1, d.x, d.z, d.r * 2, d.r * 2)
+                DeckKind.RAMP -> put(2, d.x, d.z, d.hx * 2, d.hz * 2)
+                DeckKind.BOX -> put(3, d.x, d.z, d.hx * 2, d.hz * 2)
+                DeckKind.DIAMOND -> put(6, d.x, d.z, d.hx * 2, d.hz * 2)
+            }
             for (o in a.obstacles) if (o.circle) put(5, o.x, o.z, o.r * 2, o.r * 2) else put(4, o.x, o.z, o.hx * 2, o.hz * 2)
         } else {
             val t = tr!!

@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.3.0
+
+- **Five new arenas.** **The Oval**, a plain flat oval with a low diamond in the middle to jump off;
+  and four with levels to climb and drop from: **Overpass** (two bridges and a higher crossing),
+  **Citadel** (a walkway round a sunken yard, and a keep), **Steps** (a ridge of terraces) and
+  **Spire** (a wide tier with a tall top you reach from the pads).
+- **No more view-blocking pillars.** Fourfold's monoliths are now raised blocks with ramps up,
+  Halo's core is a plateau you launch onto, Twin Lens and Hive have low platforms to hop onto, and
+  the Narrows' glass walls are low rails you can jump.
+- **Launch pads throw you far higher**, about 11 m, high enough for the tallest decks.
+- **Crests throw you into the air.** Riding up a ramp or over a rise at speed carries you off the
+  top instead of sticking to the ground.
+- **Ziggurat's top tier can be reached**: its inner ramps now actually lead up onto it.
+- Round starts no longer put anyone on or right beside a raised deck.
+
 ## 2.2.2
 
 - **No more invisible walls round pillars.** The crystal pillars on Halo, Hive and Twin Lens were

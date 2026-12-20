@@ -81,13 +81,13 @@ object Campaign {
         CampaignTier("Rookie Decks", "arena1", listOf(
             a("a1", "First Wake", "basin", 1, 0.25, Goal.WIN, 2, 150, "One opponent, one big deck. First to two rounds."),
             a("a2", "Crowded Glass", "basin", 3, 0.3, Goal.WIN, 2, 200, "Free-for-all. Last rider standing takes the round."),
-            a("a3", "Monoliths", "fourfold", 3, 0.35, Goal.TOP, 2, 220, "Deathmatch. Everyone respawns. Finish in the top two on shatters.", dm = true, time = 120),
+            a("a3", "Four Blocks", "fourfold", 3, 0.35, Goal.TOP, 2, 220, "Deathmatch. Everyone respawns. Finish in the top two on shatters.", dm = true, time = 120),
             a("a4", "Pike's Deck", "fourfold", 2, 0.4, Goal.WIN, 3, 400, "Beat Pike Morrow to leave the rookie decks.", rival = "pike"),
         )),
         CampaignTier("Circuit Decks", "arena2", listOf(
             a("a5", "Ring Road", "halo", 4, 0.45, Goal.WIN, 2, 300, "Circle the core. Do not get boxed in."),
             a("a6", "Causeway", "causeway", 3, 0.5, Goal.TOP, 2, 320, "A high road splits the deck. Finish in the top two."),
-            a("a7", "Shard Field", "hive", 5, 0.5, Goal.TOP, 2, 340, "Deathmatch among the shards. Top two.", dm = true, time = 150),
+            a("a7", "Platform Field", "hive", 5, 0.5, Goal.TOP, 2, 340, "Deathmatch among the platforms. Top two.", dm = true, time = 150),
             a("a8", "Sable's Gambit", "halo", 3, 0.55, Goal.WIN, 3, 600, "Sable Ines is waiting. She jumps more than she steers.", rival = "sable"),
         )),
         CampaignTier("Prime Decks", "arena3", listOf(

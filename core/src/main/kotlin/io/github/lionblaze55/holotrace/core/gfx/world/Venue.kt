@@ -155,6 +155,20 @@ object VenueBuilder {
         val deckC = Col.hex(0x0c1a34); val deckE = tint * 0.05f
         for (d in a.decks) {
             val dx = d.x.toFloat(); val dz = d.z.toFloat(); val h = d.h.toFloat()
+            if (d.kind == DeckKind.DIAMOND) {
+                // a low mound: a flat diamond top joined to the diamond outline on the floor by four slopes
+                val hx = d.hx.toFloat(); val hz = d.hz.toFloat(); val f = d.base.toFloat()
+                val o = listOf(v(dx + hx, 0.02f, dz), v(dx, 0.02f, dz + hz), v(dx - hx, 0.02f, dz), v(dx, 0.02f, dz - hz))
+                val t = listOf(v(dx + hx * f, h, dz), v(dx, h, dz + hz * f), v(dx - hx * f, h, dz), v(dx, h, dz - hz * f))
+                val tris = FloatList()
+                fun tri(a: FloatArray, b: FloatArray, c: FloatArray) { tris.add(a[0], a[1], a[2]); tris.add(b[0], b[1], b[2]); tris.add(c[0], c[1], c[2]) }
+                tri(t[0], t[2], t[1]); tri(t[0], t[3], t[2])
+                for (i in 0 until 4) { val j = (i + 1) % 4; tri(o[i], t[i], t[j]); tri(o[i], t[j], o[j]) }   // wound to face up, like the deck tops
+                floorParts += tris.toArray()
+                // lit edges along the top and down the four ridges
+                for (i in 0 until 4) { val j = (i + 1) % 4; k.lines.addPositions(floatArrayOf(*t[i], *t[j], *o[i], *t[i]), tint * 1.6f) }
+                continue
+            }
             if (d.kind == DeckKind.CIRCLE) {
                 val r = d.r.toFloat()
                 val g = Prims.cylinder(r, r, h, 40).translate(dx, h / 2, dz).flatten()

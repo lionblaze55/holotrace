@@ -16,7 +16,7 @@ Any mode can be played in **teams**, Red against Blue (see [Multiplayer](Multipl
 
 ## Glancing off walls
 
-Clip a wall of light, a deck edge, a pillar or the side of a raised deck at a shallow angle and you
+Clip a wall of light, a deck edge or the side of a raised deck at a shallow angle and you
 don't shatter: you bounce off it, the way a bike glances off a barrier.
 
 - **How you hit it decides how you leave it.** Half of your speed into the wall comes back out of
@@ -74,20 +74,32 @@ Every map has a size. In a room the leader can pick one map or a pool of maps to
 
 | Deck | Size | |
 |---|---|---|
-| Fourfold | Small | Square deck with four crystal monoliths. |
-| Twin Lens | Small | Long capsule. Duels down the straights. |
-| The Narrows | Small | Three lanes split by glass walls. Close quarters. |
+| Fourfold | Small | Square deck with four raised blocks. Ride up their ramps, or launch from the middle. |
+| Twin Lens | Small | Long capsule with a low dais at each end. |
+| The Narrows | Small | Three lanes split by low rails; jump the rails to switch lanes. |
+| Steps | Small | A ridge of terraces up the middle: climb the ramps, drop off the edges. |
 | Glass Basin (small) | Small | The Basin, pulled in tight. |
-| Halo | Medium | A ring around a crystal core. Keep circling. |
-| Hive | Medium | Hexagonal deck scattered with shards. |
+| Halo | Medium | A ring round a raised plateau; launch pads throw you up onto it. |
+| Hive | Medium | Hexagonal deck scattered with low platforms to hop across. |
 | Starfall | Medium | Star-shaped deck. The points are traps. |
 | Terraces | Medium | A raised centre deck with a ramp on every side. |
+| The Oval | Medium | A plain flat oval with a low diamond in the middle to jump off. |
+| Overpass | Medium | Two raised bridges joined by a higher crossing; ramps, pads and drops. |
 | Glass Basin | Large | A wide open disc with four launch pads. |
 | Causeway | Large | A high road across the middle. |
-| Ziggurat | Large | Two stacked tiers. |
+| Ziggurat | Large | Two stacked tiers with ramps between them. |
+| Citadel | Large | A raised walkway round a sunken yard, and a keep in the middle. |
+| Spire | Large | A wide mid tier and a tall spire top you reach from the launch pads. |
 | Halo (large) | Large | The ring, opened right out. |
 
 Most decks come at one size. Glass Basin and Halo also have a second version at another size.
+
+### Getting up and down
+
+Nothing on a deck is a wall you can't get over. Low platforms and rails you can jump onto. Higher
+levels have ramps up to them, and launch pads throw you about 11 m into the air, high enough to
+land on the tallest of them. Ride off any edge to drop back down. Riding up a ramp or over the
+Oval's diamond at speed throws you into the air at the top.
 
 ### Skyways (races)
 

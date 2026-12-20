@@ -196,11 +196,18 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
             if (!race) {
                 // spread round a circle facing along it, pulled in if that lands outside the deck or on an obstacle
                 val a = arena!!
-                val ang = i.toDouble() / n * TAU + 0.3; val r = a.radius * 0.5
+                var ang = i.toDouble() / n * TAU + 0.3; val r = a.radius * 0.5
                 var x = cos(ang) * r; var z = sin(ang) * r
+                // not on or right beside a raised deck (you'd ride straight into its side), not in a pad
+                fun clear(x: Double, z: Double) = (-1..1).all { u -> (-1..1).all { w -> a.groundAt(x + u * 8.0, z + w * 8.0) == 0.0 } } &&
+                    a.pads.none { (it.x - x) * (it.x - x) + (it.z - z) * (it.z - z) < (it.r + 4) * (it.r + 4) }
                 var k = 0
-                while (k < 20 && (!pointInPoly(x, z, a.boundary, 0.9) || a.obstacles.any { it.contains(x, z, 6.0) })) { x *= 0.9; z *= 0.9; if (k > 8) x += 8; k++ }
-                c.x = x; c.z = z; c.h = ang + PI / 2; c.y = a.groundAt(x, z); c.gy = c.y
+                while (k < 40 && (!pointInPoly(x, z, a.boundary, 0.9) || a.obstacles.any { it.contains(x, z, 6.0) } || !clear(x, z))) {
+                    // try a little further round the circle, then further in or out
+                    ang += 0.07; val rr = r * (if (k < 20) 1.0 else 1.0 + (k - 20) * 0.03)
+                    x = cos(ang) * rr; z = sin(ang) * rr; k++
+                }
+                c.x = x; c.z = z; c.h = ang + PI / 2; c.y = a.groundAt(x, z); c.gy = c.y; c.gvy = 0.0
             } else {
                 // a two-wide grid behind the start line
                 val tr = track!!; val row = i / 2; val col = i % 2
@@ -341,7 +348,7 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
             if (race) trackConstrain(c)
             else if (!c.air && c.v > 15) for (p in arena!!.pads) {
                 if ((c.x - p.x) * (c.x - p.x) + (c.z - p.z) * (c.z - p.z) < p.r * p.r && abs(c.y - p.y) < 1) {
-                    c.vy = Physics.PAD_V; c.air = true; c.jumpT = 1.0; emit(GameEvent.Launch(c.id)); break
+                    c.vy = Physics.PAD_V; c.air = true; c.airT = 0.0; c.jumpT = 1.0; emit(GameEvent.Launch(c.id)); break
                 }
             }
         }
@@ -700,7 +707,7 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
             if (d > 45 * 45) break
         }
         c.alive = true; c.x = bx; c.z = bz; c.h = atan2(-bz, -bx) + (rng.next() - 0.5) * 0.8; c.v = c.stats.vmax * 0.5; c.kx = 0.0; c.kz = 0.0; c.steer = 0.0
-        c.y = a.groundAt(bx, bz); c.gy = c.y; c.air = false; c.vy = 0.0
+        c.y = a.groundAt(bx, bz); c.gy = c.y; c.air = false; c.vy = 0.0; c.gvy = 0.0
         c.jumpT = 0.0; c.emitting = true; c.lpx = c.x; c.lpz = c.z; c.lpy = c.y; c.invulnT = 2.0
         c.px = c.x; c.pz = c.z; c.py = c.y; c.ph = c.h; c.armor = c.stats.plates; c.boost = c.stats.boostCap * 0.6; c.item = null; c.shield = false; c.arc = 0; c.pushX = 0.0; c.pushZ = 0.0
         emit(GameEvent.Respawn(c.id, c.x, c.z))
@@ -782,7 +789,7 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
             if (di in -1..2 && abs(lat - p.off) < (if (p.kind == "jump") s.hw else 4.5)) {
                 if (p.kind == "boost") {
                     if (c.surgeT < 0.9) { c.surgeT = 1.3; c.boost = min(c.stats.boostCap, c.boost + 25); emit(GameEvent.BoostPad(c.id)) }
-                } else if (c.v > 18) { c.vy = Physics.RAMP_V; c.air = true; c.jumpT = 1.0; emit(GameEvent.Launch(c.id)) }
+                } else if (c.v > 18) { c.vy = Physics.RAMP_V; c.air = true; c.airT = 0.0; c.jumpT = 1.0; emit(GameEvent.Launch(c.id)) }
             }
         }
     }

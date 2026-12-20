@@ -44,7 +44,8 @@ data class MapInfo(val id: String, val name: String, val desc: String, val size:
  * @property outline the deck edge (arenas) or the road's centre line (skyways), as x,y pairs.
  * @property road the road width in the same units (0 for arenas).
  * @property shapes raised decks, ramps and obstacles: kind, centre x, centre y, width, height
- *   (5 floats each). Kinds: 1 round deck, 2 ramp, 3 box deck, 4 box wall, 5 round pillar.
+ *   (5 floats each). Kinds: 1 round deck, 2 ramp, 3 box deck, 4 box wall, 5 round pillar,
+ *   6 diamond mound (width and height are between its points).
  * @property pads launch pads (arenas) or boost and jump strips (skyways): x, y, radius, kind
  *   (0 launch or jump, 1 boost).
  * @property grid the spacing of a 24 m floor grid in these units. Every map fills its card, so
@@ -114,6 +115,7 @@ object Maps {
             DeckKind.CIRCLE -> put(1, d.x, d.z, d.r * 2, d.r * 2)
             DeckKind.RAMP -> put(2, d.x, d.z, d.hx * 2, d.hz * 2)
             DeckKind.BOX -> put(3, d.x, d.z, d.hx * 2, d.hz * 2)
+            DeckKind.DIAMOND -> put(6, d.x, d.z, d.hx * 2, d.hz * 2)
         }
         for (o in a.obstacles) if (o.circle) put(5, o.x, o.z, o.r * 2, o.r * 2) else put(4, o.x, o.z, o.hx * 2, o.hz * 2)
         val pads = ArrayList<Float>()

@@ -165,7 +165,11 @@ private fun MiniMapView(m: MiniMap) {
             for (i in 0 until m.shapes.size / 5) {
                 val k = m.shapes[i * 5].toInt(); val c = p(m.shapes[i * 5 + 1], m.shapes[i * 5 + 2]); val sw = m.shapes[i * 5 + 3] * w; val sh = m.shapes[i * 5 + 4] * w
                 val col = when (k) { 2 -> Color(0x47FF7A1A); 3, 1 -> Color(0x3331D8FF); else -> Color(0x80FFBE8C) }
-                if (k == 1 || k == 5) drawCircle(col, sw / 2, c) else drawRect(col, Offset(c.x - sw / 2, c.y - sh / 2), Size(sw, sh))
+                when (k) {
+                    1, 5 -> drawCircle(col, sw / 2, c)
+                    6 -> drawPath(Path().apply { moveTo(c.x - sw / 2, c.y); lineTo(c.x, c.y - sh / 2); lineTo(c.x + sw / 2, c.y); lineTo(c.x, c.y + sh / 2); close() }, Color(0x3331D8FF))
+                    else -> drawRect(col, Offset(c.x - sw / 2, c.y - sh / 2), Size(sw, sh))
+                }
             }
         }
         for ((col, pts) in m.wakes) {

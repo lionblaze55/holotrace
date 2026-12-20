@@ -23,8 +23,8 @@ object Physics {
     const val GRAV = 30.0
     /** Upward speed of a jump (about 2.6 m high). */
     const val JUMP_V = 12.5
-    /** Upward speed from an arena launch pad. */
-    const val PAD_V = 16.6
+    /** Upward speed from an arena launch pad: about 11 m up, high enough to reach the tallest decks. */
+    const val PAD_V = 26.0
     /** Upward speed from a race ramp, enough to clear a gap at speed. */
     const val RAMP_V = 19.7
     /** The tallest step a cycle rides up without crashing (arena decks). */
@@ -126,7 +126,7 @@ fun stepMotion(c: Cycle, dt: Double, race: Boolean, host: MotionHost?, ground: (
 
     // jump: no cooldown, you can go again as soon as the wheels touch down
     if (inp.jump != c.lastJump) {
-        if (inp.jump > c.lastJump && !c.air) { c.vy = Physics.JUMP_V; c.air = true; host?.emit(GameEvent.Jump(c.id)) }
+        if (inp.jump > c.lastJump && !c.air) { c.vy = Physics.JUMP_V + maxOf(0.0, c.gvy); c.air = true; c.airT = 0.0; host?.emit(GameEvent.Jump(c.id)) }
         c.lastJump = inp.jump
     }
     if (inp.item != c.lastItem) { if (inp.item > c.lastItem) host?.useItem(c); c.lastItem = inp.item }
@@ -134,17 +134,24 @@ fun stepMotion(c: Cycle, dt: Double, race: Boolean, host: MotionHost?, ground: (
     // height: follow the ground, fall off ledges, crash into anything too tall to climb
     val g = ground(c); c.gy = g
     if (c.air) {
-        c.vy -= Physics.GRAV * dt; c.y += c.vy * dt
+        c.vy -= Physics.GRAV * dt; c.y += c.vy * dt; c.airT += dt
         if (c.y <= g) {
             if (g - c.y > (if (race) 2.2 else 0.95)) c.ledge = true
-            c.y = g; c.air = false; c.vy = 0.0
-            host?.emit(GameEvent.Land(c.id))
+            c.y = g; c.air = false; c.vy = 0.0; c.gvy = 0.0
+            if (c.airT > 0.2) host?.emit(GameEvent.Land(c.id))
         }
     } else {
         val d = g - c.y
         if (d > Physics.STEP_UP && !race) c.ledge = true
-        else if (d < -0.35) { c.air = true; c.vy = 0.0 }
-        else c.y = g
+        else if (race) { if (d < -0.35) { c.air = true; c.vy = 0.0; c.airT = 0.0 } else c.y = g }
+        else {
+            // On a deck, the bike keeps the upward speed the ground was giving it: if the ground
+            // falls away faster than the bike would fall (over a crest, off the top of a ramp or
+            // the diamond's edge), it flies. Otherwise it follows the ground.
+            val fly = c.y + c.gvy * dt - 0.5 * Physics.GRAV * dt * dt
+            if (d < -0.35 || g < fly - 0.02) { c.air = true; c.vy = maxOf(0.0, c.gvy); c.airT = 0.0; c.gvy = 0.0 }
+            else { c.gvy = ((g - c.y) / dt).coerceIn(-20.0, 20.0); c.y = g }
+        }
     }
     c.jumpT = if (c.air) 1.0 else 0.0
     if (c.phaseT > 0) c.phaseT -= dt

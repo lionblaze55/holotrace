@@ -332,6 +332,10 @@ private fun DrawScope.drawDeck(p: MapPreview, side: Float, px: (Float) -> Float,
             2 -> drawRect(Brush.linearGradient(listOf(Color(0xFF0B2240), Color(0xFF14365C)), tl, Offset(tl.x + w, tl.y + h)), tl, Size(w, h))
             3 -> { drawRect(Color(0xFF0E2A48), tl, Size(w, h)); drawRect(line.copy(alpha = 0.7f), tl, Size(w, h), style = Stroke(1.2f)) }
             4 -> drawRect(Color(0xFFBFE9FF), tl, Size(maxOf(w, 1.5f), maxOf(h, 1.5f)))
+            6 -> {
+                val dm = Path().apply { moveTo(cx - w / 2, cy); lineTo(cx, cy - h / 2); lineTo(cx + w / 2, cy); lineTo(cx, cy + h / 2); close() }
+                drawPath(dm, Color(0xFF0E2A48)); drawPath(dm, line.copy(alpha = 0.7f), style = Stroke(1.2f))
+            }
             5 -> drawCircle(Color(0xFFBFE9FF), maxOf(w / 2, 1.5f), Offset(cx, cy))
         }
     }
