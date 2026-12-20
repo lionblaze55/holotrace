@@ -83,4 +83,45 @@ class GlanceTest {
         for (f in listOf(0.0, 0.2, 0.4, 0.6, 0.8, 1.0, 1.2, 1.5)) { val l = Physics.glanceLimit(f); assertTrue(l <= last); last = l }
         assertEquals(60.0, Math.toDegrees(Physics.glanceLimit(0.1)), 1e-9)
     }
+
+    /**
+     * Glancing must never carry a cycle (or its wake) through a wall, even into a corner where two
+     * walls meet. Riders are thrown into the inside of an L-shaped wake from every angle and speed;
+     * alive or not, they must stay inside it, and their own wake mustn't cross it.
+     */
+    @Test fun neverThroughAWallEvenInACorner() {
+        val rnd = java.util.Random(7)
+        var glances = 0
+        repeat(150) { run ->
+            val g = Game(MatchConfig(Mode.ARENA, "basin", listOf(PlayerSlot("r", "Rider", Design.DEFAULT), PlayerSlot("w", "Wall", Design.DEFAULT), PlayerSlot("o", "Other", Design.DEFAULT)), seed = run.toLong(), target = 3, introSeconds = 0.0))
+            var i = 0
+            while (g.phase != Phase.PLAY && i++ < 600) g.step()
+            g.cycle("o")!!.let { it.x = 0.0; it.z = -150.0; it.lpx = it.x; it.lpz = it.z }
+            // the L: along z = 0 from x = -70 to 0, then along x = 0 from z = 0 to 70 (a snap-turn corner)
+            val w = g.cycle("w")!!
+            w.alive = false; w.emitting = false; w.dissolve = false
+            w.lpx = -70.0; w.lpz = 0.0; w.lpy = 0.0
+            var x = -70.0; while (x < 0) { x = minOf(0.0, x + 1.6); g.pushSeg(w, x, 0.0, 0.0) }
+            var z = 0.0; while (z < 70) { z += 1.6; g.pushSeg(w, 0.0, z, 0.0) }
+            val wall = w.segs.toList()
+            // a rider inside the L, aimed somewhere near the corner
+            val r = g.cycle("r")!!
+            r.x = -5.0 - rnd.nextDouble() * 25; r.z = 5.0 + rnd.nextDouble() * 25
+            val aim = Math.atan2(-r.z + (rnd.nextDouble() - 0.5) * 12, -r.x + (rnd.nextDouble() - 0.5) * 12)
+            r.h = aim; r.px = r.x; r.pz = r.z; r.lpx = r.x; r.lpz = r.z
+            r.armor = 0; r.shield = false; r.invulnT = 0.0; r.phaseT = 0.0
+            val frac = 0.2 + rnd.nextDouble() * 1.0
+            for (k in 0 until 150) {
+                r.v = r.stats.vmax * frac
+                r.input.steer = (rnd.nextDouble() - 0.5) * 2   // wobbling the bars, as a player might
+                g.step()
+                if (g.drainEvents().any { it is GameEvent.Glance && it.id == "r" }) glances++
+                if (r.alive) assertTrue("run $run: rider got through the wall at (${r.x}, ${r.z})", r.x < 0.0 && r.z > 0.0)
+                if (!r.alive || r.x < -60 || r.z > 60) break
+            }
+            for (a in r.segs) for (b in wall) assertTrue("run $run: the rider's wake crossed the wall", segHit(a.ax, a.az, a.bx, a.bz, b.ax, b.az, b.bx, b.bz) < 0 || abs(a.bx) < 1e-6 || abs(a.bz) < 1e-6)
+        }
+        println("corner runs: $glances glances")
+        assertTrue("the test should actually glance", glances > 20)
+    }
 }

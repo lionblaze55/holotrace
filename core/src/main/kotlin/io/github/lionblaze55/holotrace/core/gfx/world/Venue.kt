@@ -53,6 +53,9 @@ class Venue(val isArena: Boolean, val parts: List<Part>, val glows: FloatArray, 
 
 /** Builds venues. */
 object VenueBuilder {
+    /** Sides on a pillar: enough that its faces sit within a few centimetres of the circle the game collides with. */
+    private const val PILLAR_SIDES = 24
+
     private val CYAN = Col.hex(0x31d8ff)
     private val ORANGE = Col.hex(0xff7a1a)
     private val HORIZON = Col.hex(0x2b8cff)
@@ -136,10 +139,12 @@ object VenueBuilder {
         val wall = UvBatch(); ribbon(poly, 0f, 5f, wall)
         k.parts += Part(PartKind.BARRIER, wall.v.toArray(), State(Blend.ADD, depthWrite = false), order = 2, transparent = true, tint = tint, shrinks = true)
 
-        // obstacles: dark glass monoliths with lit edges
+        // obstacles: dark glass monoliths with lit edges. A pillar's base is drawn with enough sides
+        // to sit right on the circle the game collides with (Obstacle.contains), so there's no gap
+        // between what you see and what you hit; it tapers above head height, where nothing hits it.
         for (o in a.obstacles) {
             val g: Geo; val hgt: Float
-            if (o.circle) { hgt = 10f + o.r.toFloat() * 0.9f; g = Prims.cylinder(o.r.toFloat() * 0.82f, o.r.toFloat(), hgt, 6, 1) }
+            if (o.circle) { hgt = 10f + o.r.toFloat() * 0.9f; g = Prims.cylinder(o.r.toFloat() * 0.82f, o.r.toFloat() / cos(PI.toFloat() / PILLAR_SIDES), hgt, PILLAR_SIDES, 1) }
             else { hgt = if (o.hx > 20) 3.4f else 13f; g = Prims.box(o.hx.toFloat() * 2, hgt, o.hz.toFloat() * 2) }
             g.translate(o.x.toFloat(), hgt / 2, o.z.toFloat()).flatten()
             k.lit().add(g, Col.hex(0x0b1830), tint * 0.03f)

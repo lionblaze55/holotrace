@@ -28,6 +28,7 @@ import io.github.lionblaze55.holotrace.core.sim.Pickup
 import io.github.lionblaze55.holotrace.core.sim.SceneState
 import io.github.lionblaze55.holotrace.core.sim.Seg
 import io.github.lionblaze55.holotrace.core.sim.Track
+import io.github.lionblaze55.holotrace.core.sim.segHit
 import io.github.lionblaze55.holotrace.core.sim.stepMotion
 import io.github.lionblaze55.holotrace.core.util.wrapAng
 import kotlinx.serialization.json.JsonArray
@@ -86,6 +87,8 @@ class ClientWorld(val cfg: MatchConfig, val localId: String) : SceneState {
         for (e in events) when (e) {
             is GameEvent.Round -> { for (c in cycles) { c.segs.clear(); history[c.id]?.clear() }; pred = null }
             is GameEvent.Collapse -> { val rm = e.removed.toSet(); for (c in cycles) c.segs.removeAll { (c.id to it.n) in rm } }
+            // the host bounced you off a wall: take its heading straight away (see correct())
+            is GameEvent.Glance -> if (e.id == localId) hostGlanced = true
             else -> {}
         }
         (o["c"] as? JsonArray)?.forEach { el ->
@@ -124,6 +127,9 @@ class ClientWorld(val cfg: MatchConfig, val localId: String) : SceneState {
         return events
     }
 
+    /** Set when a snapshot says the host bounced your cycle off a wall; correct() then follows it at once. */
+    private var hostGlanced = false
+
     /** Pulls the predicted cycle toward the host's view of it (see the file comment). */
     private fun correct() {
         val c = byId[localId] ?: return
@@ -141,11 +147,16 @@ class ClientWorld(val cfg: MatchConfig, val localId: String) : SceneState {
         val ax = hp[0] + cos(hp[3]) * c.v * lat; val az = hp[1] + sin(hp[3]) * c.v * lat
         val err = hypot(ax - p.x, az - p.z)
         if (err > 9) { p.x = ax; p.z = az; p.h = hp[3]; ppx = Double.NaN }
+        else if (hostGlanced) {
+            // a bounce changes your line sharply: follow the host's heading now, and close most of the gap
+            p.h = hp[3]; p.x += (ax - p.x) * 0.6; p.z += (az - p.z) * 0.6
+        }
         else { p.x += (ax - p.x) * 0.12; p.z += (az - p.z) * 0.12; p.h += wrapAng(hp[3] + c.steer * c.stats.turn * lat - p.h) * 0.1 }
         p.v += (c.v - p.v) * 0.25; p.boost += (c.boost - p.boost) * 0.3
         p.shield = c.shield; p.phaseT = c.phaseT; p.invulnT = c.invulnT; p.item = c.item; p.surgeT = c.surgeT
         if (!p.air && c.air) { p.air = true; p.vy = c.vy; p.y = hp[2] }
         p.kx = c.kx; p.kz = c.kz
+        hostGlanced = false
     }
 
     /** Moves your predicted cycle on by [dt] with controls [inp]. */
@@ -159,6 +170,40 @@ class ClientWorld(val cfg: MatchConfig, val localId: String) : SceneState {
         stepMotion(p, dt, race, null) { q -> if (a != null) a.groundAt(q.x, q.z) else if (q.groundY.isNaN()) q.y else q.groundY }
         p.ledge = false
         if (tr != null) keepOnRoad(p, tr)
+        stopAtWakes(p)
+    }
+
+    /**
+     * Keeps your predicted cycle out of the walls of light. The host decides how you bounce (and
+     * whether you shatter), but its answer takes a moment to arrive; until then, rather than
+     * showing you riding through a wall, the prediction stops short of it and turns along it.
+     */
+    private fun stopAtWakes(p: Cycle) {
+        if (ppx.isNaN() || p.phaseT > 0 || p.invulnT > 0) return
+        val x0 = ppx; val z0 = ppz; val x1 = p.x; val z1 = p.z
+        if (x0 == x1 && z0 == z1) return
+        val minx = min(x0, x1) - 0.1; val maxx = max(x0, x1) + 0.1; val minz = min(z0, z1) - 0.1; val maxz = max(z0, z1) + 0.1
+        var best = 2.0; var ax = 0.0; var az = 0.0; var bx = 0.0; var bz = 0.0
+        val me = byId[localId]
+        for (c in cycles) {
+            val segs = c.segs
+            for (i in segs.indices) {
+                val g = segs[i]
+                if (i == 0) continue                                               // the oldest piece is sizzling away
+                if (c === me && g.n >= c.segN - 3) continue                       // right behind you
+                if (max(g.ax, g.bx) < minx || min(g.ax, g.bx) > maxx || max(g.az, g.bz) < minz || min(g.az, g.bz) > maxz) continue
+                if (abs(p.y - (g.ay + g.by) / 2) > 1.4) continue
+                val t = segHit(x0, z0, x1, z1, g.ax, g.az, g.bx, g.bz)
+                if (t >= 0 && t < best) { best = t; ax = g.ax; az = g.az; bx = g.bx; bz = g.bz }
+            }
+        }
+        if (best > 1.0) return
+        p.x = x0 + (x1 - x0) * best * 0.8; p.z = z0 + (z1 - z0) * best * 0.8
+        // along the wall, the way it was going
+        val l = hypot(bx - ax, bz - az); if (l < 1e-6) return
+        var tx = (bx - ax) / l; var tz = (bz - az) / l
+        if (tx * cos(p.h) + tz * sin(p.h) < 0) { tx = -tx; tz = -tz }
+        p.h = kotlin.math.atan2(tz, tx)
     }
 
     /** A light version of the host's road rules for the prediction: follow the road's height and stay inside its edges. */

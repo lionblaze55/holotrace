@@ -40,6 +40,9 @@ How shallow is shallow enough depends on your speed:
 Anything steeper than that, and anything over 60° at any speed, shatters you as before (unless an
 armor plate or shield takes the hit).
 
+Once an arena round's deck starts closing in, its edge no longer bounces you: touching it
+shatters you. That's what makes sure every round ends.
+
 ## Cycles
 
 Every cycle has **Speed**, **Dexterity** (how tightly it turns) and **Armor**. Armored cycles carry

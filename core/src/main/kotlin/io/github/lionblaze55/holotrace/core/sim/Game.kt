@@ -344,15 +344,18 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
                     c.vy = Physics.PAD_V; c.air = true; c.jumpT = 1.0; emit(GameEvent.Launch(c.id)); break
                 }
             }
-            emitTrail(c)
         }
-        if (coast) return
-        for (i in cycles.indices) for (j in i + 1 until cycles.size) contact(cycles[i], cycles[j])
-        for (c in cycles) {
-            if (!c.alive) continue
-            val hit = checkHit(c) ?: continue
-            if (!glance(c, hit)) onHit(c, hit.by, ledge = false)
+        if (!coast) {
+            for (i in cycles.indices) for (j in i + 1 until cycles.size) contact(cycles[i], cycles[j])
+            for (c in cycles) {
+                if (!c.alive) continue
+                val hit = checkHit(c) ?: continue
+                if (!glance(c, hit)) onHit(c, hit.by, ledge = false)
+            }
         }
+        // wakes are laid last, once every hit is settled: a cycle that glanced has been put back on
+        // its own side, and its wake must follow it there rather than poke through the wall it hit
+        for (c in cycles) if (c.alive) emitTrail(c)
     }
 
     /** Lays a new wake segment whenever the cycle has moved [Physics.SEG_LEN] since the last one. */
@@ -387,7 +390,14 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
      * @property nx, nz the surface's normal, pointing back to the side the cycle came from.
      * @property px, pz where the cycle met the surface (or the nearest point on it).
      */
-    class Hit(val by: String, val nx: Double, val nz: Double, val px: Double, val pz: Double)
+    class Hit(val by: String, val nx: Double, val nz: Double, val px: Double, val pz: Double) {
+        /**
+         * For a hit along the cycle's path this tick: a point on that path short of the wall,
+         * which nothing blocks (the hit was the first thing on the path). A glancing cycle goes
+         * back there, so it can never be put across some other wall nearby.
+         */
+        var safeX = Double.NaN; var safeZ = Double.NaN
+    }
 
     /** A hit on the line from (ax, az) to (bx, bz), facing the side (sx, sz) is on, met at ([mx], [mz]). */
     private fun lineHit(by: String, ax: Double, az: Double, bx: Double, bz: Double, sx: Double, sz: Double, mx: Double, mz: Double): Hit? {
@@ -419,11 +429,12 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
             val t = segHit(px, pz, x, z, ax, az, bx, bz)
             if (t < 0 || t >= best) return
             val h = lineHit(by, ax, az, bx, bz, px, pz, px + (x - px) * t, pz + (z - pz) * t) ?: return
+            h.safeX = px + (x - px) * t * 0.8; h.safeZ = pz + (z - pz) * t * 0.8
             best = t; hit = h
         }
         grid.query(min(px, x) - 0.1, min(pz, z) - 0.1, max(px, x) + 0.1, max(pz, z) + 0.1) { s ->
-            // the newest bit of your own wake is right behind you
-            if (!(s.owner == c.id && s.n >= c.segN - 3) && inHeight((s.ay + s.by) / 2)) consider(s.owner, s.ax, s.az, s.bx, s.bz)
+            // the newest bit of your own wake is right behind you; the oldest bit of any wake is sizzling away
+            if (!(s.owner == c.id && s.n >= c.segN - 3) && !fading(s) && inHeight((s.ay + s.by) / 2)) consider(s.owner, s.ax, s.az, s.bx, s.bz)
             false
         }
         for (o in cycles) {
@@ -433,9 +444,21 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
         return hit
     }
 
+    /**
+     * True for the oldest piece of a wake, which is already sizzling away on screen (the tail
+     * effect in Trails.kt shows little of it), so it no longer counts as solid. Without this,
+     * the end of a wall would be a short invisible stub.
+     */
+    private fun fading(s: Seg): Boolean {
+        val first = cycle(s.owner)?.segs?.firstOrNull()?.n ?: return false
+        return s.n <= first
+    }
+
     /** Hitting the deck edge: the nearest edge of the (possibly shrinking) boundary, or null if the cycle was already outside. */
     private fun edgeHit(c: Cycle, a: Arena): Hit? {
-        if (!pointInPoly(c.px, c.pz, a.boundary, shrink)) return Hit("wall", 0.0, 0.0, c.x, c.z)   // the edge closed over it: no way to glance
+        // once the deck is closing in, its edge is deadly: it's what ends a round. (Also, the edge
+        // closing over a cycle leaves no way to glance.)
+        if (shrink < 1.0 || !pointInPoly(c.px, c.pz, a.boundary, shrink)) return Hit("wall", 0.0, 0.0, c.x, c.z)
         val b = a.boundary; var bd = 1e18; var hit: Hit? = null
         for (i in b.indices) {
             val p = b[i]; val q = b[(i + 1) % b.size]
@@ -514,7 +537,8 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
         var tx = -hit.nz; var tz = hit.nx
         if (tx * hx + tz * hz < 0) { tx = -tx; tz = -tz }
         c.h = atan2(tz, tx)
-        c.x = hit.px + hit.nx * 0.45; c.z = hit.pz + hit.nz * 0.45
+        if (!hit.safeX.isNaN()) { c.x = hit.safeX; c.z = hit.safeZ }
+        else { c.x = hit.px + hit.nx * 0.45; c.z = hit.pz + hit.nz * 0.45 }
         if (c.x.isNaN() || c.z.isNaN()) { c.x = c.px; c.z = c.pz }
         // on its old level again (riding into a raised deck had lifted it onto it)
         if (!race && !c.air) { c.y = arena!!.groundAt(c.x, c.z); c.gy = c.y }
@@ -606,20 +630,29 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
         val top = if (c.air) 0.9 else 1.4
         fun inHeight(sy: Double): Boolean { val d = c.y - sy; return d > -1.4 && d < top }
         grid.query(min(x0, ex) - 0.1, min(z0, ez) - 0.1, max(x0, ex) + 0.1, max(z0, ez) + 0.1) { s ->
-            if (!(s.owner == c.id && s.n >= c.segN - 3) && inHeight((s.ay + s.by) / 2)) consider(s.owner, s.ax, s.az, s.bx, s.bz)
+            if (!(s.owner == c.id && s.n >= c.segN - 3) && !fading(s) && inHeight((s.ay + s.by) / 2)) consider(s.owner, s.ax, s.az, s.bx, s.bz)
             false
         }
         for (o in cycles) if (o !== c && o.alive && o.emitting && inHeight((o.lpy + o.y) / 2)) consider(o.id, o.lpx, o.lpz, o.x, o.z)
         val a = arena
         if (a != null) {
             val b = a.boundary
-            for (i in b.indices) { val p = b[i]; val q = b[(i + 1) % b.size]; consider("wall", p.x * shrink, p.z * shrink, q.x * shrink, q.z * shrink) }
+            if (shrink >= 1.0) for (i in b.indices) { val p = b[i]; val q = b[(i + 1) % b.size]; consider("wall", p.x, p.z, q.x, q.z) }
             for (o in a.obstacles) {
                 val m = 0.6
                 if (o.circle) {
-                    // a pillar, as a square of its grown size is close enough to see it coming
-                    val r = o.r + m; consider("wall", o.x - r, o.z - r, o.x + r, o.z - r); consider("wall", o.x + r, o.z - r, o.x + r, o.z + r)
-                    consider("wall", o.x + r, o.z + r, o.x - r, o.z + r); consider("wall", o.x - r, o.z + r, o.x - r, o.z - r)
+                    // a pillar: where the line first meets its circle (grown by the bike's half width)
+                    val r = o.r + m; val dx = ex - x0; val dz = ez - z0
+                    val fx = x0 - o.x; val fz = z0 - o.z
+                    val qa = dx * dx + dz * dz; val qb = 2 * (fx * dx + fz * dz); val qc = fx * fx + fz * fz - r * r
+                    val disc = qb * qb - 4 * qa * qc
+                    if (qa > 1e-9 && disc >= 0 && qc > 0) {
+                        val t = (-qb - sqrt(disc)) / (2 * qa)
+                        if (t in 0.0..1.0 && t < best) {
+                            val mx = x0 + dx * t; val mz = z0 + dz * t
+                            best = t; hit = Hit("wall", (mx - o.x) / r, (mz - o.z) / r, mx, mz)
+                        }
+                    }
                 } else {
                     val hx = o.hx + m; val hz = o.hz + m
                     consider("wall", o.x - hx, o.z - hz, o.x + hx, o.z - hz); consider("wall", o.x + hx, o.z - hz, o.x + hx, o.z + hz)

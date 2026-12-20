@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.2.2
+
+- **No more invisible walls round pillars.** The crystal pillars on Halo, Hive and Twin Lens were
+  drawn as six-sided columns but solid as circles, so you hit thin air beside their flat faces
+  (over five metres of it round Halo's core). They're now drawn to match exactly what you hit.
+- **Glancing no longer swerves you away from walls that aren't there.** The look-ahead that starts
+  the bounce curve treated pillars as squares; it now sees their real shape.
+- **The very end of a wall isn't solid any more.** The last piece is already sizzling away on
+  screen, so it no longer stops you.
+- **No more glitching through a wall while bouncing.** A bounce could put a rider back across a
+  nearby wall, or leave their wake poking through the one they hit. Riders who joined a room also
+  saw themselves ride through a wall for a moment before the host's bounce arrived; their phone now
+  stops them at the wall and follows the host's bounce straight away.
+- **The closing deck edge is deadly again.** Once an arena round's deck starts closing in, its edge
+  shatters you instead of bouncing you, so rounds always end.
+
 ## 2.2.1
 
 - **Glancing is more forgiving.** You can glance off hits up to 60° when slow (was 45°), and the
