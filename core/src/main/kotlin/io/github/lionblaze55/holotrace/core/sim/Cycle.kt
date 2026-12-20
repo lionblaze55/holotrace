@@ -1,0 +1,171 @@
+/*
+ * The state of one cycle and its rider during a match, and what controls it.
+ */
+package io.github.lionblaze55.holotrace.core.sim
+
+import io.github.lionblaze55.holotrace.core.data.Design
+import io.github.lionblaze55.holotrace.core.data.Stats
+import io.github.lionblaze55.holotrace.core.data.Tune
+
+/**
+ * What a rider is asking the cycle to do this tick. The same structure comes from touch
+ * controls, a gamepad, the network or a bot.
+ *
+ * Jump, item and the two snap turns are counters, not buttons: each press adds one. The cycle acts
+ * when a counter goes up, so a press is never lost or repeated, even over the network.
+ * @property steer -1 (full left) to 1 (full right).
+ * @property boost the accelerate/boost button is held.
+ * @property brake the brake is held.
+ * @property thr analog throttle, -1 (slowest) to 1 (top speed); 0 holds cruising speed.
+ */
+class Input {
+    var steer = 0.0
+    var boost = false
+    var brake = false
+    var thr = 0.0
+    var jump = 0
+    var item = 0
+    var snapL = 0
+    var snapR = 0
+
+    /** Copies every field from [o]. */
+    fun set(o: Input) { steer = o.steer; boost = o.boost; brake = o.brake; thr = o.thr; jump = o.jump; item = o.item; snapL = o.snapL; snapR = o.snapR }
+}
+
+/**
+ * Who rides in a match: a player or a bot.
+ * @property owner for a bot standing in for a player who left, that player's id.
+ * @property team riders on the same non-zero team don't hunt each other (the twins).
+ * @property skill bot skill 0..1. @property aggr bot aggression 0..1.
+ * @property rival the rival id, for rival riders in the campaign.
+ */
+data class PlayerSlot(
+    val id: String, val name: String, val design: Design, val tune: Tune? = null,
+    val isBot: Boolean = false, val team: Int = 0, val skill: Double = 0.5, val aggr: Double = 0.7, val rival: String? = null,
+)
+
+/** What a bot is thinking: it plans a few times a second and holds its decision in between. */
+class BotState(var lane: Double) {
+    /** Seconds until the next plan. */
+    var t = 0.0
+    var steer = 0.0
+    var boost = false
+    var brake = false
+    var jumpWant = false
+    var itemWant = false
+    /** True while closing in on an opponent to cut them off. */
+    var hunting = false
+    /** How much of the planned path was free of walls, 0..1. */
+    var free = 1.0
+    /** How sharp the road ahead is (races). */
+    var curv = 0.0
+}
+
+/** A pickup on the deck or track. On tracks a taken pickup comes back after [gone] seconds. */
+class Pickup(val id: Int, val type: String, val x: Double, val z: Double, val y: Double) {
+    var gone = 0.0
+}
+
+/**
+ * One cycle in a match. The simulation owns these on the host; riders who join over the network
+ * keep a mirror of them (see net/ClientWorld.kt).
+ *
+ * Positions are metres, headings radians, speeds m/s, times seconds.
+ */
+class Cycle(slot: PlayerSlot, val idx: Int, var stats: Stats) {
+    val id = slot.id
+    var name = slot.name
+    var isBot = slot.isBot
+    val design = slot.design
+    val team = slot.team
+    val rival = slot.rival
+    var skill = slot.skill
+    val aggr = slot.aggr
+
+    // ---- where it is and how it moves
+    var x = 0.0; var z = 0.0; var y = 0.0
+    /** Heading in radians. */
+    var h = 0.0
+    /** Forward speed. */
+    var v = 0.0
+    /** Knock-back velocity from rams, which fades away. */
+    var kx = 0.0; var kz = 0.0
+    /** Smoothed steering actually applied, -1..1. */
+    var steer = 0.0
+    /** Boost charge, 0..stats.boostCap. */
+    var boost = 0.0
+    /** True while boosting past top speed. */
+    var boosting = false
+    var air = false
+    /** Vertical speed while airborne. */
+    var vy = 0.0
+    /** 1 while airborne, 0 on the ground (for the renderer). */
+    var jumpT = 0.0
+    /** Ground height under the cycle. */
+    var gy = 0.0
+    /** Races: the road height (NaN until known). */
+    var groundY = Double.NaN
+    /** Set by the motion step when the cycle ran into a step too tall to climb or fell too far. */
+    var ledge = false
+    /** Position at the start of this tick (collision checks sweep from here). */
+    var px = 0.0; var pz = 0.0; var py = 0.0; var ph = 0.0
+
+    // ---- position for drawing, blended between ticks (filled in by the game loop)
+    var rx = 0.0; var ry = 0.0; var rz = 0.0; var rh = 0.0
+
+    // ---- life and wake
+    var alive = true
+    /** True while leaving a wake. */
+    var emitting = true
+    /** Where the wake's newest segment ends (the live piece runs from here to the cycle). */
+    var lpx = 0.0; var lpz = 0.0; var lpy = 0.0
+    /** The wake, oldest first. */
+    val segs = ArrayDeque<Seg>()
+    /** Number for the next wake segment. */
+    var segN = 0
+    /** Total wake length in metres. */
+    var trailTotal = 0.0
+    /** True while a shattered rider's wake is fading away. */
+    var dissolve = false
+
+    // ---- power-ups and protection
+    var shield = false
+    /** Armor plates left this life. */
+    var armor = 0
+    /** Seconds left passing through walls (Phase, or the moment after a plate breaks). */
+    var phaseT = 0.0
+    /** Seconds left of a Surge burst or a boost pad. */
+    var surgeT = 0.0
+    /** Seconds left of Long Wake. */
+    var longT = 0.0
+    /** Seconds of protection after respawning. */
+    var invulnT = 0.0
+    /** The held pickup, if any. */
+    var item: String? = null
+
+    // ---- score
+    var roundWins = 0
+    var kills = 0
+    var survived = 0
+    var deaths = 0
+
+    // ---- race progress
+    /** The nearest track station. */
+    var si = 0
+    var lap = 0
+    /** Distance round the current lap. */
+    var dist = 0.0
+    /** True once past half way round, so crossing the line counts as a lap. */
+    var half = false
+    var finished = false
+    var finishT = 0.0
+    var place = 0
+    /** Seconds until respawning (races and deathmatch). */
+    var respawnT = 0.0
+
+    // ---- controls
+    val input = Input()
+    /** Counter values already acted on (see [Input]). */
+    var lastJump = 0; var lastItem = 0; var lastSnapL = 0; var lastSnapR = 0
+    val ai = BotState(0.0)
+}

@@ -1,0 +1,127 @@
+/*
+ * How a cycle moves in one tick: steering, speed, snap turns, jumps and gravity.
+ *
+ * The host's simulation and a joined rider's prediction of their own cycle both use this, so
+ * the cycle you steer on your phone behaves exactly like the one the host simulates.
+ */
+package io.github.lionblaze55.holotrace.core.sim
+
+import io.github.lionblaze55.holotrace.core.util.clamp
+import io.github.lionblaze55.holotrace.core.util.wrapAng
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.exp
+import kotlin.math.min
+import kotlin.math.sin
+
+/** Physics constants, in metres and seconds. */
+object Physics {
+    /** The simulation runs at a fixed 60 ticks a second. */
+    const val TICK = 1.0 / 60
+    /** Gravity. */
+    const val GRAV = 30.0
+    /** Upward speed of a jump (about 2.6 m high). */
+    const val JUMP_V = 12.5
+    /** Upward speed from an arena launch pad. */
+    const val PAD_V = 16.6
+    /** Upward speed from a race ramp, enough to clear a gap at speed. */
+    const val RAMP_V = 19.7
+    /** The tallest step a cycle rides up without crashing (arena decks). */
+    const val STEP_UP = 0.6
+    /** A new wake segment is laid every this many metres. */
+    const val SEG_LEN = 1.6
+}
+
+/** What [stepMotion] needs from the match it runs in (the host's [Game]); prediction passes null. */
+interface MotionHost {
+    /** Seconds since the round's countdown ended. */
+    val roundT: Double
+    /** Lays a wake segment from the cycle's last segment end to (x, z, y). */
+    fun pushSeg(c: Cycle, x: Double, z: Double, y: Double)
+    /** Queues an event. */
+    fun emit(e: GameEvent)
+    /** Uses the cycle's held pickup. */
+    fun useItem(c: Cycle)
+}
+
+/**
+ * Moves [c] forward by [dt] seconds following its [Cycle.input].
+ *
+ * Speed works like the Battle Grids model the game is built around: a modest cruising speed, a
+ * brake that drops it further, and an accelerate button that takes you to top speed. While the
+ * capacitor has charge, accelerating also kicks you past top speed; it recharges whenever you are
+ * off the button. The analog throttle covers the same range without the kick: 0 is cruising
+ * speed, +1 top speed, -1 brake speed.
+ *
+ * @param race true on race tracks (higher cruising speed, faster boost, no climbing check).
+ * @param host the match, for wake segments, events and items; null when predicting.
+ * @param ground the floor height under the cycle.
+ */
+fun stepMotion(c: Cycle, dt: Double, race: Boolean, host: MotionHost?, ground: (Cycle) -> Double) {
+    val st = c.stats; val inp = c.input
+    c.steer += (clamp(inp.steer, -1.0, 1.0) - c.steer) * min(1.0, dt * 11)
+
+    // snap turn: an instant quarter turn that leaves a square corner in the wake
+    if (inp.snapL != c.lastSnapL || inp.snapR != c.lastSnapR) {
+        val d = (if (inp.snapR > c.lastSnapR) 1 else 0) - (if (inp.snapL > c.lastSnapL) 1 else 0)
+        c.lastSnapL = inp.snapL; c.lastSnapR = inp.snapR
+        if (d != 0) {
+            if (host != null && c.emitting && !(race && host.roundT < 4)) host.pushSeg(c, c.x, c.z, c.y)
+            c.h = wrapAng(c.h + d * PI / 2); c.steer = 0.0; c.v *= 0.93
+            host?.emit(GameEvent.Snap(c.id))
+        }
+    }
+
+    val air = c.air
+    val sf = min(1.3, c.v / st.vmax)
+    // turning is quickest at low speed; braking tightens it, and in the air you barely turn
+    var tr = st.turn * (1.15 - 0.35 * min(1.0, sf))
+    if (inp.brake) tr *= 1.35
+    c.h = wrapAng(c.h + c.steer * tr * (if (air) 0.35 else 1.0) * dt)
+
+    val cruise = if (race) 0.72 else 0.6
+    val slow = 0.36
+    val thr = clamp(inp.thr, -1.0, 1.0)
+    var target = st.vmax * (if (thr >= 0) cruise + (1 - cruise) * thr else cruise + (cruise - slow) * thr)
+    c.boosting = false
+    if (inp.brake && !air) target = st.vmax * slow
+    else if (inp.boost) {
+        target = st.vmax
+        if (c.boost > 0) { target = st.vmax * (if (race) 1.2 else 1.12); c.boost -= 34 * dt; c.boosting = true }
+    }
+    if (!inp.boost || inp.brake) c.boost = min(st.boostCap, c.boost + (if (race) 7 else 9) * dt)
+    if (c.surgeT > 0) { target *= 1.18; c.surgeT -= dt }
+    target *= 1 - 0.1 * abs(c.steer) * sf
+    if (!air) { val acc = if (target > c.v) st.accel else st.accel * 1.5; c.v += clamp(target - c.v, -acc * dt, acc * dt) }
+    val kd = exp(-4.5 * dt); c.kx *= kd; c.kz *= kd
+    c.x += (cos(c.h) * c.v + c.kx) * dt
+    c.z += (sin(c.h) * c.v + c.kz) * dt
+
+    // jump: no cooldown, you can go again as soon as the wheels touch down
+    if (inp.jump != c.lastJump) {
+        if (inp.jump > c.lastJump && !c.air) { c.vy = Physics.JUMP_V; c.air = true; host?.emit(GameEvent.Jump(c.id)) }
+        c.lastJump = inp.jump
+    }
+    if (inp.item != c.lastItem) { if (inp.item > c.lastItem) host?.useItem(c); c.lastItem = inp.item }
+
+    // height: follow the ground, fall off ledges, crash into anything too tall to climb
+    val g = ground(c); c.gy = g
+    if (c.air) {
+        c.vy -= Physics.GRAV * dt; c.y += c.vy * dt
+        if (c.y <= g) {
+            if (g - c.y > (if (race) 2.2 else 0.95)) c.ledge = true
+            c.y = g; c.air = false; c.vy = 0.0
+            host?.emit(GameEvent.Land(c.id))
+        }
+    } else {
+        val d = g - c.y
+        if (d > Physics.STEP_UP && !race) c.ledge = true
+        else if (d < -0.35) { c.air = true; c.vy = 0.0 }
+        else c.y = g
+    }
+    c.jumpT = if (c.air) 1.0 else 0.0
+    if (c.phaseT > 0) c.phaseT -= dt
+    if (c.invulnT > 0) c.invulnT -= dt
+    if (c.longT > 0) c.longT -= dt
+}
