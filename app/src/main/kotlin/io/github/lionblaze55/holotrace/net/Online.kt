@@ -38,8 +38,11 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.schedule
 
+/** Room codes over the internet: [Host] opens a room, [Client] joins one. See the file comment. */
 object Online {
+    /** Put in front of every PeerJS id so Holotrace rooms never clash with other PeerJS apps. Bump the version if the protocol changes incompatibly. */
     private const val PREFIX = "holotrace-v1-"
+    /** PeerJS's free public signalling server. */
     private const val SERVER = "wss://0.peerjs.com/peerjs?key=peerjs"
 
     private var factory: PeerConnectionFactory? = null
@@ -72,6 +75,8 @@ object Online {
         private val beat = Timer(true)
         @Volatile var closed = false
         init {
+            // PeerJS wants a random token with each connection, and a heartbeat every few seconds
+            // or it drops the id.
             val token = (1..10).map { "abcdefghijklmnopqrstuvwxyz0123456789".random() }.joinToString("")
             ws = http.newWebSocket(Request.Builder().url("$SERVER&id=$id&token=$token&version=1.5.4").build(), object : WebSocketListener() {
                 override fun onMessage(webSocket: WebSocket, text: String) {
@@ -88,6 +93,7 @@ object Online {
             })
             beat.schedule(5000, 5000) { ws.send("""{"type":"HEARTBEAT"}""") }
         }
+        /** Passes a signalling message ([type] OFFER, ANSWER or CANDIDATE) to the phone registered as [dst]. */
         fun send(type: String, dst: String, payload: JsonObject) { ws.send(buildJsonObject { put("type", type); put("dst", dst); put("payload", payload) }.toString()) }
         fun close() { closed = true; beat.cancel(); ws.close(1000, null) }
     }
@@ -106,6 +112,7 @@ object Online {
         override fun onRenegotiationNeeded() {}
         override fun onAddTrack(r: RtpReceiver?, s: Array<out MediaStream>?) {}
     }
+    /** An SdpObserver that calls [ok] with a created offer or answer and ignores everything else. */
     private open class Sdp(val ok: (SessionDescription?) -> Unit = {}) : SdpObserver {
         override fun onCreateSuccess(d: SessionDescription?) = ok(d)
         override fun onSetSuccess() {}
@@ -113,6 +120,7 @@ object Online {
         override fun onSetFailure(e: String?) {}
     }
 
+    // Converting offers, answers and ICE candidates to and from the JSON PeerJS passes along.
     private fun sdpJson(d: SessionDescription) = buildJsonObject { put("type", d.type.canonicalForm()); put("sdp", d.description) }
     private fun candJson(c: IceCandidate) = buildJsonObject { put("candidate", c.sdp); put("sdpMid", c.sdpMid); put("sdpMLineIndex", c.sdpMLineIndex) }
     private fun JsonObject.str(k: String) = (this[k] as? JsonPrimitive)?.content
@@ -134,6 +142,11 @@ object Online {
         private val next = AtomicInteger(1)
         private val signal: Signal = Signal(PREFIX + code, { ev.onReady(code) }, ::onSignal, { ev.onError(it) })
 
+        /**
+         * Handles the signalling server's messages for the host. A rider who wants to join sends an
+         * OFFER: the host makes a connection for them, answers, and trades ICE candidates until
+         * the two phones find a route. The rider opens the data channel; [attach] picks it up.
+         */
         private fun onSignal(o: JsonObject) {
             val src = o.str("src") ?: return
             val payload = o["payload"] as? JsonObject
@@ -156,6 +169,7 @@ object Online {
             }
         }
 
+        /** Watches a rider's data channel: gives them a room id once it opens, and reports messages and leaving. */
         private fun attach(peer: Peer, d: DataChannel) {
             peer.dc = d
             d.registerObserver(object : DataChannel.Observer {
@@ -172,6 +186,7 @@ object Online {
             if (d.state() == DataChannel.State.OPEN && peer.id == null) { val id = "p" + next.getAndIncrement(); peer.id = id; byId[id] = peer; ev.onJoin(id) }
         }
 
+        /** Forgets the rider with signalling id [src] and closes their connection. */
         private fun drop(src: String) { val p = peers.remove(src) ?: return; p.id?.let { if (byId.remove(it) != null) ev.onLeave(it) }; runCatching { p.dc?.close(); p.pc.close() } }
 
         override fun send(id: String, o: JsonObject) { byId[id]?.dc?.sendText(o.toString()) }
@@ -199,8 +214,14 @@ object Online {
             timeout.schedule(15000) { if (!opened) fail("Couldn't connect to the room. Check the code, or try LAN.") }
         }
 
+        /** Ends the attempt (or the connection) once, telling the session why. */
         private fun fail(reason: String) { if (ended) return; close(); ev.onClose(reason) }
 
+        /**
+         * Runs once this rider is registered with the signalling server: makes the connection and
+         * data channel, then sends the host an offer. PeerJS's own fields (label, reliable,
+         * serialization) are included so a PeerJS host would accept it too.
+         */
         private fun connect() {
             val p = f.createPeerConnection(PeerConnection.RTCConfiguration(ice), object : PcObserver() {
                 override fun onIceCandidate(c: IceCandidate?) { if (c != null) signal.send("CANDIDATE", hostId, buildJsonObject { put("candidate", candJson(c)); put("type", "data"); put("connectionId", cid) }) }
@@ -223,6 +244,7 @@ object Online {
             p.createOffer(object : Sdp({ desc -> if (desc != null) { p.setLocalDescription(Sdp(), desc); signal.send("OFFER", hostId, buildJsonObject { put("sdp", sdpJson(desc)); put("type", "data"); put("connectionId", cid); put("label", cid); put("reliable", true); put("serialization", "raw") }) } }) {}, MediaConstraints())
         }
 
+        /** The host's answer and candidates; EXPIRE means no host has this code. */
         private fun onSignal(o: JsonObject) {
             val payload = o["payload"] as? JsonObject
             when (o.str("type")) {

@@ -5,6 +5,7 @@
 package io.github.lionblaze55.holotrace.core.match
 
 import io.github.lionblaze55.holotrace.core.data.Arenas
+import io.github.lionblaze55.holotrace.core.data.Maps
 import io.github.lionblaze55.holotrace.core.data.Campaign
 import io.github.lionblaze55.holotrace.core.data.CampaignEvent
 import io.github.lionblaze55.holotrace.core.data.Design
@@ -53,6 +54,8 @@ data class Lobby(
     val mode: LobbyMode = LobbyMode.DM, val map: String = "basin", val time: Int = 3, val target: Int = 3, val laps: Int = 3,
     val trailLen: Int = 360, val trailEndless: Boolean = false, val speed: String = "circuit", val pickups: Boolean = true,
     val maxPlayers: Int = 8, val stock: Boolean = false, val format: Int = 1, val teams: Boolean = false,
+    /** "" to ride [map], or a map pool from [Maps.POOLS] that everyone votes from before each match. */
+    val mapPool: String = "all",
     val players: List<LobbyPlayer> = emptyList(),
     val bots: List<LobbyBot> = emptyList(),
 ) {
@@ -60,6 +63,9 @@ data class Lobby(
     val size get() = players.size + bots.size
     /** Whether there's room for one more. */
     val hasRoom get() = size < maxPlayers
+
+    /** True if the next match's map is voted on (a pool, and not a championship, which picks its own maps). */
+    val votes: Boolean get() = mapPool.isNotEmpty() && format == 1
 
     /** The wake length riders really get, for showing in the lobby: races use a short tail. */
     fun wakeShown(): Int = if (mode == LobbyMode.RACE) (trailLen * 0.05).coerceIn(8.0, 70.0).roundToInt() else trailLen
@@ -79,7 +85,7 @@ data class Lobby(
     /** This lobby switched to [m], with a map that suits it. */
     fun withMode(m: LobbyMode): Lobby {
         val race = m == LobbyMode.RACE
-        val okMap = if (race) Tracks.ALL.any { it.id == map } else Arenas.ALL.any { it.id == map }
+        val okMap = Maps.info(map, race) != null
         return copy(mode = m, map = if (okMap) map else if (race) "sunfall" else "basin")
     }
 }

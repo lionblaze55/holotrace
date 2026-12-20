@@ -8,3 +8,4 @@ _site/
 *.keystore
 *.jks
 /desktop/out/
+shots/out/

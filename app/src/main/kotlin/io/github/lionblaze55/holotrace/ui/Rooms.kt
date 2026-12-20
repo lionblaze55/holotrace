@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.lionblaze55.holotrace.core.data.Arenas
+import io.github.lionblaze55.holotrace.core.data.Maps
 import io.github.lionblaze55.holotrace.core.data.Cycles
 import io.github.lionblaze55.holotrace.core.data.Paints
 import io.github.lionblaze55.holotrace.core.data.Rules
@@ -150,9 +151,16 @@ fun LobbyScreen(app: AppModel) {
                     // the everyday settings
                     if (!champ) {
                         opt("Mode", LobbyMode.entries.map { it.name to it.label }, L.mode.name) { v -> s.setLobby { it.withMode(LobbyMode.valueOf(v)) } }
-                        val maps = if (L.mode == LobbyMode.RACE) Tracks.ALL.map { it.id to it.name } else Arenas.ALL.map { it.id to it.name }
-                        opt(if (L.mode == LobbyMode.RACE) "Skyway" else "Deck", maps, L.map) { v -> s.setLobby { it.copy(map = v) } }
-                        Text(if (L.mode == LobbyMode.RACE) Tracks.byId(L.map).desc else Arenas.byId(L.map).desc, style = Holo.hint)
+                        // maps: a pool everyone votes from before each match, or one map
+                        val race = L.mode == LobbyMode.RACE
+                        opt("Maps", Maps.POOLS.map { it to Maps.poolLabel(it).removeSuffix(" maps").removeSuffix(" Maps") } + ("" to "Pick one"), L.mapPool) { v -> s.setLobby { it.copy(mapPool = v) } }
+                        if (L.mapPool.isNotEmpty()) {
+                            Text("Everyone in the room votes from ${Maps.pool(race, L.mapPool).size} ${if (race) "skyways" else "decks"} before each match. Bots don't vote.", style = Holo.hint)
+                        } else {
+                            val maps = Maps.all(race).map { it.id to "${it.name} · ${it.size.label}" }
+                            opt(if (race) "Skyway" else "Deck", maps, L.map) { v -> s.setLobby { it.copy(map = v) } }
+                            Text(Maps.info(L.map, race)?.desc ?: "", style = Holo.hint)
+                        }
                         when (L.mode) {
                             LobbyMode.DM -> opt("Time", listOf(2, 3, 5, 8).map { "$it" to "$it min" }, L.time.toString()) { v -> s.setLobby { it.copy(time = v.toInt()) } }
                             LobbyMode.ARENA -> opt("Rounds to win", listOf(1, 2, 3, 5).map { "$it" to "$it" }, L.target.toString()) { v -> s.setLobby { it.copy(target = v.toInt()) } }

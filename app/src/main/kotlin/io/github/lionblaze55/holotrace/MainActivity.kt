@@ -65,6 +65,8 @@ class MainActivity : ComponentActivity() {
         }
         app = AppModel(this, store, engine, audio, haptics, controls)
         controls.onPause = { app.setPause(true) }
+        // A tap during the opening flyover skips to the rez-in (offline only; the engine checks).
+        controls.onTap = { app.engine.skipIntro() }
         engine.onScale = { k -> resize(k) }
         surface.addOnLayoutChangeListener { _, l, t, r, b, _, _, _, _ -> if (r - l != fullW || b - t != fullH) { fullW = r - l; fullH = b - t; resize(1f) } }
 

@@ -154,12 +154,15 @@ class ControlsView(ctx: Context, private val tilt: Tilt, private val haptics: Ha
 
     // ------------------------------------------------------------------ touch
 
+    /** Called on every new finger touching the screen; used to skip the opening flyover offline. */
+    var onTap: (() -> Unit)? = null
+
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
         if (!active) return false
         val i = e.actionIndex; val id = e.getPointerId(i)
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> down(id, e.getX(i), e.getY(i), e.eventTime)
+            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> { onTap?.invoke(); down(id, e.getX(i), e.getY(i), e.eventTime) }
             MotionEvent.ACTION_MOVE -> for (k in 0 until e.pointerCount) move(e.getPointerId(k), e.getX(k), e.getY(k), e.eventTime)
             MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> up(id)
             MotionEvent.ACTION_CANCEL -> for (k in 0 until e.pointerCount) up(e.getPointerId(k))

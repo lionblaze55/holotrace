@@ -18,7 +18,11 @@ import io.github.lionblaze55.holotrace.core.data.Design
 import io.github.lionblaze55.holotrace.core.match.BotSkill
 import io.github.lionblaze55.holotrace.core.match.Championship
 import io.github.lionblaze55.holotrace.core.match.Lobby
+import io.github.lionblaze55.holotrace.core.match.LobbyMode
 import io.github.lionblaze55.holotrace.core.match.LobbyPlayer
+import io.github.lionblaze55.holotrace.core.match.MapVote
+import io.github.lionblaze55.holotrace.core.match.TieSpin
+import io.github.lionblaze55.holotrace.core.data.Maps
 import io.github.lionblaze55.holotrace.core.match.Results
 import io.github.lionblaze55.holotrace.core.match.Reward
 import io.github.lionblaze55.holotrace.core.match.Rewards
@@ -66,6 +70,12 @@ class Session(val kind: Kind, private val store: SaveStore, private val engine: 
     var campaign by mutableStateOf<Triple<CampaignEvent, String, Int>?>(null); private set
     /** Recent comings and goings in the lobby. */
     val news = mutableStateListOf<String>()
+    /**
+     * The map vote on screen, or null. Runs on the host (or offline) and is mirrored to riders who
+     * joined. [voteEndsAt] is when it closes on this phone's clock.
+     */
+    var vote by mutableStateOf<MapVote?>(null); private set
+    var voteEndsAt by mutableStateOf(0L); private set
     /** Set when the session ended from outside (kicked, host left): the UI goes back with this message. */
     var ended by mutableStateOf<String?>(null); private set
 
@@ -130,13 +140,94 @@ class Session(val kind: Kind, private val store: SaveStore, private val engine: 
         h.advertise(store.data.name + "'s room", lobby.players.size)
     }
 
-    /** Starts the match from the lobby (host or offline). */
+    /**
+     * Starts the match from the lobby (host or offline). With a map pool, this opens the map vote
+     * first, and the match starts when the vote is over (see [beginVote]).
+     */
     fun startFromLobby() {
-        if (kind == Kind.CLIENT) return
+        if (kind == Kind.CLIENT || vote != null) return
+        if (lobby.votes && champ == null) { beginVote(); return }
+        startMatch()
+    }
+
+    /** Starts the match on the lobby's current map. */
+    private fun startMatch() {
         if (lobby.format > 1 && champ == null) champ = Championship.make(lobby.format)
         val cfg = Setup.fromLobby(lobby, champ, online = kind == Kind.HOST, avoidTrail = store.data.design.trail)
         host?.broadcast(Codec.msg(MsgType.START) { it["init"] = Codec.config(cfg); champ?.let { c -> it["ci"] = JsonPrimitive(c.index); it["cn"] = JsonPrimitive(c.events.size) } })
         launch(cfg)
+    }
+
+    // ------------------------------------------------------------------ map vote
+
+    /** How long the result stays on screen before the match loads, after any tie spin. */
+    private val revealMs = 1500L
+
+    /** Draws maps from the lobby's pool and opens the vote to every person in the room. */
+    private fun beginVote() {
+        val race = lobby.mode == LobbyMode.RACE
+        val cands = Maps.candidates(race, lobby.mapPool)
+        if (cands.size <= 1) { cands.firstOrNull()?.let { m -> lobby = lobby.copy(map = m) }; startMatch(); return }
+        val v = MapVote(race, cands, lobby.players.map { it.id })
+        vote = v; voteEndsAt = SystemClock.elapsedRealtime() + v.seconds * 1000L
+        sendVote()
+        main.postDelayed(voteTick, 250)
+    }
+
+    /** Checks the vote four times a second: it ends when everyone has voted or time is up. */
+    private val voteTick: Runnable = object : Runnable {
+        override fun run() {
+            val v = vote ?: return
+            if (v.over) return
+            if (v.allIn || SystemClock.elapsedRealtime() >= voteEndsAt) finishVote() else main.postDelayed(this, 250)
+        }
+    }
+
+    /** Tells the room where the vote stands. */
+    private fun sendVote() {
+        val v = vote ?: return
+        host?.broadcast(Codec.msg(MsgType.VOTE) { it["vote"] = v.toJson((voteEndsAt - SystemClock.elapsedRealtime()).coerceAtLeast(0)) })
+    }
+
+    /** Votes for [map]. A rider who joined sends it to the host; the host counts it at once. */
+    fun castVote(map: String) {
+        if (kind == Kind.CLIENT) {
+            vote = vote?.cast(myId, map)   // shows at once; the host's count follows
+            client?.send(Codec.msg(MsgType.VOTE) { it["v"] = JsonPrimitive(map) })
+            return
+        }
+        countVote(myId, map)
+    }
+
+    private fun countVote(voter: String, map: String) {
+        val v = vote ?: return
+        val n = v.cast(voter, map)
+        if (n == v) return
+        vote = n; sendVote()
+        if (n.allIn) finishVote()
+    }
+
+    /** Closes the vote, shows the winner (spinning between tied maps first), then starts the match. */
+    private fun finishVote() {
+        val v = vote?.resolve() ?: return
+        if (vote?.over == true) return
+        vote = v; sendVote()
+        val w = v.winner ?: return
+        val spin = if (v.tied.size > 1) TieSpin.totalMs(v.tied.size, v.tied.indexOf(w)) else 0L
+        main.postDelayed({
+            if (vote !== v) return@postDelayed
+            lobby = lobby.copy(map = w); broadcastLobby()
+            vote = null
+            startMatch()
+        }, spin + revealMs)
+    }
+
+    /** A voter left the room. */
+    private fun voterLeft(id: String) {
+        val v = vote ?: return
+        if (v.over) return
+        vote = v.without(id); sendVote()
+        if (vote?.allIn == true) finishVote()
     }
 
     private fun launch(cfg: MatchConfig) {
@@ -186,7 +277,8 @@ class Session(val kind: Kind, private val store: SaveStore, private val engine: 
 
     /** Leaves for good: closes the room or the connection and stops the match. */
     fun close() {
-        playing = false
+        playing = false; vote = null
+        main.removeCallbacks(voteTick)
         engine.post { stopMatch() }
         runCatching { host?.close() }; runCatching { client?.close() }
         host = null; client = null
@@ -204,7 +296,7 @@ class Session(val kind: Kind, private val store: SaveStore, private val engine: 
             override fun onJoin(id: String) = ui { /* they say hello next */ }
             override fun onLeave(id: String) = ui {
                 val p = lobby.players.firstOrNull { it.id == id } ?: return@ui
-                lobby = lobby.copy(players = lobby.players.filter { it.id != id }); note("${p.name} left"); broadcastLobby()
+                lobby = lobby.copy(players = lobby.players.filter { it.id != id }); note("${p.name} left"); broadcastLobby(); voterLeft(id)
             }
             override fun onMessage(id: String, o: JsonObject) {
                 when (o.s("t")) {
@@ -212,6 +304,7 @@ class Session(val kind: Kind, private val store: SaveStore, private val engine: 
                     MsgType.IN -> { val inp = Input(); Codec.input(o, inp); engine.remoteInput(id, inp) }
                     MsgType.PING -> host?.send(id, Codec.msg(MsgType.PONG) { it["c"] = o["c"] ?: JsonPrimitive(0) })
                     MsgType.HELLO, MsgType.CUST -> ui { join(id, o) }
+                    MsgType.VOTE -> ui { o.s("v")?.let { countVote(id, it) } }
                     MsgType.TEAM -> ui { setTeam(id, (o["v"] as? JsonPrimitive)?.content?.toIntOrNull() ?: 0) }
                     MsgType.READY -> ui { val v = (o["v"] as? JsonPrimitive)?.content == "true"; lobby = lobby.copy(players = lobby.players.map { if (it.id == id) it.copy(ready = v) else it }); broadcastLobby() }
                 }
@@ -255,7 +348,7 @@ class Session(val kind: Kind, private val store: SaveStore, private val engine: 
     fun kick(id: String) {
         val h = host ?: return
         h.send(id, Codec.msg(MsgType.KICK) { it["why"] = JsonPrimitive("The host removed you") }); h.kick(id)
-        lobby = lobby.copy(players = lobby.players.filter { it.id != id }); broadcastLobby()
+        lobby = lobby.copy(players = lobby.players.filter { it.id != id }); broadcastLobby(); voterLeft(id)
     }
 
     // ------------------------------------------------------------------ joining
@@ -292,7 +385,15 @@ class Session(val kind: Kind, private val store: SaveStore, private val engine: 
                 (o["lobby"] as? JsonObject)?.let { lobby = Codec.lobby(it) }
                 if (o.s("t") == MsgType.TO_LOBBY) { playing = false; results = null; engine.post { stopMatch() } }
             }
+            MsgType.VOTE -> (o["vote"] as? JsonObject)?.let {
+                val v = MapVote.fromJson(it)
+                // keep this phone's own pick showing until the host's count includes it
+                val mine = vote?.votes?.get(myId)
+                vote = if (mine != null && v.votes[myId] == null && !v.over) v.cast(myId, mine) else v
+                if (!v.over) voteEndsAt = SystemClock.elapsedRealtime() + MapVote.leftMs(it)
+            }
             MsgType.START -> {
+                vote = null
                 val cfg = Codec.config(o["init"] as? JsonObject ?: return)
                 if (cfg.players.none { it.id == myId }) { note("A match is on: you'll ride in the next one"); return }
                 champ = if (o["cn"] != null) Championship(List(o.i("cn")) { io.github.lionblaze55.holotrace.core.match.LobbyMode.ARENA to "" }, o.i("ci")) else null

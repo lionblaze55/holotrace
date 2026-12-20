@@ -114,7 +114,7 @@ class AppModel(val ctx: Context, val store: SaveStore, val engine: Engine, val a
     }
 
     /** Starts the lobby's match (host or offline). */
-    fun startFromLobby() { session?.startFromLobby(); startPlay() }
+    fun startFromLobby() { val s = session ?: return; s.startFromLobby(); if (s.playing) startPlay() }
 
     /** Switches to the play screen. */
     fun startPlay() { paused = false; screen = Screen.PLAY; controls.active = true; controls.reset() }

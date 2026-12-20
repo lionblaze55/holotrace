@@ -136,6 +136,20 @@ class Synth(val rate: Int) {
         tone(Wave.SAW, 110f, 0.4f, to = 880f, peak = 0.1f, bus = Bus.DIGI); noise(0.4f, 0.14f, 400f, 8000f, q = 1.5f)
         fm(880f, 2f, 1.5f, 0.4f, peak = 0.12f, whenS = 0.36f, room = 0.6f, echo = 0.3f); tone(Wave.SINE, 55f, 0.2f, peak = 0.25f, whenS = 0.36f)
     }
+    /**
+     * The riders materialising at the end of the opening flyover (about [io.github.lionblaze55.holotrace.core.sim.MatchConfig.REZ_SECONDS] long):
+     * a filtered hiss that opens up as the voxels gather, a rising scatter of blips, and a
+     * soft locked-in chord when the cycles snap solid.
+     */
+    fun rezIn() = queue {
+        noise(1.4f, 0.12f, 300f, 7000f, q = 1.2f, room = 0.4f)
+        tone(Wave.SAW, 90f, 1.3f, to = 440f, peak = 0.06f, bus = Bus.DIGI, room = 0.3f)
+        for (i in 0 until 18) tone(Wave.SQUARE, 600f + i * 160f + rnd.nextFloat() * 300f, 0.035f, peak = 0.045f, whenS = i * 0.07f, bus = Bus.DIGI, echo = 0.3f)
+        for (m in listOf(62, 69, 74)) tone(Wave.SINE, midi(m), 0.9f, peak = 0.07f, whenS = 1.25f, room = 0.6f)
+        tone(Wave.SINE, 55f, 0.3f, peak = 0.25f, whenS = 1.25f)
+    }
+    /** One hop of the map vote's tie spinner; [k] 0..1 rises as the spin slows, so it winds down in pitch. */
+    fun hop(k: Float) = queue { tone(Wave.SQUARE, 1500f - 700f * k, 0.03f, peak = 0.06f, bus = Bus.DIGI, echo = 0.15f) }
     fun lap() = queue { listOf(79, 86).forEachIndexed { i, m -> tone(Wave.SQUARE, midi(m), 0.16f, peak = 0.11f, whenS = i * 0.08f, bus = Bus.DIGI, echo = 0.35f) } }
     fun pad() = queue { noise(0.45f, 0.2f, 500f, 8000f, q = 1.8f); tone(Wave.SAW, 180f, 0.35f, to = 720f, peak = 0.09f, bus = Bus.DIGI); tone(Wave.SINE, 70f, 0.2f, peak = 0.22f) }
     fun win() = queue {

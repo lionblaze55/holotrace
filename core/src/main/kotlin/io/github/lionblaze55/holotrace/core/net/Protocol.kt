@@ -9,8 +9,11 @@
  *                   team    {v}                           which side to ride for (1 Red, 2 Blue) in a team lobby
  *                   in      {s,b,k,h,j,i,l,r}            controls, about 30 times a second while they change
  *                   ping    {c}                           round-trip timing
+ *                   vote    {v}                           the map this rider votes for
  *   host -> rider   welcome {id}                          the rider's id in the lobby
  *                   lobby   {lobby}                       the lobby, whenever it changes
+ *                   vote    {vote, left}                  the map vote: maps, voters, votes, time left, and
+ *                                                         once it's over the winner (see MapVote)
  *                   start   {init, champ}                 a match starts: everything needed to set it up
  *                   s       snapshot (see [Snapshots])    20 times a second
  *                   results {r}                           the match is over
@@ -25,6 +28,7 @@
 package io.github.lionblaze55.holotrace.core.net
 
 import io.github.lionblaze55.holotrace.core.data.Design
+import io.github.lionblaze55.holotrace.core.data.Maps
 import io.github.lionblaze55.holotrace.core.data.Tune
 import io.github.lionblaze55.holotrace.core.match.Lobby
 import io.github.lionblaze55.holotrace.core.match.LobbyBot
@@ -52,7 +56,7 @@ import kotlin.math.roundToInt
 
 /** Message type names. */
 object MsgType {
-    const val HELLO = "hello"; const val CUST = "cust"; const val READY = "ready"; const val TEAM = "team"; const val IN = "in"; const val PING = "ping"
+    const val HELLO = "hello"; const val CUST = "cust"; const val READY = "ready"; const val TEAM = "team"; const val IN = "in"; const val PING = "ping"; const val VOTE = "vote"
     const val WELCOME = "welcome"; const val LOBBY = "lobby"; const val START = "start"; const val SNAP = "s"
     const val RESULTS = "results"; const val TO_LOBBY = "toLobby"; const val KICK = "kick"; const val PONG = "pong"
 }
@@ -82,7 +86,7 @@ object Codec {
     fun lobby(l: Lobby): JsonObject = buildJsonObject {
         put("mode", l.mode.name); put("map", l.map); put("time", l.time); put("target", l.target); put("laps", l.laps)
         put("trailLen", l.trailLen); put("trailEndless", l.trailEndless); put("speed", l.speed); put("pickups", l.pickups)
-        put("max", l.maxPlayers); put("stock", l.stock); put("format", l.format); put("teams", l.teams)
+        put("max", l.maxPlayers); put("stock", l.stock); put("format", l.format); put("teams", l.teams); put("pool", l.mapPool)
         put("players", JsonArray(l.players.map { p -> buildJsonObject {
             put("id", p.id); put("name", p.name); put("design", p.design.toJson()); put("tune", tune(p.tune)); put("host", p.host); put("ready", p.ready); put("team", p.team)
         } }))
@@ -94,7 +98,7 @@ object Codec {
             mode = LobbyMode.entries.firstOrNull { it.name == o.s("mode") } ?: d.mode, map = o.s("map") ?: d.map, time = o.i("time", d.time).coerceIn(1, 10),
             target = o.i("target", d.target).coerceIn(1, 9), laps = o.i("laps", d.laps).coerceIn(1, 9), trailLen = o.i("trailLen", d.trailLen).coerceIn(60, 2000),
             trailEndless = o.b("trailEndless"), speed = o.s("speed") ?: d.speed, pickups = (o["pickups"] as? JsonPrimitive)?.booleanOrNull ?: true,
-            maxPlayers = o.i("max", d.maxPlayers).coerceIn(2, 8), stock = o.b("stock"), format = o.i("format", 1).coerceIn(1, 9), teams = o.b("teams"),
+            maxPlayers = o.i("max", d.maxPlayers).coerceIn(2, 8), stock = o.b("stock"), format = o.i("format", 1).coerceIn(1, 9), teams = o.b("teams"), mapPool = (o.s("pool") ?: d.mapPool).let { if (it.isEmpty() || it in Maps.POOLS) it else "all" },
             players = (o["players"] as? JsonArray)?.mapNotNull { e -> (e as? JsonObject)?.let { p ->
                 LobbyPlayer(p.s("id") ?: return@let null, (p.s("name") ?: "Rider").take(16), Design.fromJson(p["design"]), tune(p["tune"] as? JsonObject), p.b("host"), (p["ready"] as? JsonPrimitive)?.booleanOrNull ?: true, p.i("team").coerceIn(0, 2))
             } } ?: emptyList(),

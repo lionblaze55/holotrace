@@ -1,0 +1,58 @@
+# Controls
+
+All of these are in **Settings**. Changes apply right away, even mid-match from the pause menu.
+
+## Steering
+
+| Setting | How it works |
+|---|---|
+| Touch wheel (default) | Drag left and right anywhere on the left half of the screen. How far you drag is how hard you turn. |
+| Joystick | A stick appears under your thumb. Left and right steer; pull back to brake, push forward to accelerate. |
+| Tilt | Hold the phone like a steering wheel. Tilt is calibrated when you pick it; tap **Recalibrate** if it drifts. |
+| Buttons | Left and right buttons, like a keyboard. |
+
+**Steering sensitivity** scales how much the cycle turns for a given drag or tilt.
+**Left-handed layout** mirrors the screen: steer with your right thumb, buttons on the left.
+
+## Speed
+
+| Setting | How it works |
+|---|---|
+| Automatic (default) | Always at top speed. Hold the open side of the screen, or BRAKE, to slow down. |
+| Manual | A slower cruising speed. Hold ACCEL for top speed, BRAKE to slow down. |
+| Throttle | The joystick's up and down, a slider (with tilt) or a controller stick sets your speed. |
+
+## Buttons
+
+- **JUMP** hops over walls. You can jump again the moment you land. Your wake follows you through
+  the air, so a jump leaves an arch other riders can ride under.
+- **BOOST** burns the charge bar for a kick past top speed. It lets go by itself when the bar runs out.
+- **ITEM** uses the pickup you're holding. It only shows when you have one.
+- **Sharp turns:** swipe sideways with your other hand for an instant 90° turn that leaves a
+  square corner in your wake. You can turn this off in Settings.
+
+**Button size** scales every on-screen button. **Haptics** buzzes on crashes, hits and pickups.
+
+## Keyboard
+
+| Key | Does |
+|---|---|
+| A / D or ← / → | Steer |
+| Q / E | Sharp turn left / right |
+| W or Shift | Boost |
+| S | Brake |
+| + / − | Throttle up / down (throttle mode) |
+| Space | Jump |
+| F | Use item |
+| Esc | Pause |
+
+## Controllers
+
+Any Bluetooth or USB controller Android recognises works. The left stick steers (and sets the
+speed in throttle mode), the bumpers do sharp turns, A jumps, X boosts, B brakes, Y uses an item
+and Start pauses.
+
+## Camera
+
+**Camera distance** moves the chase camera closer or further back. **Name tags** shows riders'
+names above their cycles.

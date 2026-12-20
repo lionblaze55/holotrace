@@ -35,6 +35,7 @@ import io.github.lionblaze55.holotrace.core.sim.Cycle
 import io.github.lionblaze55.holotrace.core.sim.Game
 import io.github.lionblaze55.holotrace.core.sim.GameEvent
 import io.github.lionblaze55.holotrace.core.sim.Input
+import io.github.lionblaze55.holotrace.core.sim.MatchConfig
 import io.github.lionblaze55.holotrace.core.sim.Phase
 import io.github.lionblaze55.holotrace.core.sim.Physics
 import io.github.lionblaze55.holotrace.core.sim.SceneState
@@ -153,7 +154,12 @@ class Engine(private val audio: AudioOut, private val haptics: Haptics, private 
     fun setRtt(rtt: Double) { remote?.world?.rtt = rtt }
 
     /** Skips the opening flyover (offline only). */
-    fun skipIntro() { val l = local ?: return; if (l.host == null) l.game.skipIntro() }
+    /**
+     * Skips the opening flyover to the rez-in. Only for offline matches: in a room every
+     * player watches the same intro, so the host's clock decides. Safe to call from any
+     * thread and at any time; it does nothing outside the intro.
+     */
+    fun skipIntro() = post { val l = local ?: return@post; if (l.host == null) l.game.skipIntro() }
 
     // ------------------------------------------------------------------ GL
 
@@ -174,6 +180,9 @@ class Engine(private val audio: AudioOut, private val haptics: Haptics, private 
         last = 0L
     }
 
+    /** True while the current intro's rez-in sound has already been played. */
+    private var rezSounded = false
+
     override fun onSurfaceChanged(unused: GL10?, width: Int, height: Int) { w = width; h = height }
 
     override fun onDrawFrame(unused: GL10?) {
@@ -189,6 +198,10 @@ class Engine(private val audio: AudioOut, private val haptics: Haptics, private 
         val st = simulate(dt)
         r.frame(st, localId, dt.toFloat(), w, h)
         val me = st?.cycles?.firstOrNull { it.id == localId }
+        // The rez-in sound starts once, as the flyover hands over to the riders materialising.
+        val inRez = st != null && st.phase == Phase.INTRO && st.phaseT <= MatchConfig.REZ_SECONDS
+        if (inRez && !rezSounded) audio.synth.rezIn()
+        rezSounded = inRez || (rezSounded && st?.phase == Phase.INTRO)
         if (st != null && me != null) {
             audio.synth.motor(me.alive && st.phase != Phase.MATCH_END && !paused, (me.v / me.stats.vmax).toFloat(), me.boosting || me.surgeT > 0)
         } else audio.synth.motor(false, 0f, false)

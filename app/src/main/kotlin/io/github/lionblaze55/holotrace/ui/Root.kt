@@ -44,13 +44,16 @@ fun HolotraceUi(app: AppModel) {
                 Screen.HOWTO -> HowTo(app)
                 Screen.PLAY -> PlayScreen(app)
             }
-            // a rider who joined a room follows the host in and out of matches, whatever screen they're on
+            // a match that starts by itself (after the map vote, or the host starting it for a rider who
+            // joined) takes over the screen; a rider who joined also follows the host back out
             val s = app.session
             LaunchedEffect(s?.playing) {
-                if (s == null || s.kind != io.github.lionblaze55.holotrace.session.Kind.CLIENT) return@LaunchedEffect
+                if (s == null) return@LaunchedEffect
                 if (s.playing && app.screen != Screen.PLAY) app.startPlay()
-                if (!s.playing && app.screen == Screen.PLAY) app.go(Screen.LOBBY)
+                if (!s.playing && app.screen == Screen.PLAY && s.kind == io.github.lionblaze55.holotrace.session.Kind.CLIENT) app.go(Screen.LOBBY)
             }
+            // the map vote sits over whatever screen is showing
+            s?.vote?.let { MapVoteScreen(app, s, it) }
             app.toast?.let { (msg, until) ->
                 LaunchedEffect(msg, until) { delay((until - System.currentTimeMillis()).coerceAtLeast(0)); if (app.toast?.second == until) app.toast = null }
                 Box(Modifier.fillMaxSize().padding(bottom = 28.dp), contentAlignment = Alignment.BottomCenter) {
