@@ -17,8 +17,8 @@ android {
         applicationId = "io.github.lionblaze55.holotrace"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "2.2.0"
+        versionCode = 4
+        versionName = "2.2.1"
         // phones are arm; the WebRTC library ships native code for each of these
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }

@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.2.1
+
+- **Glancing is more forgiving.** You can glance off hits up to 60° when slow (was 45°), and the
+  angle shrinks more gently with speed: about 22° at top speed (was 7°) and 12° boosting (was 3°).
+
 ## 2.2.0
 
 - **Glancing feels real.** You bounce off a wall the way a bike would: the angle you hit at sets the

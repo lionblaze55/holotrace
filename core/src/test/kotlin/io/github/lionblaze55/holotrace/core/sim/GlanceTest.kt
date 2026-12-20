@@ -1,6 +1,6 @@
 /*
  * Glancing off walls and wakes: shallow enough hits bounce you off, steeper ones shatter you, and
- * the faster you go the shallower "shallow enough" gets. Over 45° always shatters. The angle you
+ * the faster you go the shallower "shallow enough" gets. Over 60° always shatters. The angle you
  * leave at follows from the angle you came in at.
  */
 package io.github.lionblaze55.holotrace.core.sim
@@ -52,17 +52,18 @@ class GlanceTest {
     /** The angle the cycle is moving away from the wall at, in degrees (heading plus knock). */
     private fun leaving(r: Cycle): Double = Math.toDegrees(atan2(-(sin(r.h) * r.v + r.kz), cos(r.h) * r.v + r.kx))
 
-    @Test fun slowGlancesButNeverPast45() {
-        val r = ride(0.4, 30.0)
-        assertTrue("a slow 30° hit should glance", r.alive)
+    @Test fun slowGlancesButNeverPast60() {
+        val r = ride(0.3, 50.0)
+        assertTrue("a slow 50° hit should glance", r.alive)
         assertTrue("it stays on its own side", r.z < 0)
-        assertFalse("50° shatters, however slow", ride(0.3, 50.0).alive)
-        assertTrue(Physics.glanceLimit(0.0) <= Math.toRadians(45.0) + 1e-9)
+        assertFalse("70° shatters, however slow", ride(0.3, 70.0).alive)
+        assertTrue(Physics.glanceLimit(0.0) <= Math.toRadians(60.0) + 1e-9)
     }
 
-    @Test fun topSpeedNeedsASkim() {
+    @Test fun topSpeedNeedsAShallowHit() {
         assertTrue("a 4° skim at top speed glances", ride(1.0, 4.0, start = 3.0).alive)
-        assertFalse("a 15° hit at top speed shatters", ride(1.0, 15.0).alive)
+        assertTrue("a 15° hit at top speed glances", ride(1.0, 15.0).alive)
+        assertFalse("a 30° hit at top speed shatters", ride(1.0, 30.0).alive)
     }
 
     @Test fun bounceFollowsTheHit() {
@@ -80,6 +81,6 @@ class GlanceTest {
     @Test fun limitShrinksWithSpeed() {
         var last = Double.MAX_VALUE
         for (f in listOf(0.0, 0.2, 0.4, 0.6, 0.8, 1.0, 1.2, 1.5)) { val l = Physics.glanceLimit(f); assertTrue(l <= last); last = l }
-        assertEquals(45.0, Math.toDegrees(Physics.glanceLimit(0.1)), 1e-9)
+        assertEquals(60.0, Math.toDegrees(Physics.glanceLimit(0.1)), 1e-9)
     }
 }

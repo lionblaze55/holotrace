@@ -34,9 +34,9 @@ object Physics {
 
     /**
      * The steepest angle (radians, 0 = riding alongside) at which a cycle glances off a wall or
-     * wake instead of shattering, for speed [f] as a fraction of its top speed. Never more than 45°,
-     * however slow; at top speed you have to be nearly skimming it, and boosting past top speed
-     * leaves even less room.
+     * wake instead of shattering, for speed [f] as a fraction of its top speed. Never more than 60°,
+     * however slow; the faster you go the shallower it has to be, and boosting past top speed
+     * leaves less room still. Tune the feel with GLANCE_DEG.
      */
     fun glanceLimit(f: Double): Double {
         val k = GLANCE_DEG
@@ -49,7 +49,7 @@ object Physics {
     }
 
     /** (speed as a fraction of top speed, steepest glancing angle in degrees), slowest first. */
-    private val GLANCE_DEG = listOf(0.3 to 45.0, 0.55 to 30.0, 0.8 to 15.0, 1.0 to 7.0, 1.35 to 3.0)
+    private val GLANCE_DEG = listOf(0.3 to 60.0, 0.55 to 48.0, 0.8 to 33.0, 1.0 to 22.0, 1.35 to 12.0)
 
     /** How much of a glancing cycle's speed into a wall comes back out of it (0 none, 1 all). */
     const val GLANCE_RESTITUTION = 0.5

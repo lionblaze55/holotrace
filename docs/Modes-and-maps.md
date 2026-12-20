@@ -31,13 +31,13 @@ How shallow is shallow enough depends on your speed:
 
 | Speed | Steepest angle you can glance off |
 |---|---|
-| A crawl | 45° |
-| Half speed | about 33° |
-| Most of top speed | about 15° |
-| Top speed | about 7°, you have to be nearly skimming it |
-| Boosting | about 3° |
+| A crawl | 60° |
+| Half speed | about 50° |
+| Most of top speed | about 33° |
+| Top speed | about 22° |
+| Boosting | about 12° |
 
-Anything steeper than that, and anything over 45° at any speed, shatters you as before (unless an
+Anything steeper than that, and anything over 60° at any speed, shatters you as before (unless an
 armor plate or shield takes the hit).
 
 ## Cycles
