@@ -76,9 +76,12 @@ class MatchTest {
         repeat(181) { g.step(); ev += g.drainEvents() }
         assertEquals(Phase.PLAY, g.phase)
         assertEquals(listOf(3, 2, 1), ev.filterIsInstance<GameEvent.Countdown>().map { it.n })
-        // single player can skip straight to the countdown
+        // single player can skip the flyover, but the cycles still materialise before the countdown
         val s = Game(MatchConfig(Mode.RACE, "sunfall", bots(2, 0.5)))
         s.skipIntro(); s.step()
+        assertEquals(Phase.INTRO, s.phase)
+        assertTrue(s.phaseT <= MatchConfig.REZ_SECONDS)
+        repeat((MatchConfig.REZ_SECONDS * 60).toInt() + 2) { s.step() }
         assertEquals(Phase.COUNTDOWN, s.phase)
     }
 

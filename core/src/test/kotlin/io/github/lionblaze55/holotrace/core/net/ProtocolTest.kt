@@ -19,7 +19,7 @@ class ProtocolTest {
     private fun roundTrip(o: JsonObject): JsonObject = Json.parseToJsonElement(o.toString()) as JsonObject
 
     @Test fun lobbyRoundTripsExactly() {
-        val l = Lobby(players = listOf(LobbyPlayer("h", "Host", Design.DEFAULT.with("trail", "flare"), Tune(1, 2, 0, 3), host = true), LobbyPlayer("p1", "Guest", Design.DEFAULT, Tune())))
+        val l = Setup.withBots(Lobby(teams = true, players = listOf(LobbyPlayer("h", "Host", Design.DEFAULT.with("trail", "flare"), Tune(1, 2, 0, 3), host = true, team = 1), LobbyPlayer("p1", "Guest", Design.DEFAULT, Tune(), team = 2))), 3, Random(1))
         val back = Codec.lobby(roundTrip(Codec.lobby(l)))
         assertEquals(l, back)
         // encoding the decoded lobby gives the same text: nothing for a rider to "correct" and send back
@@ -27,7 +27,8 @@ class ProtocolTest {
     }
 
     @Test fun clientMirrorsHost() {
-        val l = Lobby(fill = 4, players = listOf(LobbyPlayer("h", "Host", Design.DEFAULT, Tune(), host = true), LobbyPlayer("p1", "Guest", Design.DEFAULT, Tune())))
+        val l0 = Lobby(players = listOf(LobbyPlayer("h", "Host", Design.DEFAULT, Tune(), host = true), LobbyPlayer("p1", "Guest", Design.DEFAULT, Tune())))
+        val l = Setup.withBots(l0, 2, Random(5))
         val cfg = Setup.fromLobby(l, null, online = true, avoidTrail = null, rnd = Random(3))
         val g = Game(cfg)
         val cw = ClientWorld(Codec.config(roundTrip(Codec.config(cfg))), "p1")

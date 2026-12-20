@@ -42,6 +42,7 @@ import kotlin.math.sin
 
 class ClientWorld(val cfg: MatchConfig, val localId: String) : SceneState {
     override val race = cfg.mode == Mode.RACE
+    override val introSeconds = cfg.introSeconds
     override val arena: Arena? = if (race) null else Arenas.byId(cfg.map)
     override val track: Track? = if (race) Track(Tracks.byId(cfg.map)) else null
     val dm = cfg.dm && !race

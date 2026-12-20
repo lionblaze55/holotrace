@@ -1,5 +1,6 @@
 // :core is plain Kotlin for the JVM. The Android app and the desktop preview both use it.
 plugins {
+    `java-library`
     id("org.jetbrains.kotlin.jvm")
 }
 
@@ -13,7 +14,7 @@ kotlin {
 
 dependencies {
     // Only the JSON tree (no code generation): saves, design files and lobby messages.
-    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
+    api("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
     testImplementation("junit:junit:4.13.2")
 }
 

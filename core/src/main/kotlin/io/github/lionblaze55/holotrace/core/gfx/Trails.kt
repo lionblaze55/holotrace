@@ -13,6 +13,7 @@ package io.github.lionblaze55.holotrace.core.gfx
 
 import io.github.lionblaze55.holotrace.core.gfx.world.Col
 import io.github.lionblaze55.holotrace.core.sim.Cycle
+import kotlin.math.abs
 
 /** How a wall is patterned, by the design's trail style. */
 object TrailStyle {
@@ -61,7 +62,7 @@ void main() {
 
         const val FS = """
 in vec2 vUv; in float vAlong; in vec3 vW;
-uniform vec3 uColor, uCam; uniform float uTime, uStyle, uSpecial, uAlpha, uDerez, uOwn;
+uniform vec3 uColor, uCam; uniform float uTime, uStyle, uSpecial, uAlpha, uDerez, uOwn, uTail;
 vec3 hue(float h) { return clamp(abs(mod(h * 6.0 + vec3(0, 4, 2), 6.0) - 3.0) - 1.0, 0.0, 1.0); }
 void main() {
   float v = vUv.y;
@@ -77,6 +78,18 @@ void main() {
   vec3 outc = mix(c * 1.1, vec3(1.0), max(top, bot * 0.45)) * (1.0 + top * 0.25);   // white along the top edge, a paler line along the foot
   float ink = step(0.8, v) * (1.0 - top); outc = mix(outc, c * 0.3, ink); a = max(a, ink * uAlpha);
   float cap = step(1.5, v); if (cap > 0.5) { outc = mix(c, vec3(1.0), 0.55) * 1.2; a = uAlpha; v = 0.95; }   // the hairline along the top
+  // The oldest end of the wall sizzles away: over its last few metres the wall breaks into blocks
+  // that wink out, with a bright fizzing line of blocks just about to go, so you can see at a
+  // glance where a wall ends.
+  float tk = clamp((vAlong - uTail) / 7.0, 0.0, 1.0);
+  if (tk < 1.0) {
+    vec2 tc = floor(vec2(vAlong * 2.4, v * 6.0)); float tr = fract(sin(dot(tc, vec2(41.3, 289.1))) * 43758.5453);
+    float th = tk * 1.15 - 0.1 + 0.07 * sin(uTime * 9.0 + tr * 20.0);
+    float keep = step(tr, th);
+    float fizz = step(tr, th + 0.14) - keep;
+    a = a * keep + fizz * uAlpha * (0.55 + 0.45 * sin(uTime * 31.0 + tr * 50.0));
+    outc = mix(outc, mix(c, vec3(1.0), 0.6) * 1.35, fizz);
+  }
   // a dead rider's wall breaks up into flickering blocks while it derezzes
   if (uDerez > 0.5) { vec2 cell = floor(vec2(vAlong * 1.6, v * 5.0)); float r = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453); a *= step(0.5 + 0.35 * sin(uTime * 11.0 + r * 30.0), r + 0.2); outc = mix(outc, vec3(1.0), 0.3 * step(0.8, r)); }
   // the rider's own wall thins out right beside the camera, so it frames the view without covering it
@@ -116,6 +129,8 @@ class TrailGpu(private val gl: Gl, private val kit: TrailKit, val color: Col, va
     private val dirty = BooleanArray(TrailKit.SLOTS + 1)
     private var dirtyN = 0
     private var full = true
+    /** The wall's oldest end, distance along in metres, eased between segment steps. */
+    private var tailSmooth = 0f
 
     init {
         gl.bindVertexArray(vao)
@@ -161,6 +176,9 @@ class TrailGpu(private val gl: Gl, private val kit: TrailKit, val color: Col, va
             while (i < segs.size) { put(i); i++ }
         }
         tail = first; head = last + 1
+        // where the oldest end of the wall is (distance along), smoothed so the sizzle glides
+        val target = first * 1.6f
+        tailSmooth = if (abs(target - tailSmooth) > 20f) target else tailSmooth + (target - tailSmooth) * 0.12f
         val isLive = c.alive && c.emitting
         if (isLive) quad(0, c.lpx.toFloat(), c.lpy.toFloat(), c.lpz.toFloat(), c.rx.toFloat(), c.ry.toFloat(), c.rz.toFloat(), c.segN * 1.6f)
         else if (live) clearSlot(0)
@@ -189,6 +207,8 @@ class TrailGpu(private val gl: Gl, private val kit: TrailKit, val color: Col, va
      * distance along at the cycle (the wall grows out of the tail there); [alpha] fades it (0.55 for reflections).
      */
     fun draw(f: FrameCtx, sc: StateCache, alive: Boolean, headAlong: Float, alpha: Float = 1f, mirror: Boolean = false) {
+        // the tail end creeps forward smoothly even though segments expire 1.6 m at a time
+
         sc.apply(State.ALPHA, mirror)
         val p = kit.prog
         p.use()
@@ -198,6 +218,7 @@ class TrailGpu(private val gl: Gl, private val kit: TrailKit, val color: Col, va
         p.f1("uAlpha", alpha); p.f1("uDerez", if (alive) 0f else 1f); p.f1("uOwn", if (own && !mirror) 1f else 0f)
         p.f1("uHead", if (alive) headAlong else 1e9f)
         p.f1("uPxw", TrailKit.CAP_PX / f.width)
+        p.f1("uTail", tailSmooth)
         gl.bindVertexArray(vao)
         gl.drawArrays(Gl.TRIANGLES, 0, hi * TrailKit.SLOT_V)
     }

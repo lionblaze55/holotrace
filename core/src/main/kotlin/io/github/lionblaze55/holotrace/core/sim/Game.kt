@@ -55,6 +55,7 @@ enum class Phase { INTRO, COUNTDOWN, PLAY, ROUND_END, MATCH_END }
  * @property stock ignore garage upgrades, so everyone rides equal cycles.
  * @property speedMul the speed class multiplier.
  * @property target arena: rounds needed to win the match.
+ * @property teams a team match: riders' [PlayerSlot.team] is 1 (Red) or 2 (Blue) and scores are added up per team.
  * @property dm deathmatch: respawns, and the most shatters when [timeLimit] seconds are up wins.
  * @property introSeconds how long the opening flyover lasts; 0 skips it.
  * @property rivalName shown when a campaign rival wins a round.
@@ -72,14 +73,20 @@ data class MatchConfig(
     val speedMul: Double = 1.0,
     val target: Int = 3,
     val dm: Boolean = false,
+    val teams: Boolean = false,
     val timeLimit: Double = 180.0,
     val maxRounds: Int = 99,
     val introSeconds: Double = INTRO_SECONDS,
     val rivalName: String? = null,
 ) {
     companion object {
-        /** Length of the opening flyover: three aerial shots, then the camera settles on your cycle. */
-        const val INTRO_SECONDS = 8.5
+        /**
+         * Length of the opening: three aerial shots, the camera swoops down to your spawn point, then
+         * the cycles materialise (the last [REZ_SECONDS]). The countdown only starts after that.
+         */
+        const val INTRO_SECONDS = 10.0
+        /** The end of the intro, when every cycle builds itself out of voxels in place. */
+        const val REZ_SECONDS = 1.8
     }
 }
 
@@ -87,6 +94,7 @@ data class MatchConfig(
 class Game(val cfg: MatchConfig) : MotionHost, SceneState {
     val mode = cfg.mode
     override val race = mode == Mode.RACE
+    override val introSeconds = cfg.introSeconds
     /** The arena, in arena matches. */
     override val arena: Arena? = if (race) null else Arenas.byId(cfg.map)
     /** The track, in races. */
@@ -167,7 +175,7 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
         }
     }
 
-    fun skipIntro() { if (phase == Phase.INTRO) phaseT = 0.0 }
+    fun skipIntro() { if (phase == Phase.INTRO) phaseT = minOf(phaseT, MatchConfig.REZ_SECONDS) }
 
     /** The floor height under a cycle. */
     private val ground: (Cycle) -> Double = if (race) { c -> if (c.groundY.isNaN()) c.y else c.groundY } else { c -> arena!!.groundAt(c.x, c.z) }

@@ -64,6 +64,8 @@ class Effects(private val gl: Gl) {
     private class Flash(val x: Float, val y: Float, val z: Float, val c: Col, val size: Float, val star: Boolean) { var t = 0f; var rot = 0f }
     private class Beam(val x: Float, val y: Float, val z: Float, val c: Col) { var t = 0f }
     private class Streak { var x = 0f; var y = -999f; var z = 0f }
+    /** A voxel flying in to build a cycle: from (sx, sy, sz) to (tx, ty, tz), setting off after [delay]. */
+    private class RezVoxel { var t = -1f; var delay = 0f; var fly = 0f; var sx = 0f; var sy = 0f; var sz = 0f; var tx = 0f; var ty = 0f; var tz = 0f; var s = 0f; var f = 0f; var c = Col.BLACK }
 
     private val sparks = Array(320) { Spark() }
     private var sparkCur = 0
@@ -79,6 +81,9 @@ class Effects(private val gl: Gl) {
     private val sparkCubes = Cubes(sparks.size)
     private val voxelCubes = Cubes(voxels.size)
     private val streakCubes = Cubes(streaks.size)
+    private val rezzes = Array(3200) { RezVoxel() }
+    private var rezCur = 0
+    private val rezCubes = Cubes(rezzes.size)
 
     // ---------------------------------------------------------------- rings and stars: instanced quads
     private val ringMesh: GpuMesh
@@ -160,6 +165,33 @@ class Effects(private val gl: Gl) {
     }
 
     /**
+     * The opposite of [derez]: a cycle building itself out of voxels. Each block starts scattered
+     * around and above its place, flickers as it flies in (the lowest ones first, so the machine
+     * assembles from the ground up), snaps into place, glows there for a moment and goes out as
+     * the solid cycle appears. [points] and [cols] are as for [derez]; [dur] is the whole build.
+     */
+    fun rezIn(points: FloatArray, cols: FloatArray, cx: Float, cz: Float, ground: Float, light: Col, dur: Float) {
+        var minY = Float.MAX_VALUE; var maxY = -Float.MAX_VALUE
+        for (i in 0 until points.size / 3) { minY = min(minY, points[i * 3 + 1]); maxY = max(maxY, points[i * 3 + 1]) }
+        val span = max(0.01f, maxY - minY)
+        for (i in 0 until points.size / 3) {
+            val p = rezzes[rezCur]; rezCur = (rezCur + 1) % rezzes.size
+            p.tx = points[i * 3]; p.ty = points[i * 3 + 1]; p.tz = points[i * 3 + 2]
+            val a = rnd.nextFloat() * (PI * 2).toFloat(); val r = 2.5f + rnd.nextFloat() * 4.5f
+            p.sx = p.tx + (p.tx - cx) * 1.5f + cos(a) * r; p.sz = p.tz + (p.tz - cz) * 1.5f + sin(a) * r; p.sy = max(ground + 0.2f, p.ty + rnd.nextFloat() * 5f - 0.5f)
+            p.delay = (p.ty - minY) / span * dur * 0.25f + rnd.nextFloat() * dur * 0.12f
+            p.fly = dur * 0.45f
+            p.t = 0f; p.s = 0.13f + rnd.nextFloat() * 0.13f; p.f = rnd.nextFloat() * 10
+            val w = rnd.nextFloat() * 0.5f
+            val c = Col(cols[i * 3], cols[i * 3 + 1], cols[i * 3 + 2])
+            // mostly the cycle's light colour with a little of each block's own, so the shape reads as light
+            p.c = Col((light.r * 0.7f + c.r * 0.3f) + (1 - light.r) * w * 0.4f, (light.g * 0.7f + c.g * 0.3f) + (1 - light.g) * w * 0.4f, (light.b * 0.7f + c.b * 0.3f) + (1 - light.b) * w * 0.4f)
+        }
+        rezLen = dur
+    }
+    private var rezLen = 1.8f
+
+    /**
      * Speed streaks: thin lines of light rushing past the camera when riding fast. [amt] is how
      * strong (0..1); (fx, fz) is the riding direction and [y] the rider's height.
      */
@@ -180,6 +212,7 @@ class Effects(private val gl: Gl) {
     fun clear() {
         for (p in sparks) p.life = 0f
         for (p in voxels) p.life = 0f
+        for (p in rezzes) p.t = -1f
         rings.clear(); flashes.clear(); beams.clear()
         streakAmt = 0f
         for (s in streaks) s.y = -999f
@@ -210,6 +243,24 @@ class Effects(private val gl: Gl) {
             }
             if (s > 0 && p.life > 0) voxelCubes.put(0, (p.x / q).roundToInt() * q, (p.y / q).roundToInt() * q, (p.z / q).roundToInt() * q, s, p.c)
         }
+        rezCubes.live = 0
+        val q2 = 0.14f
+        for (p in rezzes) {
+            if (p.t < 0f) continue
+            p.t += dt; p.f += dt * 30
+            val k = ((p.t - p.delay) / p.fly).coerceIn(0f, 1f)
+            if (p.t > rezLen + 0.15f) { p.t = -1f; continue }
+            if (p.t < p.delay) continue
+            val e = 1 - (1 - k) * (1 - k) * (1 - k)     // fast start, settling into place
+            var sc = p.s
+            if (k < 1f && sin(p.f * 2.1f) > 0.6f) sc = 0f              // flicker in flight
+            val endFade = ((rezLen + 0.1f - p.t) / 0.45f).coerceIn(0f, 1f) // go out as the solid cycle appears
+            sc *= ceil(endFade * 3) / 3
+            if (sc <= 0f) continue
+            val x = p.sx + (p.tx - p.sx) * e; val y = p.sy + (p.ty - p.sy) * e; val z = p.sz + (p.tz - p.sz) * e
+            // in flight they move in grid steps, like the derez voxels; in place they sit exactly
+            if (k < 1f) rezCubes.put(0, (x / q2).roundToInt() * q2, (y / q2).roundToInt() * q2, (z / q2).roundToInt() * q2, sc, p.c) else rezCubes.put(0, x, y, z, sc * 0.8f, p.c)
+        }
         streakCubes.live = 0
         if (streakAmt >= 0.02f) for (s in streaks) streakCubes.put(0, s.x, s.y, s.z, 1f, Col(1f, 1f, 1f))
         rings.removeAll { it.t += dt; it.t >= it.dur }
@@ -226,6 +277,7 @@ class Effects(private val gl: Gl) {
     /** Draws the glowing, see-through effects. */
     fun drawTransparent(f: FrameCtx, sc: StateCache) {
         sparkCubes.draw(f, sc, State.ADD, floatArrayOf(0.32f, 0.32f, 0.32f), 0f, 0.95f, fog = true)
+        rezCubes.draw(f, sc, State.ADD, floatArrayOf(1f, 1f, 1f), 0f, 0.6f, fog = true)
         streakCubes.draw(f, sc, State.ADD, floatArrayOf(5f, 0.025f, 0.025f), streakRot, streakAmt * 0.3f, fog = false)
         // rings
         if (rings.isNotEmpty()) {

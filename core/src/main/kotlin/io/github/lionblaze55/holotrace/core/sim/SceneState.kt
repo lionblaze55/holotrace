@@ -14,6 +14,8 @@ interface SceneState {
     /** The track, in races. */
     val track: Track?
     val phase: Phase
+    /** How long this match's opening intro lasts (0 for none). */
+    val introSeconds: Double
     /** Seconds left in the current phase. */
     val phaseT: Double
     /** How far the arena has closed in (1 = full size). */

@@ -24,25 +24,57 @@ import kotlin.random.Random
 enum class LobbyMode(val label: String) { DM("Deathmatch"), ARENA("Arena rounds"), RACE("Race") }
 
 /** A player in a lobby: a person (local or online). Bots are added when the match starts. */
-data class LobbyPlayer(val id: String, val name: String, val design: Design, val tune: Tune, val host: Boolean = false, val ready: Boolean = true)
+/** A bot in a lobby, with its own [skill] (see [BotSkill]) and, in team lobbies, [team]. */
+data class LobbyBot(val id: String, val name: String, val design: Design, val skill: Double = BotSkill.NORMAL, val team: Int = 0)
+
+/** Bot difficulty levels: skill value and name. */
+object BotSkill {
+    const val NORMAL = 0.55
+    val LEVELS = listOf(0.3 to "Easy", 0.55 to "Normal", 0.75 to "Hard", 0.92 to "Brutal")
+    /** The name for [skill], or the nearest level's. */
+    fun name(skill: Double) = LEVELS.minByOrNull { kotlin.math.abs(it.first - skill) }!!.second
+}
+
+/** [team] is 1 (Red) or 2 (Blue) in a team lobby, 0 otherwise. */
+data class LobbyPlayer(val id: String, val name: String, val design: Design, val tune: Tune, val host: Boolean = false, val ready: Boolean = true, val team: Int = 0)
 
 /**
  * Lobby options.
  * @property time deathmatch length in minutes.
  * @property target rounds to win in arena rounds.
  * @property trailLen arena wake length in metres (races use a short tail worked out from it).
- * @property fill total riders including bots.
+ * @property maxPlayers the most riders the room takes, people and bots together.
+ * @property bots the bots riding, each with its own difficulty.
  * @property format 1 for a single match, or the number of events in a championship.
  * @property stock everyone rides stock cycles (garage upgrades ignored).
+ * @property teams Red against Blue: players pick a side, bots even the sides up.
  */
 data class Lobby(
     val mode: LobbyMode = LobbyMode.DM, val map: String = "basin", val time: Int = 3, val target: Int = 3, val laps: Int = 3,
     val trailLen: Int = 360, val trailEndless: Boolean = false, val speed: String = "circuit", val pickups: Boolean = true,
-    val fill: Int = 6, val botSkill: Double = 0.55, val stock: Boolean = false, val format: Int = 1,
+    val maxPlayers: Int = 8, val stock: Boolean = false, val format: Int = 1, val teams: Boolean = false,
     val players: List<LobbyPlayer> = emptyList(),
+    val bots: List<LobbyBot> = emptyList(),
 ) {
+    /** Riders in the room: people and bots. */
+    val size get() = players.size + bots.size
+    /** Whether there's room for one more. */
+    val hasRoom get() = size < maxPlayers
+
     /** The wake length riders really get, for showing in the lobby: races use a short tail. */
     fun wakeShown(): Int = if (mode == LobbyMode.RACE) (trailLen * 0.05).coerceIn(8.0, 70.0).roundToInt() else trailLen
+
+    /** Teams on or off. Turning them on puts everyone on the smaller side, in join order. */
+    fun withTeams(on: Boolean): Lobby {
+        if (!on) return copy(teams = false, players = players.map { it.copy(team = 0) }, bots = bots.map { it.copy(team = 0) })
+        var red = 0; var blue = 0
+        fun side(cur: Int): Int { val t = if (cur in 1..2) cur else if (red <= blue) 1 else 2; if (t == 1) red++ else blue++; return t }
+        val ps = players.map { it.copy(team = side(it.team)) }
+        return copy(teams = true, players = ps, bots = bots.map { it.copy(team = side(it.team)) })
+    }
+
+    /** The side a newcomer joins: the smaller one (Red on a tie). */
+    fun smallerTeam(): Int = if (players.count { it.team == 1 } + bots.count { it.team == 1 } <= players.count { it.team == 2 } + bots.count { it.team == 2 }) 1 else 2
 
     /** This lobby switched to [m], with a map that suits it. */
     fun withMode(m: LobbyMode): Lobby {
@@ -76,8 +108,24 @@ data class ChampEntry(val name: String, val trail: String, val pts: Int)
 
 /** Builds riders and match configs. */
 object Setup {
+    /** The id an ally rider gets in campaign events. */
+    const val ALLY_ID = "ally"
+
     /** Chassis bots ride (the reward cycles stay special). */
     private val BOT_CHASSIS = listOf("dart", "skiff", "trike", "mono")
+
+    /** A new lobby bot at [skill], named and painted differently from everyone already in [l]. */
+    fun newBot(l: Lobby, skill: Double, rnd: Random = Random.Default): LobbyBot {
+        val used = (l.players.map { it.name } + l.bots.map { it.name }).toSet()
+        val name = Campaign.BOT_NAMES.filter { it !in used }.randomOrNull(rnd) ?: "Bot ${l.bots.size + 1}"
+        val taken = (l.players.map { it.design.trail } + l.bots.map { it.design.trail }).toSet()
+        var d = botDesign(l.size, null, rnd); var k = 0
+        while (k < 8 && d.trail in taken) { d = botDesign(l.size + k + 1, null, rnd); k++ }
+        return LobbyBot("bot" + rnd.nextInt(100000, 999999), name, d, skill, if (l.teams) l.smallerTeam() else 0)
+    }
+
+    /** A lobby with [n] Normal bots added. */
+    fun withBots(l: Lobby, n: Int, rnd: Random = Random.Default): Lobby { var x = l; repeat(n) { if (x.hasRoom) x = x.copy(bots = x.bots + newBot(x, BotSkill.NORMAL, rnd)) }; return x }
 
     /** A random, complete-looking bot design whose wake isn't [avoid]. */
     fun botDesign(i: Int, avoid: String?, rnd: Random): Design {
@@ -132,9 +180,15 @@ object Setup {
 
     /** A match config for campaign event [e] in [mode] ("arena"/"race"), tier [tier], with the player [me]. */
     fun campaign(e: CampaignEvent, mode: String, tier: Int, me: PlayerSlot, pickups: Boolean, rnd: Random = Random.Default): MatchConfig {
-        val players = mutableListOf(me)
+        val ally = io.github.lionblaze55.holotrace.core.data.Story.ALLY_RIDES[e.id]
+        // an ally rides on your team: bots on one team don't hunt each other, and a surviving team wins the round together
+        val players = mutableListOf(if (ally != null) me.copy(team = 1) else me)
+        if (ally != null) {
+            val c = io.github.lionblaze55.holotrace.core.data.Story.character(ally)!!
+            players += PlayerSlot(ALLY_ID, c.name, io.github.lionblaze55.holotrace.core.data.Story.allyDesign(ally), Tune(2, 2, 2, 2), isBot = true, team = 1, skill = (e.skill + 0.08).coerceAtMost(0.95), aggr = 0.85)
+        }
         e.rival?.let { players += rivalSlots(it) }
-        val all = fillBots(players, e.bots + 1, e.skill, me.design.trail, rnd)
+        val all = fillBots(players, e.bots + 1 + (if (ally != null) 1 else 0), e.skill, me.design.trail, rnd)
         val race = mode == "race"
         return MatchConfig(
             mode = if (race) Mode.RACE else Mode.ARENA, map = e.map, players = all, seed = rnd.nextLong(1, 1_000_000_000),
@@ -145,15 +199,21 @@ object Setup {
 
     /** The match a lobby starts (bots added), or the current championship event's. [online] lobbies don't add a practice bot. */
     fun fromLobby(l: Lobby, champ: Championship?, online: Boolean, avoidTrail: String?, rnd: Random = Random.Default): MatchConfig {
-        val people = l.players.map { PlayerSlot(it.id, it.name, it.design, it.tune) }
-        val min = if (l.players.size == 1 && !online) 2 else 1
-        val all = fillBots(people, maxOf(people.size, l.fill, min), l.botSkill, avoidTrail, rnd).take(Rules.MAX_PLAYERS)
+        val people = l.players.map { PlayerSlot(it.id, it.name, it.design, it.tune, team = if (l.teams) it.team.coerceIn(1, 2) else 0) }
+        val bots = l.bots.map { b ->
+            val lv = (b.skill * 2).roundToInt()
+            PlayerSlot(b.id, b.name, b.design, Tune(lv, lv, 1, 1), isBot = true, team = if (l.teams) b.team else 0, skill = b.skill, aggr = 0.5 + rnd.nextDouble() * 0.5)
+        }
+        var all = (people + bots).take(Rules.MAX_PLAYERS)
+        // practice offline with nobody else in: one Normal bot to ride against
+        if (all.size < 2) all = fillBots(all, 2, BotSkill.NORMAL, avoidTrail, rnd)
+        if (l.teams) all = Teams.assign(all)
         val (mode, map) = champ?.events?.getOrNull(champ.index) ?: (l.mode to l.map)
         return MatchConfig(
             mode = if (mode == LobbyMode.RACE) Mode.RACE else Mode.ARENA, map = map, players = all, seed = rnd.nextLong(1, 1_000_000_000),
             trail = "medium", trailLen = if (l.trailEndless) 99999.0 else l.trailLen.toDouble(),
             speedMul = (Rules.SPEED_CLASSES.firstOrNull { it.id == l.speed } ?: Rules.SPEED_CLASSES[1]).mul,
-            pickups = l.pickups, stock = l.stock, target = l.target, laps = l.laps, dm = mode == LobbyMode.DM,
+            pickups = l.pickups, stock = l.stock, target = l.target, laps = l.laps, dm = mode == LobbyMode.DM, teams = l.teams,
             timeLimit = (if (champ != null) 2 else l.time) * 60.0,
         )
     }

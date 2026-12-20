@@ -7,6 +7,7 @@ package io.github.lionblaze55.holotrace.core.gfx
 
 import io.github.lionblaze55.holotrace.core.gfx.world.Bounds
 import io.github.lionblaze55.holotrace.core.sim.Cycle
+import io.github.lionblaze55.holotrace.core.sim.MatchConfig
 import io.github.lionblaze55.holotrace.core.sim.Phase
 import io.github.lionblaze55.holotrace.core.sim.SceneState
 import kotlin.math.PI
@@ -56,7 +57,7 @@ class CameraRig {
      * Moves the camera on by [dt] seconds for match [s], seen by local player [localId] (null for
      * a spectator). [bounds] is the venue's extent; [fx] receives speed streaks.
      */
-    fun update(s: SceneState, localId: String?, dt: Float, o: CameraOpts, bounds: Bounds, introLength: Float, fx: Effects?) {
+    fun update(s: SceneState, localId: String?, dt: Float, o: CameraOpts, bounds: Bounds, fx: Effects?) {
         var c: Cycle? = s.cycles.firstOrNull { it.id == (o.follow ?: localId) }
         if (c == null || !c.alive) {
             val alt = s.cycles.firstOrNull { it.alive && it.id == spectate } ?: s.cycles.firstOrNull { it.alive }
@@ -70,7 +71,7 @@ class CameraRig {
         }
         val cd = o.dist
         if (s.phase == Phase.INTRO && c != null) {
-            intro(s, c, cd, bounds, introLength)
+            intro(s, c, cd, bounds, s.introSeconds.toFloat())
         } else if (deathT > 0) {
             deathT -= dt; orbit += dt * 0.7f
             lerpTo(pos, deathPos[0] + cos(orbit) * 11, deathPos[1] + 5.5f, deathPos[2] + sin(orbit) * 11, dt * 2.5f)
@@ -110,13 +111,16 @@ class CameraRig {
     /**
      * The opening flyover, worked out from the time left so it can be scrubbed. Three shots:
      * a slow high orbit of the whole venue, a low pass across it (along the road on a track), then
-     * a wide shot that swoops down onto your cycle and ends exactly where the countdown sweep starts.
+     * a wide shot that swoops down to your spawn point and holds there while the cycles materialise,
+     * ending exactly where the countdown sweep starts.
      */
     private fun intro(s: SceneState, c: Cycle, cd: Float, b: Bounds, total: Float) {
         val t = (total - s.phaseT.toFloat()).coerceIn(0f, total)
         val x = c.x.toFloat(); val y = c.y.toFloat(); val z = c.z.toFloat(); val h = c.h.toFloat()
         val R = b.size * 0.5f
-        val shot1 = total * 0.3f; val shot2 = total * 0.6f
+        // the swoop ends as the cycles start to materialise; the camera then holds still while they do
+        val swoopEnd = total - MatchConfig.REZ_SECONDS.toFloat()
+        val shot1 = swoopEnd * 0.3f; val shot2 = swoopEnd * 0.6f
         fov = 58f
         when {
             t < shot1 -> {
@@ -150,7 +154,7 @@ class CameraRig {
             }
             else -> {
                 // a wide shot that swoops down to your cycle; it lands on the countdown's first pose
-                val k = ((t - shot2) / (total - shot2)).coerceIn(0f, 1f)
+                val k = ((t - shot2) / (swoopEnd - shot2)).coerceIn(0f, 1f)
                 val e = k * k * (3 - 2 * k)
                 val a = h + PI.toFloat() + 2.6f; val dist = cd * 15.4f
                 val endX = x + cos(a) * dist; val endY = y + cd * 2.6f + 4.5f; val endZ = z + sin(a) * dist

@@ -5,6 +5,8 @@
  * Message types ("t"):
  *   rider -> host   hello   {name, design, tune}         first message after connecting
  *                   cust    {name, design, tune}         only when the rider changes their design
+ *                   ready   {v}                           ready or not
+ *                   team    {v}                           which side to ride for (1 Red, 2 Blue) in a team lobby
  *                   in      {s,b,k,h,j,i,l,r}            controls, about 30 times a second while they change
  *                   ping    {c}                           round-trip timing
  *   host -> rider   welcome {id}                          the rider's id in the lobby
@@ -25,6 +27,7 @@ package io.github.lionblaze55.holotrace.core.net
 import io.github.lionblaze55.holotrace.core.data.Design
 import io.github.lionblaze55.holotrace.core.data.Tune
 import io.github.lionblaze55.holotrace.core.match.Lobby
+import io.github.lionblaze55.holotrace.core.match.LobbyBot
 import io.github.lionblaze55.holotrace.core.match.LobbyMode
 import io.github.lionblaze55.holotrace.core.match.LobbyPlayer
 import io.github.lionblaze55.holotrace.core.sim.Game
@@ -49,7 +52,7 @@ import kotlin.math.roundToInt
 
 /** Message type names. */
 object MsgType {
-    const val HELLO = "hello"; const val CUST = "cust"; const val IN = "in"; const val PING = "ping"
+    const val HELLO = "hello"; const val CUST = "cust"; const val READY = "ready"; const val TEAM = "team"; const val IN = "in"; const val PING = "ping"
     const val WELCOME = "welcome"; const val LOBBY = "lobby"; const val START = "start"; const val SNAP = "s"
     const val RESULTS = "results"; const val TO_LOBBY = "toLobby"; const val KICK = "kick"; const val PONG = "pong"
 }
@@ -79,10 +82,11 @@ object Codec {
     fun lobby(l: Lobby): JsonObject = buildJsonObject {
         put("mode", l.mode.name); put("map", l.map); put("time", l.time); put("target", l.target); put("laps", l.laps)
         put("trailLen", l.trailLen); put("trailEndless", l.trailEndless); put("speed", l.speed); put("pickups", l.pickups)
-        put("fill", l.fill); put("botSkill", l.botSkill); put("stock", l.stock); put("format", l.format)
+        put("max", l.maxPlayers); put("stock", l.stock); put("format", l.format); put("teams", l.teams)
         put("players", JsonArray(l.players.map { p -> buildJsonObject {
-            put("id", p.id); put("name", p.name); put("design", p.design.toJson()); put("tune", tune(p.tune)); put("host", p.host); put("ready", p.ready)
+            put("id", p.id); put("name", p.name); put("design", p.design.toJson()); put("tune", tune(p.tune)); put("host", p.host); put("ready", p.ready); put("team", p.team)
         } }))
+        put("bots", JsonArray(l.bots.map { b -> buildJsonObject { put("id", b.id); put("name", b.name); put("design", b.design.toJson()); put("skill", b.skill); put("team", b.team) } }))
     }
     fun lobby(o: JsonObject): Lobby = with(J) {
         val d = Lobby()
@@ -90,9 +94,12 @@ object Codec {
             mode = LobbyMode.entries.firstOrNull { it.name == o.s("mode") } ?: d.mode, map = o.s("map") ?: d.map, time = o.i("time", d.time).coerceIn(1, 10),
             target = o.i("target", d.target).coerceIn(1, 9), laps = o.i("laps", d.laps).coerceIn(1, 9), trailLen = o.i("trailLen", d.trailLen).coerceIn(60, 2000),
             trailEndless = o.b("trailEndless"), speed = o.s("speed") ?: d.speed, pickups = (o["pickups"] as? JsonPrimitive)?.booleanOrNull ?: true,
-            fill = o.i("fill", d.fill).coerceIn(1, 8), botSkill = o.d("botSkill", d.botSkill).coerceIn(0.1, 1.0), stock = o.b("stock"), format = o.i("format", 1).coerceIn(1, 9),
+            maxPlayers = o.i("max", d.maxPlayers).coerceIn(2, 8), stock = o.b("stock"), format = o.i("format", 1).coerceIn(1, 9), teams = o.b("teams"),
             players = (o["players"] as? JsonArray)?.mapNotNull { e -> (e as? JsonObject)?.let { p ->
-                LobbyPlayer(p.s("id") ?: return@let null, (p.s("name") ?: "Rider").take(16), Design.fromJson(p["design"]), tune(p["tune"] as? JsonObject), p.b("host"), (p["ready"] as? JsonPrimitive)?.booleanOrNull ?: true)
+                LobbyPlayer(p.s("id") ?: return@let null, (p.s("name") ?: "Rider").take(16), Design.fromJson(p["design"]), tune(p["tune"] as? JsonObject), p.b("host"), (p["ready"] as? JsonPrimitive)?.booleanOrNull ?: true, p.i("team").coerceIn(0, 2))
+            } } ?: emptyList(),
+            bots = (o["bots"] as? JsonArray)?.mapNotNull { e -> (e as? JsonObject)?.let { b ->
+                LobbyBot(b.s("id") ?: return@let null, (b.s("name") ?: "Bot").take(16), Design.fromJson(b["design"]), b.d("skill", 0.55).coerceIn(0.1, 1.0), b.i("team").coerceIn(0, 2))
             } } ?: emptyList(),
         )
     }
@@ -101,7 +108,7 @@ object Codec {
     fun config(c: MatchConfig): JsonObject = buildJsonObject {
         put("mode", c.mode.name); put("map", c.map); put("seed", c.seed); put("trail", c.trail); c.trailLen?.let { put("trailLen", it) }
         put("laps", c.laps); put("pickups", c.pickups); put("stock", c.stock); put("speedMul", c.speedMul); put("target", c.target)
-        put("dm", c.dm); put("timeLimit", c.timeLimit); put("maxRounds", c.maxRounds); put("intro", c.introSeconds)
+        put("dm", c.dm); put("teams", c.teams); put("timeLimit", c.timeLimit); put("maxRounds", c.maxRounds); put("intro", c.introSeconds)
         put("players", JsonArray(c.players.map { p -> buildJsonObject {
             put("id", p.id); put("name", p.name); put("design", p.design.toJson()); p.tune?.let { put("tune", tune(it)) }; put("bot", p.isBot); put("team", p.team)
         } }))
@@ -114,7 +121,7 @@ object Codec {
             } } ?: emptyList(),
             seed = o.d("seed").toLong(), trail = o.s("trail") ?: "medium", trailLen = (o["trailLen"] as? JsonPrimitive)?.doubleOrNull,
             laps = o.i("laps"), pickups = o.b("pickups"), stock = o.b("stock"), speedMul = o.d("speedMul", 1.0), target = o.i("target", 3),
-            dm = o.b("dm"), timeLimit = o.d("timeLimit", 180.0), maxRounds = o.i("maxRounds", 99), introSeconds = o.d("intro", MatchConfig.INTRO_SECONDS),
+            dm = o.b("dm"), teams = o.b("teams"), timeLimit = o.d("timeLimit", 180.0), maxRounds = o.i("maxRounds", 99), introSeconds = o.d("intro", MatchConfig.INTRO_SECONDS),
         )
     }
 

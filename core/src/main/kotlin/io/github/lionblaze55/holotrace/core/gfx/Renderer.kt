@@ -22,6 +22,7 @@ import io.github.lionblaze55.holotrace.core.gfx.world.VenueLive
 import io.github.lionblaze55.holotrace.core.gfx.world.VenuePrograms
 import io.github.lionblaze55.holotrace.core.sim.Cycle
 import io.github.lionblaze55.holotrace.core.sim.GameEvent
+import io.github.lionblaze55.holotrace.core.sim.MatchConfig
 import io.github.lionblaze55.holotrace.core.sim.Phase
 import io.github.lionblaze55.holotrace.core.sim.SceneState
 import kotlin.math.PI
@@ -63,6 +64,12 @@ class Renderer(private val gl: Gl, var quality: Quality) {
     private val live = VenueLive()
     /** Bumps when every wall must be rebuilt (new round, arena collapse). */
     private var trailEpoch = 0
+    /**
+     * True from a match's intro until its second round: the cycles materialised at the end of the
+     * intro, so the first countdown starts with them already in place. Later rounds (and matches
+     * without an intro) materialise during the countdown instead.
+     */
+    private var introRez = false
 
     /** Everything kept per cycle between frames. */
     private inner class View(val id: String, val design: Design, val own: Boolean) {
@@ -86,6 +93,8 @@ class Renderer(private val gl: Gl, var quality: Quality) {
         var shadowScale = 1f
         var shieldRot = 0f
         var shield = false
+        /** This cycle has built itself out of voxels in this match's intro. */
+        var rezzed = false
         fun delete() = trail.delete()
     }
     private val views = HashMap<String, View>()
@@ -122,7 +131,7 @@ class Renderer(private val gl: Gl, var quality: Quality) {
     /** Drops the cycles, wakes and effects of the last match. */
     fun clearMatch() {
         for (v in views.values) v.delete()
-        views.clear(); fx.clear(); trailEpoch++
+        views.clear(); fx.clear(); trailEpoch++; introRez = false; pendingBeams.clear()
     }
 
     // ------------------------------------------------------------------ garage
@@ -167,7 +176,7 @@ class Renderer(private val gl: Gl, var quality: Quality) {
                 fx.ring(p.x.toFloat(), y - 1.2f, p.z.toFloat(), c, 5f, 0.4f); fx.star(p.x.toFloat(), y, p.z.toFloat(), c, 6f); fx.burst(p.x.toFloat(), y, p.z.toFloat(), c, 14, 8f, 0.3f, 0f, 0f, 0.45f)
             }
             is GameEvent.Collapse -> { trailEpoch++; fx.ring(e.x.toFloat(), 0f, e.z.toFloat(), Col.hex(0xff7a1a), e.r.toFloat(), 0.6f); fx.flash(e.x.toFloat(), 1f, e.z.toFloat(), Col.hex(0xffb070), 30f) }
-            is GameEvent.Round -> { trailEpoch++ }
+            is GameEvent.Round -> { trailEpoch++; if (e.r > 1) introRez = false }
             is GameEvent.ShieldHit -> cyc(e.id)?.let { fx.flash(it.x.toFloat(), it.y.toFloat() + 1, it.z.toFloat(), Col.hex(0x5ab8ff), 8f) }
             is GameEvent.ArmorHit -> cyc(e.id)?.let {
                 val x = it.x.toFloat(); val y = it.y.toFloat(); val z = it.z.toFloat(); val c = Col.hex(0xcfd6ff)
@@ -184,10 +193,33 @@ class Renderer(private val gl: Gl, var quality: Quality) {
     private fun derez(v: View, e: GameEvent.Shatter, ground: Float, light: Col) {
         // pose it where it died, in case it wasn't drawn this frame
         v.pose.set(e.x.toFloat(), e.y.toFloat(), e.z.toFloat(), e.h.toFloat(), 1f, 1f, v.anim, v.gpu.model)
+        val (pts, cols, lights) = samplePoints(v, 300)
+        fx.derez(pts, cols, lights, e.x.toFloat(), e.z.toFloat(), cos(e.h).toFloat(), sin(e.h).toFloat(), e.v.toFloat(), ground, light)
+    }
+
+    /**
+     * Starts [v]'s cycle building itself out of voxels where [c] sits, over [dur] seconds, with a
+     * ring and a column of light as it locks together.
+     */
+    private fun rezIn(v: View, c: Cycle, dur: Float) {
+        val x = c.x.toFloat(); val y = c.y.toFloat(); val z = c.z.toFloat()
+        v.pose.set(x, y, z, c.h.toFloat(), 1f, 1f, v.anim, v.gpu.model)
+        // your own cycle gets the most detail: it's the one the camera is looking at
+        val (pts, cols, _) = samplePoints(v, if (v.own) 460 else 200)
+        val light = v.look.wake
+        fx.rezIn(pts, cols, x, z, y, light, dur)
+        fx.ring(x, y, z, light, 6f, dur * 0.9f)
+        pendingBeams += Triple(time + dur * 0.68f, v, floatArrayOf(x, y, z))
+    }
+    /** Spawn flashes waiting for their moment in a rez-in: when, which cycle, where. */
+    private val pendingBeams = ArrayList<Triple<Float, View, FloatArray>>()
+
+    /** About [n] points on [v]'s model at its current pose, with their colours and whether each is a light. */
+    private fun samplePoints(v: View, n: Int): Triple<FloatArray, FloatArray, BooleanArray> {
         val m = v.gpu.model
         val parts = listOf(m.body.lit to v.pose.lean, m.body.unlit to v.pose.lean, m.upper.lit to v.pose.upper, m.upper.unlit to v.pose.upper, m.head.lit to v.pose.head, m.head.unlit to v.pose.head)
         var total = 0; for ((d, _) in parts) total += d?.count ?: 0
-        val stride = max(1, total / 300)
+        val stride = max(1, total / n)
         val pts = ArrayList<Float>(); val cols = ArrayList<Float>(); val lights = ArrayList<Boolean>()
         val tmp = FloatArray(3)
         for ((d, mat) in parts) {
@@ -202,7 +234,7 @@ class Renderer(private val gl: Gl, var quality: Quality) {
                 i += stride
             }
         }
-        fx.derez(pts.toFloatArray(), cols.toFloatArray(), lights.toBooleanArray(), e.x.toFloat(), e.z.toFloat(), cos(e.h).toFloat(), sin(e.h).toFloat(), e.v.toFloat(), ground, light)
+        return Triple(pts.toFloatArray(), cols.toFloatArray(), lights.toBooleanArray())
     }
 
     /** Shakes the camera. */
@@ -226,8 +258,14 @@ class Renderer(private val gl: Gl, var quality: Quality) {
         if (s == null || v == null) { fx.update(dt, glows); camera.apply(f, w, h); drawScene(null, w, h); return }
         live.shrink = s.shrink.toFloat()
         updateViews(s, localId, dt)
+        pendingBeams.removeAll { (at, vw, p) ->
+            if (time < at) return@removeAll false
+            val c = vw.look.wake
+            fx.beam(p[0], p[1], p[2], c); fx.star(p[0], p[1] + 1.2f, p[2], c, 5.5f); fx.ring(p[0], p[1], p[2], Col(1f, 1f, 1f), 4f, 0.3f)
+            true
+        }
         fx.update(dt, glows)
-        camera.update(s, localId, dt, cameraOpts, v.venue.bounds, introLength = 8.5f, fx = fx)
+        camera.update(s, localId, dt, cameraOpts, v.venue.bounds, fx = fx)
         camera.apply(f, w, h)
         collectTags(s, localId)
         drawScene(s, w, h)
@@ -246,11 +284,22 @@ class Renderer(private val gl: Gl, var quality: Quality) {
             val x = c.rx.toFloat(); val z = c.rz.toFloat(); val y = c.ry.toFloat(); val hd = c.rh.toFloat()
             vw.visible = c.alive
             if (c.alive) {
-                // materialise during the countdown (and the intro), and after a respawn
+                // Materialise: at the end of the intro (voxels fly in and build the cycle), or during
+                // the countdown for later rounds, and after a respawn.
                 var scl = 1f
                 var k = 1f
-                if (s.phase == Phase.COUNTDOWN || s.phase == Phase.INTRO) {
-                    k = if (s.phase == Phase.INTRO) 1f else ((3 - s.phaseT.toFloat() - 0.12f * c.idx) / 0.5f).coerceIn(0f, 1f)
+                if (s.phase == Phase.INTRO) {
+                    introRez = true
+                    val t = (s.introSeconds - s.phaseT).toFloat()
+                    val rezStart = (s.introSeconds - MatchConfig.REZ_SECONDS).toFloat()
+                    val rez = MatchConfig.REZ_SECONDS.toFloat()
+                    if (t >= rezStart && !vw.rezzed) { vw.rezzed = true; rezIn(vw, c, rez) }
+                    // the solid cycle fades up through the last part of the build
+                    k = ((t - rezStart - rez * 0.62f) / (rez * 0.3f)).coerceIn(0f, 1f)
+                    scl = if (k <= 0) 0.001f else easeBack(k)
+                    vw.spawned = true; vw.grow = -1f
+                } else if (s.phase == Phase.COUNTDOWN && !(introRez && vw.rezzed)) {
+                    k = ((3 - s.phaseT.toFloat() - 0.12f * c.idx) / 0.5f).coerceIn(0f, 1f)
                     scl = if (k <= 0) 0.001f else easeBack(k)
                     if (k <= 0) vw.spawned = false
                 }
@@ -263,6 +312,7 @@ class Renderer(private val gl: Gl, var quality: Quality) {
                 }
                 if (vw.grow in 0f..0.999f && s.phase != Phase.COUNTDOWN && s.phase != Phase.INTRO) { vw.grow = min(1f, vw.grow + dt * 2.8f); scl = easeBack(vw.grow); k = vw.grow }
                 vw.scale = scl; vw.stretch = 1 + (1 - k) * (1 - k) * 2.8f
+                if (scl < 0.01f) vw.visible = false
                 val bst = c.boosting || c.surgeT > 0
                 if (bst && !vw.wasBoost) { fx.ring(x - cos(hd) * 1.6f, y, z - sin(hd) * 1.6f, vw.look.wake, 5f, 0.3f); fx.star(x - cos(hd) * 2.2f, y + 0.9f, z - sin(hd) * 2.2f, vw.look.wake, 2.4f) }
                 vw.wasBoost = bst
