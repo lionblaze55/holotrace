@@ -20,7 +20,7 @@ and be the last one riding.
   at all. Fill the room with bots and set each one's difficulty. Play free-for-all or Red against Blue.
 - **Seventeen arenas and ten skyways**, small to large, many with levels to climb and drop from.
 - **Map vote:** pick small, medium or large maps (or all of them) and everyone votes before the match.
-- **Garage:** six cycles, bodies, paint, rider gear and tuning. Share designs as text.
+- **Garage:** four cycles, bodies, paint, rider gear and tuning. Share designs as text.
 - **Made for budget phones:** a native OpenGL ES renderer that keeps a steady frame rate on phones
   like the Moto G and Galaxy XCover.
 - **Touch, tilt, keyboard and controllers.**

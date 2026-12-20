@@ -68,11 +68,11 @@ object Campaign {
             "Undefeated in two seasons. Halide treats the deck like a chessboard and you like a pawn.", "I have already seen how this ends."),
         Rival("dex", "Dex Calloway", "dart", "sand", "coral", "aerial", "⚡", mapOf("nose" to "spear", "lights" to "dots"), 0.55, 0.8,
             "Dex has won every rookie skyway race this season and tells everyone about it.", "Try to keep my wake in sight."),
-        Rival("wren", "Wren Oduya", "mono", "chalk", "mint", "blade", "✿", mapOf("sides" to "blades", "visorShape" to "tee"), 0.72, 0.6,
+        Rival("wren", "Wren Oduya", "glaive", "chalk", "mint", "blade", "✿", mapOf("sides" to "blades", "visorShape" to "tee"), 0.72, 0.6,
             "Wren drives the cleanest lines on the circuit. If you want past, you will have to take risks.", "Clean lines win races."),
-        Rival("marisol", "Marisol Vane", "comet", "crimson", "flare", "horns", "⬢", mapOf("nose" to "fangs", "shoulders" to "spikes", "tail" to "twin"), 0.84, 1.0,
+        Rival("marisol", "Marisol Vane", "trike", "crimson", "flare", "horns", "⬢", mapOf("nose" to "fangs", "shoulders" to "spikes", "tail" to "twin"), 0.84, 1.0,
             "Marisol races like she fights in the arena. Expect contact.", "Rubbing is racing, love."),
-        Rival("halideRace", "Halide", "comet", "jet", "flare", "halo", "★", mapOf("wheel" to "ring", "back" to "spines", "visorShape" to "full", "lights" to "lines"), 0.96, 0.85,
+        Rival("halideRace", "Halide", "glaive", "jet", "flare", "halo", "★", mapOf("wheel" to "ring", "back" to "spines", "visorShape" to "full", "lights" to "lines"), 0.96, 0.85,
             "Halide came to the skyways to prove the arena title was no fluke. Meridian is the last word.", "Fast is not the same as first."),
     ).associateBy { it.id }
 

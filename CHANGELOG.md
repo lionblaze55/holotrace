@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.6.0
+
+- **Four cycles, each with its own look.** The Razor is smaller, with a tail that kicks up over the
+  rear wheel. The Glaive is longer and lower on bigger wheels, with a blade along each side. The
+  Drift and Comet are gone; a saved design that used one becomes a Dart, and the rivals who rode
+  them have new rides.
+- **The Bastion steers instead of leaning.** Its front wheels sit wide on curved suspension arms
+  and turn into corners while the trike stays flat. The rider leans in to hold it down.
+
 ## 2.5.0
 
 - **The map vote shows every map in the pool**, in a grid of smaller cards that scrolls. When it

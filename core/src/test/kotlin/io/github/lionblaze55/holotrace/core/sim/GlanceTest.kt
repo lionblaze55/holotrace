@@ -94,7 +94,7 @@ class GlanceTest {
         var glances = 0
         repeat(150) { run ->
             // every chassis, light to heavy, since armor changes how steep a glance can be
-            val chassis = listOf("skiff", "dart", "glaive", "mono", "comet", "trike")[run % 6]
+            val chassis = listOf("skiff", "dart", "glaive", "trike")[run % 4]
             val g = Game(MatchConfig(Mode.ARENA, "basin", listOf(PlayerSlot("r", "Rider", Design.DEFAULT.with("chassis", chassis)), PlayerSlot("w", "Wall", Design.DEFAULT), PlayerSlot("o", "Other", Design.DEFAULT)), seed = run.toLong(), target = 3, introSeconds = 0.0))
             var i = 0
             while (g.phase != Phase.PLAY && i++ < 600) g.step()

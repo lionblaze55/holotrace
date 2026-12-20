@@ -118,7 +118,7 @@ object Setup {
     const val ALLY_ID = "ally"
 
     /** Chassis bots ride (the reward cycles stay special). */
-    private val BOT_CHASSIS = listOf("dart", "skiff", "trike", "mono")
+    private val BOT_CHASSIS = listOf("dart", "skiff", "trike", "glaive")
 
     /** A new lobby bot at [skill], named and painted differently from everyone already in [l]. */
     fun newBot(l: Lobby, skill: Double, rnd: Random = Random.Default): LobbyBot {

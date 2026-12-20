@@ -18,6 +18,7 @@ Each argument is one picture, written to `desktop/out/`:
 |---|---|
 | `smoke` | One triangle. Checks OpenGL works at all. |
 | `showroom` | The garage stand with the default cycle. |
+| `cycle:<id>:<heading>:<steer>[:<wheels>]` | One cycle held still on the garage stand: heading in degrees (0 is side-on, 90 head-on), steer from -1 to 1 (positive turns right), and optionally a wheel style. |
 | `arena:<map>:<seconds>` | Six bots in a deathmatch on that deck, after that many seconds. |
 | `race:<skyway>:<seconds>` | Six bots racing on that skyway. |
 | `intro:<map>:<seconds>` | The opening flyover at that moment (the rez-in starts at 8.2 s). |

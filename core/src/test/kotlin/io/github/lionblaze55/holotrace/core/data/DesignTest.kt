@@ -18,7 +18,7 @@ class DesignTest {
     }
 
     @Test fun jsonRoundTrip() {
-        val d = Design.DEFAULT.with(mapOf("chassis" to "comet", "body" to "#224466", "tail" to "wing", "len" to 1.07, "helmet" to "blade"))
+        val d = Design.DEFAULT.with(mapOf("chassis" to "glaive", "body" to "#224466", "tail" to "wing", "len" to 1.07, "helmet" to "blade"))
         val back = Design.fromJson(Json.parseToJsonElement(d.toJson().toString()))
         assertEquals(d, back)
     }

@@ -18,6 +18,7 @@ import io.github.lionblaze55.holotrace.core.gfx.world.Col
 import kotlin.math.PI
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sign
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -36,14 +37,18 @@ class CycleGpu(gl: Gl, val model: CycleModel) {
     val body = PartGpu(gl, model.body)
     val upper = PartGpu(gl, model.upper)
     val head = PartGpu(gl, model.head)
-    fun delete() { body.delete(); upper.delete(); head.delete() }
+    /** A trike's steering wheels, one per pivot. */
+    val wheels = model.wheels.map { PartGpu(gl, it) }
+    fun delete() { body.delete(); upper.delete(); head.delete(); wheels.forEach { it.delete() } }
 }
 
 /**
  * The springs that make a cycle feel alive: it rolls into turns, tips back under acceleration,
  * dives under braking, squats on landing; the rider tucks on boost and looks into turns.
+ * A trike ([trike]) doesn't lean: it turns its steering wheels ([wheelYaw]) and its body rolls a
+ * touch out of the turn, while the rider leans in harder to hold it down.
  */
-class CycleAnim {
+class CycleAnim(val trike: Boolean = false) {
     var roll = 0f; var rollV = 0f
     var pitch = 0f; var pitchV = 0f
     var sq = 0f; var sqV = 0f
@@ -51,6 +56,8 @@ class CycleAnim {
     var acc = 0f
     var air = false
     var head = 0f
+    /** How far a trike's steering wheels are turned, radians (positive steers to the rider's left; steer > 0 turns right). */
+    var wheelYaw = 0f; private var wheelYawV = 0f
     /** Extra roll from the track's banking. */
     var bank = 0f
     // results, read when drawing
@@ -78,19 +85,26 @@ class CycleAnim {
         if (airborne) pt = (vy * 0.03f).coerceIn(-0.4f, 0.36f)
         if (air && !airborne) { sqV = -2.2f; pitchV -= 1.4f }      // landing: compress and nod
         air = airborne
-        val r = spring({ roll }, { roll = it }, { rollV }, { rollV = it }, steer * (if (airborne) 0.25f else 0.58f), 70f, 11f, d)
+        val rollTo = if (trike) -steer * (if (airborne) 0f else 0.06f) else steer * (if (airborne) 0.25f else 0.58f)
+        val r = spring({ roll }, { roll = it }, { rollV }, { rollV = it }, rollTo, 70f, 11f, d)
+        if (trike) spring({ wheelYaw }, { wheelYaw = it }, { wheelYawV }, { wheelYawV = it }, -steer * MAX_STEER, 160f, 22f, d)
         leanX = r + bank
         leanZ = spring({ pitch }, { pitch = it }, { pitchV }, { pitchV = it }, pt, 60f, 10f, d)
         leanY = max(-0.16f, spring({ sq }, { sq = it }, { sqV }, { sqV = it }, 0f, 180f, 14f, d)) + (if (v < 4) sin(time * 46) * 0.006f else 0f)
         // rider: tuck on boost, sit up in the air and under braking, lean and look into the turn
         val tuck = if (boost) -0.1f else if (airborne) 0.14f else (-acc * 0.006f).coerceIn(-0.02f, 0.1f)
         upZ += (tuck - upZ) * min(1f, d * 7)
-        upX += (steer * 0.16f + roll * 0.18f - upX) * min(1f, d * 7)
+        upX += ((if (trike) steer * 0.3f else steer * 0.16f + roll * 0.18f) - upX) * min(1f, d * 7)
         upY = min(0f, sq) * 0.5f
         head += (steer - head) * min(1f, d * 5)
         headY = -head * 0.55f; headX = -head * 0.18f; headZ = -upZ * 0.8f + (if (boost) 0.06f else 0f)
         boosting = boost
         pulse = 1 + 0.08f * sin(time * 38)
+    }
+
+    companion object {
+        /** A trike's steering lock at full steer, radians. */
+        const val MAX_STEER = 0.42f
     }
 }
 
@@ -100,6 +114,8 @@ class CyclePose {
     val lean = FloatArray(16)
     val upper = FloatArray(16)
     val head = FloatArray(16)
+    /** One matrix per steering wheel pivot (trikes). */
+    val wheels = Array(2) { FloatArray(16) }
     private val t = FloatArray(16)
     private val t2 = FloatArray(16)
 
@@ -118,6 +134,12 @@ class CyclePose {
         Mat4.mul(upper, lean, t)
         Mat4.compose(t, m.headPos[0], m.headPos[1], m.headPos[2], a.headX, a.headY, a.headZ, 1f, 1f, 1f)
         Mat4.mul(head, upper, t)
+        // steering wheels: the wheel on the inside of the turn turns a little more (Ackermann)
+        for ((i, p) in m.pivots.withIndex()) {
+            val yaw = a.wheelYaw * (1 - 0.16f * p[3] * sign(a.wheelYaw))
+            Mat4.compose(t, p[0], p[1], p[2], 0f, yaw, 0f, 1f, 1f, 1f)
+            Mat4.mul(wheels[i], lean, t)
+        }
     }
 }
 
@@ -177,23 +199,31 @@ class CycleKit(private val gl: Gl) {
         when (pass) {
             CyclePass.SOLID -> if (!ghost) {
                 sc.apply(State.OPAQUE, mirror)
-                begin(lit); part(lit, g.body.lit, pose.lean, 1f); part(lit, g.upper.lit, pose.upper, 1f); part(lit, g.head.lit, pose.head, 1f)
-                begin(unlit); part(unlit, g.body.unlit, pose.lean, 1f); part(unlit, g.upper.unlit, pose.upper, 1f); part(unlit, g.head.unlit, pose.head, 1f)
+                begin(lit); part(lit, g.body.lit, pose.lean, 1f); part(lit, g.upper.lit, pose.upper, 1f); part(lit, g.head.lit, pose.head, 1f); wheels(lit, g, pose, 1f) { it.lit }
+                begin(unlit); part(unlit, g.body.unlit, pose.lean, 1f); part(unlit, g.upper.unlit, pose.upper, 1f); part(unlit, g.head.unlit, pose.head, 1f); wheels(unlit, g, pose, 1f) { it.unlit }
                 if (ink && !mirror) {
                     sc.apply(State(cull = Cull.FRONT))
                     this.ink.use(); this.ink.m4("uView", f.view); this.ink.m4("uProj", f.proj); this.ink.f1("uAlpha", 1f)
                     for ((pg, m) in arrayOf(g.body to pose.lean, g.upper to pose.upper, g.head to pose.head)) { val im = pg.ink ?: continue; this.ink.m4("uModel", m); im.draw() }
+                    for ((i, w) in g.wheels.withIndex()) { val im = w.ink ?: continue; this.ink.m4("uModel", pose.wheels[i]); im.draw() }
                 }
             }
             CyclePass.SEE_THROUGH -> {
                 sc.apply(State.ALPHA, mirror)
                 if (ghost) {
-                    begin(lit); part(lit, g.body.lit, pose.lean, ghostAlpha); part(lit, g.upper.lit, pose.upper, ghostAlpha); part(lit, g.head.lit, pose.head, ghostAlpha)
-                    begin(unlit); part(unlit, g.body.unlit, pose.lean, ghostAlpha + 0.15f); part(unlit, g.upper.unlit, pose.upper, ghostAlpha + 0.15f); part(unlit, g.head.unlit, pose.head, ghostAlpha + 0.15f)
+                    begin(lit); part(lit, g.body.lit, pose.lean, ghostAlpha); part(lit, g.upper.lit, pose.upper, ghostAlpha); part(lit, g.head.lit, pose.head, ghostAlpha); wheels(lit, g, pose, ghostAlpha) { it.lit }
+                    begin(unlit); part(unlit, g.body.unlit, pose.lean, ghostAlpha + 0.15f); part(unlit, g.upper.unlit, pose.upper, ghostAlpha + 0.15f); part(unlit, g.head.unlit, pose.head, ghostAlpha + 0.15f); wheels(unlit, g, pose, ghostAlpha + 0.15f) { it.unlit }
                 } else begin(unlit)
                 part(unlit, g.body.holo, pose.lean, if (ghost) 0.15f else 0.26f)
+                wheels(unlit, g, pose, if (ghost) 0.15f else 0.26f) { it.holo }
             }
         }
+    }
+
+    /** Draws [which] mesh of each of a trike's steering wheels at its pivot. */
+    private inline fun wheels(p: Program, g: CycleGpu, pose: CyclePose, alpha: Float, which: (PartGpu) -> GpuMesh?) {
+        p.f1("uAlpha", alpha)
+        for ((i, w) in g.wheels.withIndex()) { val mesh = which(w) ?: continue; p.m4("uModel", pose.wheels[i]); mesh.draw() }
     }
 
     companion object {

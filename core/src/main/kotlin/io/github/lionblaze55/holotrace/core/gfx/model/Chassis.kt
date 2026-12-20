@@ -3,9 +3,16 @@
  *
  * One design language for every cycle: a dark shell slung between big bare wheels, its ends
  * sweeping up over the tyres so body and wheel read as one piece, the rider lying along the top,
- * and a line of light down each flank. The six chassis differ in stance, wheel sizes, wheel count
- * and one signature part ([Spec.extra]). Body parts from the garage (nose, tail, sides ...) are
- * placed from the hull's own stations, so they fit every chassis.
+ * and a line of light down each flank. The four chassis differ in profile, wheel sizes, wheel
+ * count, the pattern of colour on the flanks ([Spec.panel]) and one signature part ([Spec.extra]):
+ * the Razor's raised tail, the Glaive's runner blades, the Bastion's side plates.
+ *
+ * The Bastion, the one trike, carries its two front wheels well out from the body on suspension
+ * arms. It doesn't lean into turns: those wheels steer instead, so they are separate meshes
+ * ([ChassisModel.wheels]) that the renderer turns, each with the feet its arms join.
+ *
+ * Body parts from the garage (tail, sides ...) are placed from the hull's own stations, so they
+ * fit every chassis.
  */
 package io.github.lionblaze55.holotrace.core.gfx.model
 
@@ -20,6 +27,7 @@ import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sign
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -82,19 +90,23 @@ fun discWheel(r: Float, w: Float, style: String): Parts = wheelCache.get(style +
 
 /**
  * One wheel position: [side] -1 is the rear, +1 the front; radius [r], half-width [w]; [z] is
- * nonzero for a pair of wheels side by side (the trikes), at plus and minus z.
+ * nonzero for a pair of wheels side by side (the trike's front), at plus and minus z.
  */
 class WheelSpec(val side: Int, val r: Float, val w: Float, val z: Float = 0f)
 
 /**
  * A chassis: its wheels, where the rider sits ([seat] x, y), holds on ([hands] x, y, z) and rests
- * their feet ([feet] x, y, z), the windscreen stations, the hull stations [b] (see [facet]) and
- * a signature [extra] part. x runs from the rear (negative) to the front.
+ * their feet ([feet] x, y, z), the windscreen stations, the hull stations [b] (see [facet]), the
+ * flank [panel] pattern ("wedge", "rise" or "band") and a signature [extra] part, given the parts
+ * to add to and the length slider. x runs from the rear (negative) to the front.
  */
 class Spec(
     val wheels: List<WheelSpec>, val seat: FloatArray, val hands: FloatArray, val feet: FloatArray,
-    val screen: List<FloatArray>, val b: List<FloatArray>, val extra: (Parts, Float) -> Unit,
-)
+    val screen: List<FloatArray>, val b: List<FloatArray>, val panel: String = "wedge", val extra: (Parts, Float) -> Unit,
+) {
+    /** Three wheels: a steering pair in front, so it turns without leaning. */
+    val trike get() = wheels.any { it.z != 0f }
+}
 
 /** Windscreen stations starting at [x0], at height [y], half-width [w]. */
 private fun screenAt(x0: Float, y: Float, w: Float) = listOf(
@@ -102,7 +114,7 @@ private fun screenAt(x0: Float, y: Float, w: Float) = listOf(
     f(x0 + 0.44f, y + 0.22f, y + 0.1f, y, w - 0.02f, 0.5f, 1f), f(x0 + 0.62f, y - 0.06f, y - 0.08f, y - 0.1f, 0.03f),
 )
 
-/** The six chassis by id. The front wheel is always a little bigger than the rear. */
+/** The four chassis by id. The front wheel is always a little bigger than the rear. */
 val SPECS: Map<String, Spec> = mapOf(
     // Dart: the all-rounder, and the reference for the rest
     "dart" to Spec(listOf(WheelSpec(-1, 0.6f, 0.31f), WheelSpec(1, 0.66f, 0.32f)), f(-0.42, 0.88), f(0.5, 1.08, 0.26), f(-0.62, 0.4, 0.3), screenAt(0.1f, 1.08f, 0.15f),
@@ -110,45 +122,40 @@ val SPECS: Map<String, Spec> = mapOf(
             f(0.25, 1.14, 0.74, 0.14, 0.28, 0.34, 0.5), f(0.55, 1.1, 0.72, 0.2, 0.24, 0.36, 0.55), f(0.72, 0.98, 0.66, 0.28, 0.17, 0.42, 0.6), f(0.84, 0.84, 0.6, 0.34, 0.09, 0.5, 0.6))) { p, l ->
         both { s -> p.add("glow", box(0.7f * l, 0.018f, 0.02f, f(0.05, 0.36, s * 0.262f), f(s * 0.2f, 0, 0.14))) }
     },
-    // Razor: the small one. Short, narrow, tall hump, a thin blade of light on the tail deck
-    "skiff" to Spec(listOf(WheelSpec(-1, 0.5f, 0.26f), WheelSpec(1, 0.56f, 0.27f)), f(-0.36, 0.8), f(0.46, 1.02, 0.23), f(-0.54, 0.4, 0.26), screenAt(0.06f, 1.02f, 0.13f),
-        listOf(f(-0.72, 0.8, 0.6, 0.32, 0.09, 0.5, 0.6), f(-0.55, 0.9, 0.66, 0.24, 0.17, 0.45, 0.55), f(-0.3, 0.84, 0.64, 0.18, 0.21, 0.45, 0.5), f(0, 0.98, 0.68, 0.16, 0.23, 0.4, 0.5),
-            f(0.25, 1.1, 0.7, 0.18, 0.23, 0.32, 0.5), f(0.5, 1.04, 0.68, 0.24, 0.2, 0.36, 0.55), f(0.64, 0.9, 0.62, 0.3, 0.14, 0.42, 0.6), f(0.74, 0.78, 0.56, 0.34, 0.08, 0.5, 0.6))) { p, l ->
-        p.add("paint2", box(0.3f * l, 0.12f, 0.014f, f(-0.6f * l, 0.96, 0), f(0, 0, 0.5)))
-        p.add("glow", box(0.3f * l, 0.014f, 0.018f, f(-0.63f * l, 1.02, 0), f(0, 0, 0.5)))
+    // Razor: the small one. Short and narrow on little wheels, with a sharp tail that kicks up high over the rear tyre
+    "skiff" to Spec(listOf(WheelSpec(-1, 0.46f, 0.25f), WheelSpec(1, 0.54f, 0.26f)), f(-0.34, 0.8), f(0.44, 1.0, 0.22), f(-0.52, 0.4, 0.25), screenAt(0.06f, 0.98f, 0.12f),
+        listOf(f(-0.7, 0.8, 0.6, 0.32, 0.09, 0.5, 0.6), f(-0.55, 0.9, 0.66, 0.24, 0.16, 0.45, 0.55), f(-0.3, 0.84, 0.64, 0.18, 0.2, 0.45, 0.5), f(0, 0.96, 0.68, 0.16, 0.22, 0.4, 0.5),
+            f(0.24, 1.06, 0.7, 0.18, 0.22, 0.32, 0.5), f(0.48, 1.0, 0.68, 0.24, 0.19, 0.36, 0.55), f(0.62, 0.88, 0.62, 0.3, 0.13, 0.42, 0.6), f(0.72, 0.76, 0.56, 0.34, 0.07, 0.5, 0.6)), "rise") { p, l ->
+        // the tail unit: rises from behind the seat to a point over the rear tyre, with a tail light
+        p.addAll(facet(listOf(f(-1.04f * l, 1.28, 1.25, 1.2, 0.03), f(-0.9f * l, 1.22, 1.1, 0.92, 0.14, 0.45, 0.8),
+            f(-0.7f * l, 1.08, 0.94, 0.72, 0.19, 0.5, 0.8), f(-0.5f * l, 0.92, 0.82, 0.6, 0.21, 0.55, 0.8))))
+        p.add("glow", box(0.03f, 0.06f, 0.2f, f(-0.97f * l, 1.18, 0), f(0, 0, 0.6)))
+        both { s -> p.add("glow", prism(listOf(f(-0.5f * l, 0.81, s * 0.212f, 0.01f, 0.01f), f(-0.9f * l, 1.09, s * 0.142f, 0.01f, 0.01f), f(-1.03f * l, 1.24, s * 0.035f, 0.01f, 0.01f)), 4, 2f)) }
     },
-    // Glaive: the long one. Flat low shell, a blade down each flank
-    "glaive" to Spec(listOf(WheelSpec(-1, 0.63f, 0.32f), WheelSpec(1, 0.69f, 0.33f)), f(-0.5, 0.82), f(0.52, 1.0, 0.27), f(-0.74, 0.38, 0.31), screenAt(0.2f, 0.98f, 0.15f),
-        listOf(f(-1.0, 0.8, 0.6, 0.3, 0.1, 0.5, 0.6), f(-0.8, 0.92, 0.66, 0.2, 0.2, 0.45, 0.55), f(-0.5, 0.86, 0.66, 0.14, 0.26, 0.45, 0.5), f(-0.1, 0.92, 0.66, 0.1, 0.29, 0.42, 0.5),
-            f(0.3, 1.04, 0.7, 0.1, 0.29, 0.34, 0.5), f(0.65, 1.04, 0.7, 0.16, 0.25, 0.34, 0.55), f(0.88, 0.92, 0.64, 0.26, 0.17, 0.42, 0.6), f(1.02, 0.78, 0.58, 0.34, 0.09, 0.5, 0.6))) { p, l ->
-        both { s -> p.add("paint2", box(1.3f * l, 0.02f, 0.13f, f(0, 0.64, s * 0.33f), f(s * 0.35f, 0, 0))); p.add("glow", box(1.3f * l, 0.014f, 0.014f, f(0, 0.615, s * 0.392f))) }
+    // Glaive: the long one. Low, flat and wide on big wheels, with a runner blade swept out from each flank
+    "glaive" to Spec(listOf(WheelSpec(-1, 0.68f, 0.33f), WheelSpec(1, 0.74f, 0.34f)), f(-0.5, 0.76), f(0.54, 0.92, 0.28), f(-0.74, 0.36, 0.33), screenAt(0.22f, 0.9f, 0.16f),
+        listOf(f(-1.0, 0.78, 0.58, 0.3, 0.1, 0.5, 0.6), f(-0.8, 0.86, 0.62, 0.2, 0.22, 0.5, 0.55), f(-0.52, 0.78, 0.6, 0.13, 0.3, 0.55, 0.5), f(-0.1, 0.82, 0.6, 0.1, 0.34, 0.55, 0.5),
+            f(0.3, 0.92, 0.64, 0.1, 0.34, 0.45, 0.5), f(0.66, 0.92, 0.66, 0.16, 0.28, 0.4, 0.55), f(0.9, 0.86, 0.62, 0.26, 0.17, 0.42, 0.6), f(1.04, 0.74, 0.56, 0.34, 0.09, 0.5, 0.6)), "band") { p, l ->
+        both { s ->
+            // a blade from the nose sweeping out and back past the seat, edged with light
+            val a = f(0.85f * l, 0.44, s * 0.3f); val b = f(-0.75f * l, 0.5, s * 0.58f)
+            p.add("paint2", prism(listOf(f(a[0], a[1], a[2], 0.1f, 0.016f), f((a[0] + b[0]) / 2, 0.46, (a[2] + b[2]) / 2, 0.13f, 0.02f), f(b[0], b[1], b[2], 0.05f, 0.014f)), 4, 4f))
+            p.add("glow", prism(listOf(f(a[0], a[1] - 0.005f, a[2] + s * 0.1f, 0.01f, 0.01f), f(b[0], b[1] - 0.005f, b[2] + s * 0.05f, 0.01f, 0.01f)), 4, 2f))
+            p.add("gun", rod(f(0.1f * l, 0.5, s * 0.3f), f(0.1f * l, 0.47, s * 0.44f), 0.02f, 4))
+        }
     },
-    // Bastion: two wheels in front, one fat wheel behind, wide plated shell
-    "trike" to Spec(listOf(WheelSpec(-1, 0.6f, 0.36f), WheelSpec(1, 0.64f, 0.25f, 0.5f)), f(-0.42, 0.94), f(0.5, 1.14, 0.3), f(-0.62, 0.42, 0.36), screenAt(0.1f, 1.12f, 0.2f),
+    // Bastion: two wheels in front far out on arms, one fat wheel behind, wide plated shell
+    "trike" to Spec(listOf(WheelSpec(-1, 0.62f, 0.38f), WheelSpec(1, 0.64f, 0.29f, 1.0f)), f(-0.42, 0.94), f(0.5, 1.14, 0.3), f(-0.62, 0.42, 0.36), screenAt(0.1f, 1.12f, 0.2f),
         listOf(f(-0.86, 0.9, 0.64, 0.3, 0.16, 0.5, 0.6), f(-0.66, 1.04, 0.74, 0.2, 0.26, 0.5, 0.55), f(-0.38, 0.98, 0.74, 0.14, 0.32, 0.5, 0.5), f(-0.05, 1.08, 0.76, 0.12, 0.36, 0.44, 0.5),
-            f(0.28, 1.18, 0.78, 0.14, 0.4, 0.36, 0.55), f(0.56, 1.12, 0.74, 0.2, 0.46, 0.34, 0.6), f(0.74, 0.98, 0.66, 0.28, 0.56, 0.4, 0.8), f(0.88, 0.82, 0.58, 0.34, 0.6, 0.5, 0.9))) { p, l ->
+            f(0.28, 1.18, 0.78, 0.14, 0.4, 0.36, 0.55), f(0.56, 1.12, 0.74, 0.2, 0.42, 0.34, 0.6), f(0.76, 0.98, 0.66, 0.28, 0.4, 0.4, 0.75), f(0.9, 0.82, 0.58, 0.34, 0.32, 0.5, 0.8))) { p, l ->
         both { s -> p.add("gun", box(0.62f * l, 0.24f, 0.03f, f(-0.1f * l, 0.46, s * 0.365f), f(s * 0.16f, 0, 0))); p.add("paint2", box(0.62f * l, 0.03f, 0.035f, f(-0.1f * l, 0.585, s * 0.385f))) }
-    },
-    // Drift: one wheel in front, two behind, with a bar of light across the tail
-    "mono" to Spec(listOf(WheelSpec(-1, 0.56f, 0.28f, 0.55f), WheelSpec(1, 0.66f, 0.31f)), f(-0.4, 0.88), f(0.5, 1.08, 0.26), f(-0.58, 0.4, 0.36), screenAt(0.1f, 1.06f, 0.15f),
-        listOf(f(-0.86, 0.84, 0.6, 0.32, 0.62, 0.5, 0.9), f(-0.68, 0.98, 0.7, 0.24, 0.56, 0.45, 0.8), f(-0.4, 0.92, 0.7, 0.16, 0.4, 0.45, 0.55), f(-0.05, 1.02, 0.72, 0.12, 0.3, 0.42, 0.5),
-            f(0.26, 1.12, 0.74, 0.14, 0.28, 0.34, 0.5), f(0.54, 1.08, 0.72, 0.2, 0.24, 0.36, 0.55), f(0.72, 0.96, 0.66, 0.28, 0.17, 0.42, 0.6), f(0.86, 0.82, 0.6, 0.34, 0.09, 0.5, 0.6))) { p, l ->
-        p.add("glow", box(0.03f, 0.03f, 0.7f, f(-0.8f * l, 0.86, 0)))
-    },
-    // Comet: the dragster. Two rear wheels, a big front wheel, long low shell and a wing on the rear deck
-    "comet" to Spec(listOf(WheelSpec(-1, 0.6f, 0.3f, 0.62f), WheelSpec(1, 0.7f, 0.3f)), f(-0.52, 0.84), f(0.5, 0.98, 0.25), f(-0.76, 0.38, 0.34), screenAt(0.14f, 0.94f, 0.14f),
-        listOf(f(-1.05, 0.9, 0.64, 0.34, 0.68, 0.5, 0.9), f(-0.85, 1.02, 0.72, 0.24, 0.6, 0.45, 0.8), f(-0.5, 0.92, 0.7, 0.14, 0.38, 0.45, 0.55), f(-0.1, 0.92, 0.66, 0.1, 0.28, 0.42, 0.5),
-            f(0.35, 0.98, 0.66, 0.1, 0.25, 0.34, 0.5), f(0.72, 0.94, 0.64, 0.16, 0.21, 0.34, 0.55), f(0.94, 0.82, 0.58, 0.24, 0.14, 0.42, 0.6), f(1.08, 0.68, 0.52, 0.3, 0.07, 0.5, 0.6))) { p, l ->
-        p.add("paint2", box(0.3f, 0.03f, 0.8f, f(-0.82f * l, 1.2, 0), f(0, 0, 0.1)))
-        p.add("glow", box(0.02f, 0.03f, 0.78f, f(-0.97f * l, 1.185, 0)))
-        both { s -> p.add("gun", box(0.04f, 0.2f, 0.03f, f(-0.8f * l, 1.1, s * 0.3f))) }
     },
 )
 
 // ------------------------------------------------------------------ building a chassis
 
-/** A wheel to place on the finished body. */
-class WheelAt(val r: Float, val w: Float, val x: Float, val z: Float)
+/** A wheel to place on the finished body; [steer] wheels turn (the trike's front pair). */
+class WheelAt(val r: Float, val w: Float, val x: Float, val z: Float, val steer: Boolean)
 
 /** Where the rider goes and what the hull looks like, worked out while building the body. */
 class Mount(var seat: FloatArray, var hands: FloatArray, var feet: FloatArray, val b: MutableList<FloatArray>, val screen: List<FloatArray>) {
@@ -157,9 +164,34 @@ class Mount(var seat: FloatArray, var hands: FloatArray, var feet: FloatArray, v
 
 /**
  * A finished chassis: its body mesh and where the rider sits, holds on and rests their feet,
- * and the tail point (for exhaust effects).
+ * and the tail point (for exhaust effects). The trike also has its steering [wheels], each
+ * centred on its axle, to draw at the matching pivot in [pivots] (x, y, z, side -1 or 1).
  */
-class ChassisModel(val key: String, val mesh: ModelMesh, val seat: FloatArray, val hands: FloatArray, val feet: FloatArray, val tail: FloatArray)
+class ChassisModel(
+    val key: String, val mesh: ModelMesh, val seat: FloatArray, val hands: FloatArray, val feet: FloatArray, val tail: FloatArray,
+    val trike: Boolean, val wheels: List<ModelMesh>, val pivots: List<FloatArray>,
+)
+
+/** Where a suspension arm meets a tyre of radius [rw]: the middle of its side wall, which runs from the holo face's edge out to 3 cm short of the tread. */
+private fun wallMid(rw: Float) = rw - 0.03f - wallWidth(rw) / 2
+private fun wallWidth(rw: Float) = min(0.13f, rw * 0.2f) - 0.03f
+
+/**
+ * The feet a steering wheel's arms end in: a narrow curved strip lying on the tyre's inner side
+ * wall (at [side] z, -1 or 1) at its top and its bottom, following the wall's arc and tapering at
+ * each end. They turn with the wheel, so they stay flush on the wall while it steers.
+ */
+private fun feet(rw: Float, w: Float, side: Float): Parts {
+    val p = Parts(); val rm = wallMid(rw); val z = side * (w + 0.012f)
+    for (mid in floatArrayOf(PIF / 2, -PIF / 2)) {
+        val pts = (0..8).map { i ->
+            val t = i / 8f; val a = mid + (t - 0.5f) * 0.9f; val k = 0.25f + 0.75f * sqrt(max(0f, sin(t * PIF)))
+            f(cos(a) * rm, sin(a) * rm, z, 0.014f, 0.022f * k)
+        }
+        p.add("gun", tube(pts, 6, 2, 3f, false))
+    }
+    return p
+}
 
 /** A light line that follows a hull's flank: [fr] = 0 is the hard shoulder, 1 the edge of the top deck. */
 private fun flankLine(st: List<FloatArray>, s: Float, fr: Float, r: Float, i0: Int, i1: Int): Geo =
@@ -247,10 +279,27 @@ private fun slung(p: Parts, wheels: MutableList<WheelAt>, d: Design, sp: Spec): 
     fun ends(t: Float) = minOf(1f, t * 6, (1 - t) * 6)
     both { s ->
         strip(p, d, b, s, 0, nb - 1)
-        // fairing panel: a wedge in the second colour that opens out toward the nose, with three intake slots cut into it
-        val f0 = -0.14f * len; val f1 = half - 0.05f
-        skin("paint2", s, f0, f1, { t -> 0.52f - 0.36f * tri(t) }, { t -> 0.52f + 0.36f * tri(t) }, 0.008f, false, 10)
-        for (i in 0 until 3) { val xa = f0 + (f1 - f0) * (0.58f + i * 0.1f); skin("dark", s, xa, xa + 0.045f * len, { 0.3f }, { 0.74f }, 0.013f, false, 1) }
+        val f1 = half - 0.05f
+        when (sp.panel) {
+            // a stripe in the second colour climbing from low at the nose to the top of the flank at the tail
+            "rise" -> {
+                val f0 = b[1][0] + 0.05f
+                skin("paint2", s, f0, f1, { t -> 0.06f + 0.6f * t }, { t -> 0.3f + 0.62f * t }, 0.008f, false, 12)
+                skin("glow", s, f0, f1, { t -> 0.33f + 0.62f * t }, { t -> 0.37f + 0.62f * t }, 0.011f, false, 12)
+            }
+            // a long level band low on the flank, slashed with light
+            "band" -> {
+                val f0 = b[2][0]
+                skin("paint2", s, f0, f1, { t -> 0.5f - 0.12f * ends(t) }, { t -> 0.5f + 0.38f * ends(t) }, 0.008f, false, 12)
+                for (i in 0 until 4) { val xa = f0 + (f1 - f0) * (0.5f + i * 0.1f); skin("glow", s, xa, xa + 0.1f * len, { t -> 0.86f - 0.42f * t }, { t -> 0.9f - 0.42f * t }, 0.013f, false, 2) }
+            }
+            // a wedge in the second colour that opens out toward the nose, with three intake slots cut into it
+            else -> {
+                val f0 = -0.14f * len
+                skin("paint2", s, f0, f1, { t -> 0.52f - 0.36f * tri(t) }, { t -> 0.52f + 0.36f * tri(t) }, 0.008f, false, 10)
+                for (i in 0 until 3) { val xa = f0 + (f1 - f0) * (0.58f + i * 0.1f); skin("dark", s, xa, xa + 0.045f * len, { 0.3f }, { 0.74f }, 0.013f, false, 1) }
+            }
+        }
         // power cell: a housing along the lower flank with a row of charge lights
         val c0 = -0.16f * len; val c1 = half - 0.1f
         skin("gun", s, c0, c1, { t -> 0.5f - 0.22f * ends(t) }, { t -> 0.5f + 0.26f * ends(t) }, 0.008f, true, 10)
@@ -279,9 +328,31 @@ private fun slung(p: Parts, wheels: MutableList<WheelAt>, d: Design, sp: Spec): 
     both { s -> p.add("gun", box(0.2f, 0.05f, 0.14f, f(m.feet[0] + 0.08f, m.feet[1] - 0.07f, s * m.feet[2]))) }
     var back = 0f
     for (w in sp.wheels) {
-        val rw = w.r * k; val x = if (w.side < 0) back0 - rw else half + rw
-        for (z in if (w.z != 0f) listOf(w.z, -w.z) else listOf(0f)) wheels += WheelAt(w.r, w.w, x, z)
+        // a single wheel sits off the end of the shell; the trike's front pair sits out beside the nose
+        val out = if (w.z != 0f) 0.3f else 1f
+        val rw = w.r * k; val x = if (w.side < 0) back0 - rw * out else half + rw * out
+        val steer = sp.trike && w.side > 0
+        for (z in if (w.z != 0f) listOf(w.z, -w.z) else listOf(0f)) wheels += WheelAt(w.r, w.w, x, z, steer)
         if (w.side < 0) back = x - rw
+        if (w.z != 0f) both { s ->
+            // suspension: an upper and a lower arm sweep out from the end of the shell and curve in to
+            // the tyre's inner side wall at its top and bottom, flaring along the wall into the curved
+            // feet that lie on it (see [feet]). Those two points are on the steering axis, so the tyre turns
+            // about them. A line of light runs along the upper arm and fades out before the tyre.
+            val ax = x * 0.35f + b[nb - 2][0] * 0.65f
+            val h = hullAt(b, ax); val cy = rw - lift
+            val rm = wallMid(rw)
+            val zt = s * (w.z - w.w - 0.01f); val zn = s * (w.z - w.w - 0.16f)
+            fun arm(y0: Float, z0: Float, dir: Float): List<FloatArray> {
+                val y1 = cy + dir * rm
+                return listOf(f(ax, y0, z0, 0.03f, 0.07f), f(ax + (x - ax) * 0.45f, y0 + (y1 - y0) * 0.25f, z0 + (zn - z0) * 0.55f, 0.024f, 0.055f),
+                    f(x, y1 - dir * 0.03f, zn, 0.02f, 0.06f), f(x, y1, zt, 0.018f, 0.055f))
+            }
+            val upper = arm(h.ys - 0.02f, s * h.w * 0.85f, 1f)
+            p.add("gun", tube(upper, 6, 4, 3f, false))
+            p.add("gun", tube(arm(h.yb + 0.09f, s * h.w * h.cb * 0.9f, -1f), 6, 4, 3f, false))
+            p.add("glow", tube(upper.take(3).mapIndexed { k, q -> f(q[0], q[1] + 0.024f - k * 0.003f, q[2], 0.008f - k * 0.0035f, 0.008f - k * 0.0035f) }, 4, 4, 2f, false))
+        }
     }
     m.tail = f(back - 0.1f, sp.wheels[0].r * 0.9f)
     p.add("dark", box(0.36f, 0.03f, topAt(m.seat[0])[1] * 1.2f, f(m.seat[0], m.seat[1] - 0.105f, 0)))
@@ -373,8 +444,12 @@ fun chassisModel(d: Design): ChassisModel {
         val sz = d.slider("wid").toFloat(); val k = d.slider("whl").toFloat()
         val lift = (k - 1) * (wheels.firstOrNull()?.r ?: 0.6f)
         p.scale(1f, 1f, sz, lift)
-        for (w in wheels) p.take(discWheel(w.r * k, w.w, d.part("wheel")), w.x, w.r * k, w.z * sz)
+        // fixed wheels go into the body; the trike's steering wheels are one mesh drawn at each pivot
+        for (w in wheels) if (!w.steer) p.take(discWheel(w.r * k, w.w, d.part("wheel")), w.x, w.r * k, w.z * sz)
+        val steered = wheels.filter { it.steer }
+        val wheelMeshes = steered.map { w -> Parts().take(discWheel(w.r * k, w.w, d.part("wheel")), 0f, 0f, 0f).take(feet(w.r * k, w.w, -sign(w.z)), 0f, 0f, 0f).merged() }
         ChassisModel(key, p.merged(), f(m.seat[0], m.seat[1] + lift), f(m.hands[0], m.hands[1] + lift, m.hands[2] * sz),
-            f(m.feet[0], m.feet[1] + lift, m.feet[2] * sz), f(m.tail[0], m.tail[1] + lift))
+            f(m.feet[0], m.feet[1] + lift, m.feet[2] * sz), f(m.tail[0], m.tail[1] + lift),
+            sp.trike, wheelMeshes, steered.map { f(it.x, it.r * k, it.z * sz, sign(it.z)) })
     }
 }

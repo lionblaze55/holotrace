@@ -5,8 +5,8 @@ menus, so you see every change as you make it.
 
 ## Tabs
 
-- **Cycle:** the chassis. Two-wheel and three-wheel frames with different Speed, Dexterity and
-  Armor. Every cycle is yours from the start.
+- **Cycle:** the chassis, with different Speed, Dexterity and Armor. Every cycle is yours from the
+  start.
 - **Body:** fairings, wheels and the details on the frame. **Reset body to stock** puts it back.
 - **Paint:** the main colour, the trim and the glow. The cycle and the rider always share a theme,
   so the rider's suit follows the bike. **Shuffle colours** picks a random scheme and **Undo** takes
@@ -14,6 +14,15 @@ menus, so you see every change as you make it.
 - **Rider:** helmet, suit and emblem, and your rider name.
 - **Tuning:** four free settings, each a tradeoff (below).
 - **Designs:** keep a few designs to switch between, or share one.
+
+## Cycles
+
+| Cycle | What it is |
+|---|---|
+| Dart | The all-rounder. Balanced and forgiving. |
+| Razor | Small and light, with a tail that kicks up over the rear wheel. Turns inside anything, but loses rams. |
+| Glaive | Long and low on big wheels, with a blade along each side and a big boost capacitor. |
+| Bastion | The trike. Two front wheels set wide on arms, heavy and hard to kill. It stays flat in turns and steers with its front wheels. |
 
 ## Locked items
 

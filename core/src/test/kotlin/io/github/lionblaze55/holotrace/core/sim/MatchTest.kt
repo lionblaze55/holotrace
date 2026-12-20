@@ -16,7 +16,7 @@ import kotlin.math.abs
 class MatchTest {
     /** [n] bots on a mix of chassis. */
     private fun bots(n: Int, skill: Double) = List(n) { i ->
-        PlayerSlot("b$i", "Bot$i", Design.DEFAULT.with("chassis", listOf("dart", "skiff", "mono", "trike", "glaive", "comet")[i % 6]), isBot = true, skill = skill, aggr = 0.8)
+        PlayerSlot("b$i", "Bot$i", Design.DEFAULT.with("chassis", listOf("dart", "skiff", "trike", "glaive")[i % 4]), isBot = true, skill = skill, aggr = 0.8)
     }
 
     /** Steps [g] until the match ends or [maxSeconds] pass. Returns the events seen. */

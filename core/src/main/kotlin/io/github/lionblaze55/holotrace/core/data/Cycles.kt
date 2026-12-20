@@ -1,5 +1,5 @@
 /*
- * Cycles: the six chassis, garage tuning and the numbers the simulation drives with. Every
+ * Cycles: the four chassis, garage tuning and the numbers the simulation drives with. Every
  * chassis is free from the start; what's unlocked with credits or the campaign is cosmetic.
  */
 package io.github.lionblaze55.holotrace.core.data
@@ -24,8 +24,6 @@ object Cycles {
         Chassis("skiff", "Razor", 2, "Featherweight. Turns inside anything, but folds in a ram and has to glance gently.", 5, 9, 2, 90.0),
         Chassis("glaive", "Glaive", 2, "Long blade frame with a huge capacitor.", 7, 7, 5, 145.0),
         Chassis("trike", "Bastion", 3, "Two wheels up front and heavy plating. Shrugs off walls it would kill others on.", 4, 4, 9, 105.0),
-        Chassis("mono", "Drift", 3, "Delta trike. Quick in a straight line, wide in the turns.", 8, 4, 5, 110.0),
-        Chassis("comet", "Comet", 3, "Three-wheel dragster built for the skyways.", 9, 5, 6, 120.0),
     )
 
     /** The chassis with [id], or the Dart. */

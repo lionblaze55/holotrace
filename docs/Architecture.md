@@ -129,6 +129,15 @@ the others use; `openOut` scales it up for its size. Then give it a size in `Are
 **A skyway** is a `TrackDef` in `Tracks.ALL`: control points the road runs through, a width, a lap
 count, and optional boost strips, gaps and tunnels. Its size comes from its lap length.
 
+## Cycle models
+
+`gfx/model/Chassis.kt` builds each chassis from a list of hull sections (`Spec.b`), its wheels, a
+pattern of colour on the flanks and one signature part; `Rider.kt` sits the rider on it. The
+result is cached per design. Two-wheel cycles lean into turns (`CycleAnim` in `gfx/CycleRender.kt`).
+The Bastion doesn't: its front wheels are separate meshes (`CycleModel.wheels`) that `CyclePose`
+turns about their pivots each frame, with the feet of the suspension arms built onto them so they
+stay flush on the tyre while it steers. Check a change with the `cycle:` preview scene.
+
 ## Saving
 
 `SaveStore` keeps one JSON file in the app's private storage, written atomically (to a temporary

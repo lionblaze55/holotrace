@@ -43,6 +43,13 @@ fun main(args: Array<String>) {
             val r = renderers.getOrPut(q) { Renderer(gl, q).also { it.targetFb = hl.target } }
             when (parts[0]) {
                 "showroom" -> { r.setShowroom(Design.DEFAULT); repeat(40) { r.frame(null, null, 1 / 60f, w, h) } }
+                // cycle:<chassis>:<heading degrees>:<steer -1..1>[:<wheel style>], held still in the garage
+                "cycle" -> {
+                    r.setShowroom(Design.DEFAULT.with("chassis", parts.getOrElse(1) { "dart" }).let { d -> parts.getOrNull(4)?.let { d.with("wheel", it) } ?: d })
+                    r.showroomStill = floatArrayOf(Math.toRadians(parts.getOrElse(2) { "0" }.toDouble()).toFloat(), parts.getOrElse(3) { "0" }.toFloat())
+                    repeat(90) { r.frame(null, null, 1 / 60f, w, h) }
+                    r.showroomStill = null
+                }
                 "glance" -> glance(r, parts.getOrElse(1) { "8" }.toDouble(), parts.getOrElse(2) { "0.9" }.toDouble(), w, h)
                 "arena", "race", "intro" -> match(r, parts[0], parts.getOrElse(1) { "" }, parts.getOrElse(2) { "6" }.toDouble(), w, h)
                 else -> error("unknown shot $shot")
@@ -56,7 +63,7 @@ fun main(args: Array<String>) {
 
 /** Some differently built and painted riders. */
 private fun riders(n: Int): List<PlayerSlot> {
-    val chassis = listOf("dart", "skiff", "mono", "trike", "glaive", "comet")
+    val chassis = listOf("dart", "skiff", "trike", "glaive")
     val trails = listOf("arc", "flare", "lime", "violet", "gold", "coral", "teal", "rose")
     val bodies = listOf("graphite", "navy", "chalk", "jet", "steel", "obsidian", "pearl", "graphite")
     return List(n) { i ->

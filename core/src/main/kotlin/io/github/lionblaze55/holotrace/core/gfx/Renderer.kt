@@ -76,7 +76,7 @@ class Renderer(private val gl: Gl, var quality: Quality) {
         val gpu = kit.gpuFor(design)
         val look = CycleLook(design)
         val trail = TrailGpu(gl, trailKit, look.wake, look.style, look.special, own)
-        val anim = CycleAnim()
+        val anim = CycleAnim(gpu.model.trike)
         val pose = CyclePose()
         var spawned = false
         var grow = -1f
@@ -140,6 +140,11 @@ class Renderer(private val gl: Gl, var quality: Quality) {
         val key = d.toJson().toString()
         if (s.key != key) { s.view?.delete(); s.view = View("showroom", d, false); s.key = key; s.pop = 0f }
     }
+    /**
+     * Holds the showroom cycle still at heading [0] radians with steer [1], for still pictures
+     * (the desktop preview). Null lets it turn on its pedestal as usual.
+     */
+    var showroomStill: FloatArray? = null
     /** Shifts the showroom cycle aside (-1..1) to make room for a side panel. */
     fun setShowroomSide(side: Float) { showroom?.side = side }
     fun exitShowroom() { showroom?.let { it.view?.delete(); it.venue.delete(); it.arc.delete() }; showroom = null }
@@ -216,7 +221,8 @@ class Renderer(private val gl: Gl, var quality: Quality) {
     /** About [n] points on [v]'s model at its current pose, with their colours and whether each is a light. */
     private fun samplePoints(v: View, n: Int): Triple<FloatArray, FloatArray, BooleanArray> {
         val m = v.gpu.model
-        val parts = listOf(m.body.lit to v.pose.lean, m.body.unlit to v.pose.lean, m.upper.lit to v.pose.upper, m.upper.unlit to v.pose.upper, m.head.lit to v.pose.head, m.head.unlit to v.pose.head)
+        val parts = listOf(m.body.lit to v.pose.lean, m.body.unlit to v.pose.lean, m.upper.lit to v.pose.upper, m.upper.unlit to v.pose.upper, m.head.lit to v.pose.head, m.head.unlit to v.pose.head) +
+            m.wheels.withIndex().flatMap { (i, w) -> listOf(w.lit to v.pose.wheels[i], w.unlit to v.pose.wheels[i]) }
         var total = 0; for ((d, _) in parts) total += d?.count ?: 0
         val stride = max(1, total / n)
         val pts = ArrayList<Float>(); val cols = ArrayList<Float>(); val lights = ArrayList<Boolean>()
@@ -473,8 +479,9 @@ class Renderer(private val gl: Gl, var quality: Quality) {
         sr.t += dt; sr.pop = min(1f, sr.pop + dt * 3)
         val vw = sr.view
         if (vw != null) {
-            vw.anim.step(sin(time * 0.7f) * 0.25f, 6f, false, 0f, false, dt, time)
-            val heading = -(sr.t * 0.4f + 0.6f)
+            val still = showroomStill
+            vw.anim.step(still?.get(1) ?: (sin(time * 0.7f) * 0.25f), 6f, false, 0f, false, dt, time)
+            val heading = still?.get(0) ?: -(sr.t * 0.4f + 0.6f)
             val sc0 = easeBack(sr.pop)
             vw.pose.set(0f, 0f, 0f, heading, sc0, 1f, vw.anim, vw.gpu.model)
             vw.visible = true; vw.scale = sc0; vw.shadowY = 0.04f; vw.shadowAlpha = 0.85f; vw.shadowScale = 1f; vw.ink = true; vw.under = true; vw.ghost = false
