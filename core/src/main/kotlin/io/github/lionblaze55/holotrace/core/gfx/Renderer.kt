@@ -1,0 +1,459 @@
+/*
+ * Draws a frame: the venue, cycles, wakes, pickups, effects, sky and clouds, from a match state.
+ * One Renderer lives on the GL thread for the life of the GL context. Ported from render.js.
+ *
+ * Draw order: (High only) the reflections under the deck; then everything solid (venue, cycles,
+ * pickups, voxels, clouds, sky); then everything see-through, back layers first (deck, barrier,
+ * shadows, pads, beams, holo parts, wakes, flames, effects, glows).
+ */
+package io.github.lionblaze55.holotrace.core.gfx
+
+import io.github.lionblaze55.holotrace.core.data.Design
+import io.github.lionblaze55.holotrace.core.data.Paints
+import io.github.lionblaze55.holotrace.core.data.Pickups
+import io.github.lionblaze55.holotrace.core.gfx.model.MODEL_SCALE
+import io.github.lionblaze55.holotrace.core.gfx.model.Slots
+import io.github.lionblaze55.holotrace.core.gfx.world.Col
+import io.github.lionblaze55.holotrace.core.gfx.world.Sky
+import io.github.lionblaze55.holotrace.core.gfx.world.Venue
+import io.github.lionblaze55.holotrace.core.gfx.world.VenueBuilder
+import io.github.lionblaze55.holotrace.core.gfx.world.VenueGpu
+import io.github.lionblaze55.holotrace.core.gfx.world.VenueLive
+import io.github.lionblaze55.holotrace.core.gfx.world.VenuePrograms
+import io.github.lionblaze55.holotrace.core.sim.Cycle
+import io.github.lionblaze55.holotrace.core.sim.GameEvent
+import io.github.lionblaze55.holotrace.core.sim.Phase
+import io.github.lionblaze55.holotrace.core.sim.SceneState
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.atan
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.pow
+import kotlin.math.sin
+import kotlin.random.Random
+
+/** A rider's name tag position on screen, for the HUD to draw. */
+class NameTag(val name: String, val emblem: String, val color: Int, val x: Float, val y: Float)
+
+class Renderer(private val gl: Gl, var quality: Quality) {
+    private val f = FrameCtx()
+    private val sc = StateCache(gl)
+    private val venuePrograms = VenuePrograms(gl)
+    private val kit = CycleKit(gl)
+    private val trailKit = TrailKit(gl)
+    private val glows = Glows(gl)
+    private val fx = Effects(gl)
+    private val sky = Sky(gl, if (quality == Quality.LOW) 512 else 1024)
+    val camera = CameraRig()
+    val cameraOpts = CameraOpts()
+    private val rnd = Random(5)
+
+    /** The framebuffer frames are drawn into (0 = the screen). */
+    var targetFb = 0
+    /** Show other riders' name tags (the HUD reads [nameTags]). */
+    var nameTagsOn = true
+    /** Name tags for the last frame, in drawing-buffer pixels. */
+    val nameTags = ArrayList<NameTag>()
+
+    private var time = 0f
+    private var venue: VenueGpu? = null
+    private var venueKey: String? = null
+    private val live = VenueLive()
+    /** Bumps when every wall must be rebuilt (new round, arena collapse). */
+    private var trailEpoch = 0
+
+    /** Everything kept per cycle between frames. */
+    private inner class View(val id: String, val design: Design, val own: Boolean) {
+        val gpu = kit.gpuFor(design)
+        val look = CycleLook(design)
+        val trail = TrailGpu(gl, trailKit, look.wake, look.style, look.special, own)
+        val anim = CycleAnim()
+        val pose = CyclePose()
+        var spawned = false
+        var grow = -1f
+        var wasBoost = false
+        var si = -1
+        var visible = false
+        var scale = 1f
+        var stretch = 1f
+        var ghost = false
+        var ink = true
+        var under = true
+        var shadowY = 0f
+        var shadowAlpha = 0.75f
+        var shadowScale = 1f
+        var shieldRot = 0f
+        var shield = false
+        fun delete() = trail.delete()
+    }
+    private val views = HashMap<String, View>()
+
+    /** The garage showroom, while it's showing. */
+    private inner class Showroom {
+        val venue = VenueGpu(gl, venuePrograms, VenueBuilder.showroom())
+        var view: View? = null
+        var key: String? = null
+        var t = 0f
+        var pop = 0f
+        /** Fixed heading, or null to turn slowly. */
+        var fixed: Float? = null
+        var side = 0f
+        val arc = GpuMesh(gl, listOf(Attr.POS to 3, Attr.NRM to 3), io.github.lionblaze55.holotrace.core.gfx.geom.Prims.torus(6.4f, 0.03f, 4, 96, (PI * 0.6).toFloat()).let { GpuMesh.interleave(it.pos to 3, it.nrm to 3) }, null)
+    }
+    private var showroom: Showroom? = null
+
+    // ------------------------------------------------------------------ venues
+
+    /** Builds (or reuses) the venue for match [s]. Call when a match starts. */
+    fun setVenue(s: SceneState) {
+        val key = if (s.race) "t:" + s.track!!.def.id else "a:" + s.arena!!.id + ":" + quality
+        exitShowroom()
+        if (key != venueKey) {
+            venue?.delete()
+            val v: Venue = if (s.race) VenueBuilder.track(s.track!!) else VenueBuilder.arena(s.arena!!, quality)
+            venue = VenueGpu(gl, venuePrograms, v); venueKey = key
+        }
+        clearMatch()
+        camera.reset()
+    }
+
+    /** Drops the cycles, wakes and effects of the last match. */
+    fun clearMatch() {
+        for (v in views.values) v.delete()
+        views.clear(); fx.clear(); trailEpoch++
+    }
+
+    // ------------------------------------------------------------------ garage
+
+    /** Shows design [d] on the showroom pedestal (rebuilding only when it changed). */
+    fun setShowroom(d: Design) {
+        val s = showroom ?: Showroom().also { showroom = it; clearMatch() }
+        val key = d.toJson().toString()
+        if (s.key != key) { s.view?.delete(); s.view = View("showroom", d, false); s.key = key; s.pop = 0f }
+    }
+    /** Turns the showroom cycle to a fixed heading (radians), or back to turning slowly (null). */
+    fun setShowroomAngle(a: Float?) { showroom?.fixed = a }
+    /** Shifts the showroom cycle aside (-1..1) to make room for a side panel. */
+    fun setShowroomSide(side: Float) { showroom?.side = side }
+    fun exitShowroom() { showroom?.let { it.view?.delete(); it.venue.delete(); it.arc.delete() }; showroom = null }
+    val showroomActive get() = showroom != null
+
+    // ------------------------------------------------------------------ events
+
+    private fun col(hex: String) = Col.hex(Paints.rgb(hex))
+    private fun viewColour(id: String?) = views[id]?.look?.wake ?: Col(1f, 1f, 1f)
+
+    /** Turns a match event into effects. Call for each event the match emits. */
+    fun onEvent(e: GameEvent, s: SceneState) {
+        fun cyc(id: String) = s.cycles.firstOrNull { it.id == id }
+        when (e) {
+            is GameEvent.Shatter -> {
+                val x = e.x.toFloat(); val z = e.z.toFloat(); val y = e.y.toFloat(); val c = viewColour(e.id)
+                val gy = s.arena?.groundAt(e.x, e.z)?.toFloat() ?: y
+                views[e.id]?.let { derez(it, e, min(gy, y), c) }
+                val hx = cos(e.h).toFloat(); val hz = sin(e.h).toFloat()
+                fx.burst(x, y + 0.6f, z, Col(1f, 1f, 1f), 22, 22f, 0.45f, 0f, 0f, 0.5f)
+                fx.burst(x, y + 0.6f, z, c, 60, 15f, 1f, hx * e.v.toFloat() * 0.4f, hz * e.v.toFloat() * 0.4f, 1.1f)
+                fx.ring(x, y, z, Col(1f, 1f, 1f), 22f, 0.4f); fx.ring(x, y + 0.9f, z, c, 12f, 0.55f); fx.ring(x, y + 1.8f, z, c, 7f, 0.4f)
+                fx.flash(x, y + 1, z, c, 11f)
+            }
+            is GameEvent.Ram -> { val x = e.x.toFloat(); val z = e.z.toFloat(); fx.burst(x, 0.8f, z, Col(1f, 1f, 1f), 14, 8f, 0.4f, 0f, 0f, 0.5f); fx.star(x, 1.2f, z, Col(1f, 1f, 1f), 3 + e.power.toFloat() * 6) }
+            is GameEvent.Scrape -> fx.burst(e.x.toFloat(), e.y.toFloat() + 0.3f, e.z.toFloat(), Col.hex(0xb8f6ff), 4, 5f, 0.3f, 0f, 0f, 0.35f)
+            is GameEvent.PickupTaken -> {
+                val p = s.pickups.firstOrNull { it.id == e.id } ?: return
+                val c = col(Pickups.ALL[e.type]?.hex ?: "#ffffff"); val y = p.y.toFloat() + 1.4f
+                fx.ring(p.x.toFloat(), y - 1.2f, p.z.toFloat(), c, 5f, 0.4f); fx.star(p.x.toFloat(), y, p.z.toFloat(), c, 6f); fx.burst(p.x.toFloat(), y, p.z.toFloat(), c, 14, 8f, 0.3f, 0f, 0f, 0.45f)
+            }
+            is GameEvent.Collapse -> { trailEpoch++; fx.ring(e.x.toFloat(), 0f, e.z.toFloat(), Col.hex(0xff7a1a), e.r.toFloat(), 0.6f); fx.flash(e.x.toFloat(), 1f, e.z.toFloat(), Col.hex(0xffb070), 30f) }
+            is GameEvent.Round -> { trailEpoch++ }
+            is GameEvent.ShieldHit -> cyc(e.id)?.let { fx.flash(it.x.toFloat(), it.y.toFloat() + 1, it.z.toFloat(), Col.hex(0x5ab8ff), 8f) }
+            is GameEvent.ArmorHit -> cyc(e.id)?.let {
+                val x = it.x.toFloat(); val y = it.y.toFloat(); val z = it.z.toFloat(); val c = Col.hex(0xcfd6ff)
+                fx.star(x, y + 1, z, c, 9f); fx.flash(x, y + 1, z, Col(1f, 1f, 1f), 7f); fx.burst(x, y + 0.8f, z, c, 26, 10f, 0.6f, 0f, 0f, 0.6f)
+            }
+            is GameEvent.Land -> cyc(e.id)?.let { val c = viewColour(e.id); fx.ring(it.x.toFloat(), it.y.toFloat(), it.z.toFloat(), c, 4f, 0.28f); fx.burst(it.x.toFloat(), it.y.toFloat() + 0.1f, it.z.toFloat(), c, 6, 5f, 0.25f, 0f, 0f, 0.3f) }
+            is GameEvent.Snap -> cyc(e.id)?.let { fx.ring(it.x.toFloat(), it.y.toFloat(), it.z.toFloat(), viewColour(e.id), 2.6f, 0.22f) }
+            is GameEvent.Jump -> cyc(e.id)?.let { fx.ring(it.x.toFloat(), it.y.toFloat(), it.z.toFloat(), viewColour(e.id), 3f, 0.35f) }
+            else -> {}
+        }
+    }
+
+    /** Breaks [v]'s cycle into voxels, sampling about 300 points of its model at its last pose. */
+    private fun derez(v: View, e: GameEvent.Shatter, ground: Float, light: Col) {
+        // pose it where it died, in case it wasn't drawn this frame
+        v.pose.set(e.x.toFloat(), e.y.toFloat(), e.z.toFloat(), e.h.toFloat(), 1f, 1f, v.anim, v.gpu.model)
+        val m = v.gpu.model
+        val parts = listOf(m.body.lit to v.pose.lean, m.body.unlit to v.pose.lean, m.upper.lit to v.pose.upper, m.upper.unlit to v.pose.upper, m.head.lit to v.pose.head, m.head.unlit to v.pose.head)
+        var total = 0; for ((d, _) in parts) total += d?.count ?: 0
+        val stride = max(1, total / 300)
+        val pts = ArrayList<Float>(); val cols = ArrayList<Float>(); val lights = ArrayList<Boolean>()
+        val tmp = FloatArray(3)
+        for ((d, mat) in parts) {
+            if (d == null) continue
+            var i = rnd.nextInt(stride)
+            while (i < d.count) {
+                Mat4.transformPoint(mat, d.pos[i * 3], d.pos[i * 3 + 1], d.pos[i * 3 + 2], tmp)
+                pts += tmp[0]; pts += tmp[1]; pts += tmp[2]
+                val slot = d.slot[i].toInt()
+                cols += v.look.palette[slot * 3]; cols += v.look.palette[slot * 3 + 1]; cols += v.look.palette[slot * 3 + 2]
+                lights += slot >= Slots.LIT.size
+                i += stride
+            }
+        }
+        fx.derez(pts.toFloatArray(), cols.toFloatArray(), lights.toBooleanArray(), e.x.toFloat(), e.z.toFloat(), cos(e.h).toFloat(), sin(e.h).toFloat(), e.v.toFloat(), ground, light)
+    }
+
+    /** Shakes the camera. */
+    fun shake(a: Float) = camera.shake(a)
+
+    // ------------------------------------------------------------------ frames
+
+    private fun easeBack(t: Float): Float { val c1 = 1.70158f; val c3 = c1 + 1; return 1 + c3 * (t - 1).pow(3) + c1 * (t - 1).pow(2) }
+
+    /**
+     * Draws one frame [dt] seconds after the last, [w] by [h] pixels. [s] is the match (null
+     * between matches); [localId] is this player's cycle.
+     */
+    fun frame(s: SceneState?, localId: String?, dt: Float, w: Int, h: Int) {
+        time += dt
+        f.time = time
+        glows.begin()
+        val sr = showroom
+        if (sr != null) { drawShowroom(sr, dt, w, h); return }
+        val v = venue
+        if (s == null || v == null) { fx.update(dt, glows); camera.apply(f, w, h); drawScene(null, w, h); return }
+        live.shrink = s.shrink.toFloat()
+        updateViews(s, localId, dt)
+        fx.update(dt, glows)
+        camera.update(s, localId, dt, cameraOpts, v.venue.bounds, introLength = 8.5f, fx = fx)
+        camera.apply(f, w, h)
+        collectTags(s, localId)
+        drawScene(s, w, h)
+    }
+
+    /** Brings each cycle's view up to date: spawn animation, springs, shadows, and the wake. */
+    private fun updateViews(s: SceneState, localId: String?, dt: Float) {
+        val seen = HashSet<String>()
+        val track = s.track
+        for (c in s.cycles) {
+            val own = c.id == localId
+            var vw = views[c.id]
+            if (vw != null && vw.design !== c.design) { vw.delete(); vw = null }
+            if (vw == null) { vw = View(c.id, c.design, own); views[c.id] = vw }
+            seen += c.id
+            val x = c.rx.toFloat(); val z = c.rz.toFloat(); val y = c.ry.toFloat(); val hd = c.rh.toFloat()
+            vw.visible = c.alive
+            if (c.alive) {
+                // materialise during the countdown (and the intro), and after a respawn
+                var scl = 1f
+                var k = 1f
+                if (s.phase == Phase.COUNTDOWN || s.phase == Phase.INTRO) {
+                    k = if (s.phase == Phase.INTRO) 1f else ((3 - s.phaseT.toFloat() - 0.12f * c.idx) / 0.5f).coerceIn(0f, 1f)
+                    scl = if (k <= 0) 0.001f else easeBack(k)
+                    if (k <= 0) vw.spawned = false
+                }
+                if (scl > 0.01f && !vw.spawned) {
+                    vw.spawned = true; vw.grow = 0f
+                    if (s.phase != Phase.INTRO) {
+                        val col = vw.look.wake
+                        fx.beam(x, y, z, col); fx.ring(x, y, z, col, 8f, 0.55f); fx.ring(x, y, z, Col(1f, 1f, 1f), 4f, 0.3f); fx.star(x, y + 1.2f, z, col, 5.5f); fx.burst(x, y + 0.5f, z, col, 22, 9f, 0.35f, 0f, 0f, 0.5f)
+                    }
+                }
+                if (vw.grow in 0f..0.999f && s.phase != Phase.COUNTDOWN && s.phase != Phase.INTRO) { vw.grow = min(1f, vw.grow + dt * 2.8f); scl = easeBack(vw.grow); k = vw.grow }
+                vw.scale = scl; vw.stretch = 1 + (1 - k) * (1 - k) * 2.8f
+                val bst = c.boosting || c.surgeT > 0
+                if (bst && !vw.wasBoost) { fx.ring(x - cos(hd) * 1.6f, y, z - sin(hd) * 1.6f, vw.look.wake, 5f, 0.3f); fx.star(x - cos(hd) * 2.2f, y + 0.9f, z - sin(hd) * 2.2f, vw.look.wake, 2.4f) }
+                vw.wasBoost = bst
+                if (track != null) {   // lean with the banking
+                    vw.si = track.nearest(c.rx, c.rz, vw.si); val ts = track.s[vw.si]
+                    val target = (-atan(ts.bank) * (cos(c.rh) * ts.tx + sin(c.rh) * ts.tz)).toFloat()
+                    vw.anim.bank += (target - vw.anim.bank) * min(1f, dt * 8)
+                }
+                vw.anim.step(c.steer.toFloat(), c.v.toFloat(), c.jumpT > 0, c.vy.toFloat(), bst, dt, time)
+                vw.pose.set(x, y, z, hd, vw.scale, vw.stretch, vw.anim, vw.gpu.model)
+                val gy = if (s.race) (if (c.groundY.isNaN()) y else c.groundY.toFloat()) else (s.arena?.groundAt(c.rx, c.rz)?.toFloat() ?: 0f)
+                vw.shadowY = 0.04f - (y - gy); vw.shadowAlpha = if (c.jumpT > 0) 0.3f else 0.75f; vw.shadowScale = if (c.jumpT > 0) 1.3f else 1f
+                vw.shield = c.shield; if (c.shield) vw.shieldRot += dt * 1.5f
+                // sparks off the rear tyre when leaning hard at speed
+                if (abs(c.steer) > 0.75 && c.v > 30 && c.jumpT <= 0 && rnd.nextFloat() < dt * 30)
+                    fx.burst(x - cos(hd) * 1.4f, y + 0.05f, z - sin(hd) * 1.4f, vw.look.wake, 1, 4f, 0.22f, -cos(hd) * 6, -sin(hd) * 6, 0.35f)
+                vw.ghost = c.phaseT > 0 || c.invulnT > 0
+                val dx = camera.pos[0] - x; val dy = camera.pos[1] - y; val dz = camera.pos[2] - z
+                val far = dx * dx + dy * dy + dz * dz
+                vw.ink = !vw.ghost && far < 8100
+                vw.under = far < 14400
+            } else if (vw.spawned) vw.spawned = false
+            vw.trail.update(c, trailEpoch)
+        }
+        val gone = views.keys.filter { it !in seen }
+        for (id in gone) { views.remove(id)?.delete() }
+        kit.trim(views.values.map { it.gpu })
+        // pickups' glows go in with the rest
+        for (p in s.pickups) if (p.gone <= 0) glows.add(p.x.toFloat(), p.y.toFloat() + 1.4f + sin(time * 3 + p.id) * 0.25f, p.z.toFloat(), 5f, col(Pickups.ALL[p.type]?.hex ?: "#ffffff"), 0.7f)
+    }
+
+    /** Works out where other riders' name tags go on screen. */
+    private fun collectTags(s: SceneState, localId: String?) {
+        nameTags.clear()
+        if (!nameTagsOn) return
+        val tmp = FloatArray(4)
+        for (c in s.cycles) {
+            if (c.id == localId || !c.alive) continue
+            val dx = camera.pos[0] - c.rx; val dy = camera.pos[1] - c.ry; val dz = camera.pos[2] - c.rz
+            if (dx * dx + dy * dy + dz * dz <= 150) continue
+            if (!project(c.rx.toFloat(), c.ry.toFloat() + 3.2f * MODEL_SCALE, c.rz.toFloat(), tmp)) continue
+            nameTags += NameTag(c.name, c.design.emblem, Paints.rgb(c.design.trail), tmp[0], tmp[1])
+        }
+    }
+
+    /** Projects a world point to drawing-buffer pixels (y down). Returns false if it's behind the camera. */
+    fun project(x: Float, y: Float, z: Float, out: FloatArray): Boolean {
+        val m = f.viewProj
+        val cx = m[0] * x + m[4] * y + m[8] * z + m[12]; val cy = m[1] * x + m[5] * y + m[9] * z + m[13]; val cw = m[3] * x + m[7] * y + m[11] * z + m[15]
+        if (cw <= 0.1f) return false
+        out[0] = (cx / cw * 0.5f + 0.5f) * f.width; out[1] = (1 - (cy / cw * 0.5f + 0.5f)) * f.height
+        return true
+    }
+
+    private val tmpM = FloatArray(16)
+    private val tmpM2 = FloatArray(16)
+
+    /** Draws the frame from what [frame] prepared. */
+    private fun drawScene(s: SceneState?, w: Int, h: Int) {
+        gl.bindFramebuffer(Gl.FRAMEBUFFER, targetFb)
+        gl.viewport(0, 0, w, h)
+        sc.reset()
+        gl.depthMask(true)
+        gl.clearColor(0.024f, 0.078f, 0.157f, 1f)
+        gl.clear(Gl.COLOR_BUFFER_BIT or Gl.DEPTH_BUFFER_BIT)
+        gl.depthFunc(Gl.LESS)
+        val v = venue
+        val reflect = quality == Quality.HIGH && v != null && v.venue.isArena && s != null
+
+        // reflections in the deck (High): the cycles and wakes mirrored below the floor
+        if (reflect) {
+            for (vw in views.values) if (vw.visible && !vw.ghost) kit.drawCycle(f, sc, vw.gpu, vw.pose, vw.look.palette, CyclePass.SOLID, false, 1f, false, mirror = true)
+            for ((id, vw) in views) { val c = s!!.cycles.firstOrNull { it.id == id } ?: continue; vw.trail.draw(f, sc, c.alive, (c.segN + 1) * 1.6f, 0.55f, mirror = true) }
+        }
+
+        // solid
+        v?.draw(f, sc, live, transparent = false)
+        for (vw in views.values) if (vw.visible) kit.drawCycle(f, sc, vw.gpu, vw.pose, vw.look.palette, CyclePass.SOLID, vw.ghost, 0.4f + 0.2f * sin(time * 20), vw.ink)
+        if (s != null) drawPickups(s)
+        fx.drawSolid(f, sc)
+        sky.drawClouds(f, sc)
+        sky.drawSky(f, sc)
+
+        // see-through
+        v?.draw(f, sc, live, transparent = true)
+        drawShadows()
+        for (vw in views.values) if (vw.visible) kit.drawCycle(f, sc, vw.gpu, vw.pose, vw.look.palette, CyclePass.SEE_THROUGH, vw.ghost, 0.4f + 0.2f * sin(time * 20), false)
+        if (s != null) for ((id, vw) in views) { val c = s.cycles.firstOrNull { it.id == id } ?: continue; vw.trail.draw(f, sc, c.alive, (c.segN + 1) * 1.6f) }
+        drawFlamesAndShields()
+        fx.drawTransparent(f, sc)
+        v?.let { glows.addAll(it.venue.glows) }
+        for (vw in views.values) if (vw.visible && vw.under) {
+            // underglow, and the exhaust glow while boosting
+            Mat4.transformPoint(vw.pose.root, 0f, vw.shadowY + 0.16f, 0f, tmpP)
+            glows.add(tmpP[0], tmpP[1], tmpP[2], 3f * vw.scale, vw.look.light, 0.12f)
+        }
+        for (vw in views.values) if (vw.visible && vw.anim.boosting) {
+            val t = vw.gpu.model.tail
+            Mat4.transformPoint(vw.pose.lean, t[0] - 0.15f, t[1], 0f, tmpP)
+            glows.add(tmpP[0], tmpP[1], tmpP[2], 2.0f * 1.05f * vw.anim.pulse * MODEL_SCALE * vw.scale, vw.look.light, 0.35f)
+        }
+        glows.draw(f, sc)
+        sc.apply(State.OPAQUE); gl.depthMask(true)
+    }
+    private val tmpP = FloatArray(3)
+
+    /** Soft dark ovals under each cycle (they rise into view as the cycle leaves the ground). */
+    private fun drawShadows() {
+        val vis = views.values.filter { it.visible }
+        if (vis.isEmpty()) return
+        sc.apply(State.ALPHA)
+        kit.shadow.use(); kit.shadow.m4("uViewProj", f.viewProj)
+        for (vw in vis) {
+            Mat4.compose(tmpM, 0f, vw.shadowY, 0f, 0f, 0f, 0f, 6.2f * vw.shadowScale, 1f, 3.0f * vw.shadowScale)
+            Mat4.mul(tmpM2, vw.pose.root, tmpM)
+            kit.shadow.m4("uModel", tmpM2); kit.shadow.f1("uAlpha", vw.shadowAlpha)
+            kit.quad.draw()
+        }
+    }
+
+    /** Boost flames and shields. */
+    private fun drawFlamesAndShields() {
+        for (vw in views.values) {
+            if (!vw.visible) continue
+            if (vw.anim.boosting) {
+                val t = vw.gpu.model.tail; val p = vw.anim.pulse
+                Mat4.compose(tmpM, t[0] - 0.1f, t[1], 0f, 0f, 0f, 0f, 1.1f * p, 1.15f, 1.15f)
+                Mat4.mul(tmpM2, vw.pose.lean, tmpM)
+                sc.apply(State.ALPHA)
+                kit.solid(f, tmpM2, vw.look.flame, 0.6f, lit = false)
+                kit.flame.draw()
+            }
+            if (vw.shield) {
+                Mat4.compose(tmpM, 0f, 1.2f, 0f, 0f, vw.shieldRot, 0f, 1f, 1f, 1f)
+                Mat4.mul(tmpM2, vw.pose.root, tmpM)
+                sc.apply(State.ADD)
+                kit.solid(f, tmpM2, Col.hex(0x5ab8ff), 0.4f, lit = false)
+                kit.shield.draw(Gl.LINES)
+            }
+        }
+    }
+
+    /** Pickup crystals spinning above the deck, each with a ring. */
+    private fun drawPickups(s: SceneState) {
+        sc.apply(State.OPAQUE)
+        for (p in s.pickups) {
+            if (p.gone > 0) continue
+            val c = col(Pickups.ALL[p.type]?.hex ?: "#ffffff")
+            val y = p.y.toFloat() + 1.4f + sin(time * 3 + p.id) * 0.25f
+            Mat4.compose(tmpM, p.x.toFloat(), y, p.z.toFloat(), time, time * 2, 0f, 1f, 1f, 1f)
+            kit.solid(f, tmpM, c, 1f, lit = true, e = c * 0.9f); kit.crystal.draw()
+            Mat4.compose(tmpM, p.x.toFloat(), y, p.z.toFloat(), (PI / 2).toFloat(), 0f, time, 1f, 1f, 1f)
+            kit.solid(f, tmpM, c, 1f, lit = false); kit.pickupRing.draw()
+        }
+    }
+
+    /** The garage: the cycle turning on its pedestal. */
+    private fun drawShowroom(sr: Showroom, dt: Float, w: Int, h: Int) {
+        sr.t += dt; sr.pop = min(1f, sr.pop + dt * 3)
+        val vw = sr.view
+        if (vw != null) {
+            vw.anim.step(sin(time * 0.7f) * 0.25f, 6f, false, 0f, false, dt, time)
+            val heading = -(sr.fixed ?: (sr.t * 0.4f + 0.6f))
+            val sc0 = easeBack(sr.pop)
+            vw.pose.set(0f, 0f, 0f, heading, sc0, 1f, vw.anim, vw.gpu.model)
+            vw.visible = true; vw.scale = sc0; vw.shadowY = 0.04f; vw.shadowAlpha = 0.85f; vw.shadowScale = 1f; vw.ink = true; vw.under = true; vw.ghost = false
+        }
+        camera.showroom(time, w < h * 1.1f, sr.side)
+        camera.apply(f, w, h)
+        gl.bindFramebuffer(Gl.FRAMEBUFFER, targetFb)
+        gl.viewport(0, 0, w, h)
+        sc.reset(); gl.depthMask(true)
+        gl.clearColor(0.024f, 0.078f, 0.157f, 1f); gl.clear(Gl.COLOR_BUFFER_BIT or Gl.DEPTH_BUFFER_BIT); gl.depthFunc(Gl.LESS)
+        sr.venue.draw(f, sc, live, false)
+        // the turning arc
+        Mat4.compose(tmpM, 0f, 0.6f, 0f, (PI / 2).toFloat(), 0f, -time * 0.6f, 1f, 1f, 1f)
+        sc.apply(State.OPAQUE); kit.solid(f, tmpM, Col.hex(0xff9a3c) * 1.5f, 1f, lit = false); sr.arc.draw()
+        if (vw != null) kit.drawCycle(f, sc, vw.gpu, vw.pose, vw.look.palette, CyclePass.SOLID, false, 1f, true)
+        sky.drawClouds(f, sc); sky.drawSky(f, sc)
+        sr.venue.draw(f, sc, live, true)
+        if (vw != null) {
+            sc.apply(State.ALPHA)
+            kit.shadow.use(); kit.shadow.m4("uViewProj", f.viewProj)
+            Mat4.compose(tmpM, 0f, 0.04f, 0f, 0f, 0f, 0f, 6.2f, 1f, 3f); Mat4.mul(tmpM2, vw.pose.root, tmpM)
+            kit.shadow.m4("uModel", tmpM2); kit.shadow.f1("uAlpha", 0.85f); kit.quad.draw()
+            kit.drawCycle(f, sc, vw.gpu, vw.pose, vw.look.palette, CyclePass.SEE_THROUGH, false, 1f, false)
+            Mat4.transformPoint(vw.pose.root, 0f, 0.2f, 0f, tmpP)
+            glows.add(tmpP[0], tmpP[1], tmpP[2], 3f, vw.look.light, 0.12f)
+        }
+        glows.addAll(sr.venue.venue.glows)
+        glows.draw(f, sc)
+        sc.apply(State.OPAQUE); gl.depthMask(true)
+    }
+}

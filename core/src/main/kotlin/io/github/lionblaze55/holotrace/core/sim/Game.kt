@@ -84,13 +84,13 @@ data class MatchConfig(
 }
 
 /** A match in progress. See the file comment. */
-class Game(val cfg: MatchConfig) : MotionHost {
+class Game(val cfg: MatchConfig) : MotionHost, SceneState {
     val mode = cfg.mode
-    val race = mode == Mode.RACE
+    override val race = mode == Mode.RACE
     /** The arena, in arena matches. */
-    val arena: Arena? = if (race) null else Arenas.byId(cfg.map)
+    override val arena: Arena? = if (race) null else Arenas.byId(cfg.map)
     /** The track, in races. */
-    val track: Track? = if (race) Track(Tracks.byId(cfg.map)) else null
+    override val track: Track? = if (race) Track(Tracks.byId(cfg.map)) else null
     /** Laps to win a race. */
     val laps: Int = if (cfg.laps > 0) cfg.laps else track?.def?.laps ?: 3
     /** True for deathmatch. */
@@ -113,8 +113,8 @@ class Game(val cfg: MatchConfig) : MotionHost {
     }
 
     val grid = SegGrid(10.0)
-    val cycles: List<Cycle>
-    val pickups = ArrayList<Pickup>()
+    override val cycles: List<Cycle>
+    override val pickups = ArrayList<Pickup>()
     private var pickupId = 1
     private var pickupT = 3.0
     private val rng = Rng(cfg.seed)
@@ -128,12 +128,12 @@ class Game(val cfg: MatchConfig) : MotionHost {
     var tick = 0; private set
     /** Round number, from 1. */
     var round = 0; private set
-    var phase = Phase.COUNTDOWN; private set
+    override var phase = Phase.COUNTDOWN; private set
     /** Seconds left in the current phase (intro, countdown, round end). */
-    var phaseT = 3.0; private set
+    override var phaseT = 3.0; private set
     override var roundT = 0.0; private set
     /** Arena rounds: the deck edge closes in after 70 s, down to 42% of its size. */
-    var shrink = 1.0; private set
+    override var shrink = 1.0; private set
     private val finishOrder = ArrayList<String>()
     private var firstFinishT = 0.0
 
@@ -155,6 +155,18 @@ class Game(val cfg: MatchConfig) : MotionHost {
     fun drainEvents(): List<GameEvent> { if (events.isEmpty()) return emptyList(); val e = ArrayList(events); events.clear(); return e }
 
     /** Ends the intro flyover now (single player, when the player taps). */
+    /**
+     * Sets every cycle's drawn position between its last two ticks. [alpha] is how far the clock is
+     * into the next tick (0..1); the sim runs at a fixed rate while frames come whenever they can.
+     */
+    fun interpolate(alpha: Double) {
+        val a = clamp(alpha, 0.0, 1.0)
+        for (c in cycles) {
+            c.rx = c.px + (c.x - c.px) * a; c.ry = c.py + (c.y - c.py) * a; c.rz = c.pz + (c.z - c.pz) * a
+            c.rh = c.ph + wrapAng(c.h - c.ph) * a
+        }
+    }
+
     fun skipIntro() { if (phase == Phase.INTRO) phaseT = 0.0 }
 
     /** The floor height under a cycle. */

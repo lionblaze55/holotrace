@@ -41,11 +41,13 @@ object DesignSchema {
     private fun group(key: String, label: String, vararg o: Pair<String, String>) =
         OptionGroup(key, label, o.map { Option(it.first, it.second) })
 
-    /** Body parts that fit every cycle. */
+    /**
+     * Body parts that fit every cycle. (Earlier versions also listed nose shapes and a tail spike;
+     * the current cycle shape has no room for them, so they were removed and are ignored in old designs.)
+     */
     val BODY_PARTS = listOf(
-        group("nose", "Nose", "stock" to "Stock", "spear" to "Spear", "ram" to "Ram plate", "fangs" to "Fangs", "splitter" to "Splitter"),
         group("screen", "Windscreen", "stock" to "Stock", "low" to "Low", "tall" to "Tall", "framed" to "Framed", "none" to "None"),
-        group("tail", "Tail", "stock" to "Stock", "fin" to "Fin", "twin" to "Twin fins", "wing" to "Wing", "spike" to "Spike", "boosters" to "Capacitors"),
+        group("tail", "Tail", "stock" to "Stock", "fin" to "Fin", "twin" to "Twin fins", "wing" to "Wing", "boosters" to "Capacitors"),
         group("sides", "Sides", "stock" to "Stock", "intakes" to "Coolers", "blades" to "Blades", "tanks" to "Cells", "skirts" to "Skirts"),
         group("lines", "Light lines", "single" to "Single", "double" to "Double", "thick" to "Thick", "dashed" to "Dashed", "none" to "None"),
         group("wheel", "Wheels", "halo" to "Hubless holo", "disc" to "Holo disc", "ring" to "Hubless", "spoke" to "Spokes", "solid" to "Solid", "tri" to "Tri", "turbine" to "Rotor"),
