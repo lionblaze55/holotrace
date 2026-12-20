@@ -8,7 +8,7 @@ All of these are in **Settings**. Changes apply right away, even mid-match from 
 |---|---|
 | Touch wheel (default) | Drag left and right anywhere on the left half of the screen. How far you drag is how hard you turn. |
 | Joystick | A stick appears under your thumb. Left and right steer; pull back to brake, push forward to accelerate. |
-| Tilt | Hold the phone like a steering wheel. Tilt is calibrated when you pick it; tap **Recalibrate** if it drifts. |
+| Tilt | Hold the phone like a steering wheel. Tilt is calibrated when you pick it; tap **Calibrate tilt** if it drifts, or **Invert tilt** if it steers the wrong way. |
 | Buttons | Left and right buttons, like a keyboard. |
 
 **Steering sensitivity** scales how much the cycle turns for a given drag or tilt.
@@ -29,9 +29,9 @@ All of these are in **Settings**. Changes apply right away, even mid-match from 
 - **BOOST** burns the charge bar for a kick past top speed. It lets go by itself when the bar runs out.
 - **ITEM** uses the pickup you're holding. It only shows when you have one.
 - **Sharp turns:** swipe sideways with your other hand for an instant 90° turn that leaves a
-  square corner in your wake. You can turn this off in Settings.
+  square corner in your wake. Turn **Swipe to turn** off in Settings if you trigger it by accident.
 
-**Button size** scales every on-screen button. **Haptics** buzzes on crashes, hits and pickups.
+**Button size** scales every on-screen button. **Vibration** buzzes on crashes, hits and pickups.
 
 ## Keyboard
 
@@ -44,15 +44,23 @@ All of these are in **Settings**. Changes apply right away, even mid-match from 
 | + / − | Throttle up / down (throttle mode) |
 | Space | Jump |
 | F | Use item |
-| Esc | Pause |
+| Esc or P | Pause |
 
 ## Controllers
 
-Any Bluetooth or USB controller Android recognises works. The left stick steers (and sets the
-speed in throttle mode), the bumpers do sharp turns, A jumps, X boosts, B brakes, Y uses an item
-and Start pauses.
+Any Bluetooth or USB controller Android recognises works:
+
+| Control | Does |
+|---|---|
+| Left stick or D-pad | Steer (the stick's up and down sets the speed in throttle mode) |
+| L1 / R1 | Sharp turn left / right |
+| R2 | Boost |
+| L2 | Brake |
+| A or B | Jump |
+| X or Y | Use item |
+| Start | Pause |
 
 ## Camera
 
-**Camera distance** moves the chase camera closer or further back. **Name tags** shows riders'
-names above their cycles.
+**Camera distance** moves the chase camera closer or further back. **Name tags over riders**
+shows riders' names above their cycles.

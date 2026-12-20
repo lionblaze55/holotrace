@@ -1,0 +1,60 @@
+# Building and testing
+
+## What you need
+
+- JDK 17 or newer (the build uses 21 if you have it, and targets 17).
+- The Android SDK with platform 35 and build-tools 35. Android Studio installs these, or use the
+  command-line tools. Point Gradle at the SDK with `ANDROID_HOME` or a `local.properties` file
+  containing `sdk.dir=/path/to/sdk`.
+
+Gradle itself comes with the project (`./gradlew`).
+
+## Building
+
+| Command | Builds |
+|---|---|
+| `./gradlew assembleDebug` | A debug APK in `app/build/outputs/apk/debug/` |
+| `./gradlew assembleRelease` | A minified release APK in `app/build/outputs/apk/release/` (signing below) |
+| `./gradlew installDebug` | Builds and installs on a phone connected over USB |
+
+Release builds are signed with the key named by these environment variables. Without them they're
+signed with the debug key, which is fine for testing but can't update a release install.
+
+| Variable | What it is |
+|---|---|
+| `HOLOTRACE_KEYSTORE` | Path to the keystore file |
+| `HOLOTRACE_KEYSTORE_PASSWORD` | Keystore password |
+| `HOLOTRACE_KEY_ALIAS` | Key alias |
+| `HOLOTRACE_KEY_PASSWORD` | Key password |
+
+## Testing
+
+```
+./gradlew :core:test
+```
+
+runs the tests in `core/src/test/`. They need no phone and take about a minute:
+
+- **MatchTest** plays bot matches on every arena and skyway at two skill levels and checks they
+  finish properly: no one stuck, no one falling through the world, rounds and laps counted.
+- **ProtocolTest** sends a lobby and a match across the protocol and checks a rider who joined sees
+  what the host sees.
+- **MapVoteTest** checks map sizes, pools, vote counting, ties, and that the tie spin lands on the
+  winner.
+- **SynthTest** renders every sound and checks it's audible, doesn't clip, and renders faster than
+  real time.
+- **DesignTest** checks designs survive being shared as JSON.
+
+The GitHub **Build** workflow runs `assembleDebug` and every test on each push and keeps the debug
+APK as a download.
+
+## Checking how things look without a phone
+
+- `./gradlew :desktop:run --args="arena:basin:8"` draws a game scene to a PNG. See
+  [Desktop preview](Desktop-preview.md).
+- `./gradlew :shots:run` draws the map vote screen to PNGs in `shots/out/`.
+
+## Code style
+
+Kotlin, four spaces, lines up to about 160 characters. Every file starts with a comment saying what
+it's for, and public classes and functions have KDoc. Keep `:core` free of Android imports.

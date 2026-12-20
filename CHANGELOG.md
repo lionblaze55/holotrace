@@ -1,0 +1,25 @@
+# Changelog
+
+## 2.0.0
+
+Holotrace is the new name for Ionwake, rebuilt from the ground up as a native Android game.
+
+- **Faster on every phone.** The game no longer runs in a web view. A new OpenGL ES renderer, a
+  fixed-step simulation and automatic resolution scaling keep the frame rate steady on budget
+  phones.
+- **Multiplayer fixed.** Joining a room no longer makes both phones glitch and stop responding.
+- **Opening flyover.** Before each match the camera sweeps over the map, then swings down to your
+  spawn, and every rider materialises out of light before the countdown starts. Tap to skip it
+  offline.
+- **Map sizes and voting.** Every deck and skyway is small, medium or large. The room leader picks
+  one map or a pool, and everyone votes from four cards before the match. Ties are settled by a
+  spinner.
+- **Teams.** Red against Blue in any mode.
+- **Bots your way.** Set a room size, add bots one at a time, pick each one's difficulty, and
+  remove them like players.
+- **A campaign story.** Ride for Tilly Brand's bay in the Sump, with allies who ride beside you and
+  rivals to take out on the way to the champion, Halide.
+- **Wake ends** now sizzle and fade, so you can see exactly where a wall of light stops.
+- **Simpler lobby.** Settings you rarely change are folded under Advanced.
+- **Updates itself** from GitHub releases (Settings › Updates).
+- Your Ionwake save doesn't carry over; Holotrace starts fresh.

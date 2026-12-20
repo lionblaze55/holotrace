@@ -1,6 +1,6 @@
 // The desktop preview: draws game scenes with the real renderer to PNG files, on a computer,
 // using OpenGL ES through LWJGL. Run it with
-//   ./gradlew :desktop:run --args="<scene> <out.png>"
+//   ./gradlew :desktop:run --args="<shot> [<shot> ...]"   (PNGs land in desktop/out/)
 // See docs/Desktop-preview.md for the scenes.
 plugins {
     id("org.jetbrains.kotlin.jvm")

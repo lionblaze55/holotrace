@@ -1,0 +1,50 @@
+# Holotrace
+
+A light-cycle game for Android. Every cycle leaves a solid wall of light behind it, and anyone who
+rides into one shatters, including you. Box people in, cut across their path, jump their wakes,
+and be the last one riding.
+
+**[Website](https://lionblaze55.github.io/holotrace/)** ·
+**[Download](https://lionblaze55.github.io/holotrace/download.html)** ·
+**[Wiki](https://lionblaze55.github.io/holotrace/wiki/)**
+
+![A deathmatch on Fourfold](site/assets/shots/wakes.webp)
+
+## Features
+
+- **Three modes:** deathmatch, arena rounds where the deck closes in, and laps around skyways high
+  over the city.
+- **Two campaigns** with a story: a nobody from the flooded bottom of the city takes on the league
+  that was never meant for them, with allies, rivals and a champion at the top.
+- **Multiplayer** for up to eight: room codes over the internet, or the same Wi-Fi with no internet
+  at all. Fill the room with bots and set each one's difficulty. Play free-for-all or Red against Blue.
+- **Map vote:** pick small, medium or large maps (or all of them) and everyone votes before the match.
+- **Garage:** six cycles, bodies, paint, rider gear and tuning. Share designs as text.
+- **Made for budget phones:** a native OpenGL ES renderer that keeps a steady frame rate on phones
+  like the Moto G and Galaxy XCover.
+- **Touch, tilt, keyboard and controllers.**
+- **Updates itself** from GitHub releases, if you want it to.
+- Free and open source, no ads, no accounts, no tracking.
+
+## Install
+
+Download the APK from the [download page](https://lionblaze55.github.io/holotrace/download.html) on
+your phone and open it. Needs Android 8.0 or newer.
+
+## Building
+
+```
+./gradlew assembleDebug     # the APK
+./gradlew :core:test        # the tests
+```
+
+See [Building and testing](docs/Building-and-testing.md) and [Architecture](docs/Architecture.md).
+The whole wiki is in [docs/](docs/Home.md).
+
+## Support
+
+If you enjoy Holotrace, you can support its development on [Ko-fi](https://ko-fi.com/lionblaze55).
+
+## License
+
+GPL-3.0. See [LICENSE](LICENSE).
