@@ -1,0 +1,105 @@
+/*
+ * The end of a match: the results table, championship points, and what the player earns.
+ */
+package io.github.lionblaze55.holotrace.core.match
+
+import io.github.lionblaze55.holotrace.core.data.Campaign
+import io.github.lionblaze55.holotrace.core.data.CampaignEvent
+import io.github.lionblaze55.holotrace.core.data.Goal
+import io.github.lionblaze55.holotrace.core.sim.Game
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.put
+
+/** One line of the results table. [time] is the finishing time in a race, null if they didn't finish. */
+data class ResultRow(val id: String, val name: String, val trail: String, val place: Int, val wins: Int, val kills: Int, val deaths: Int, val finished: Boolean, val time: Double?, val isBot: Boolean)
+
+/** A finished match. [champ] is the championship table after this event, if one is running. */
+data class Results(val race: Boolean, val dm: Boolean, val rows: List<ResultRow>, val champ: Championship? = null) {
+    fun toJson(): JsonObject = buildJsonObject {
+        put("race", race); put("dm", dm)
+        put("rows", JsonArray(rows.map { r -> buildJsonObject {
+            put("id", r.id); put("name", r.name); put("trail", r.trail); put("place", r.place); put("wins", r.wins); put("kills", r.kills); put("deaths", r.deaths)
+            put("finished", r.finished); r.time?.let { put("time", it) }; put("bot", r.isBot)
+        } }))
+        champ?.let { c -> put("champ", buildJsonObject {
+            put("i", c.index); put("n", c.events.size)
+            put("table", JsonArray(c.points.map { (id, e) -> buildJsonObject { put("id", id); put("name", e.name); put("trail", e.trail); put("pts", e.pts) } }))
+        }) }
+    }
+
+    companion object {
+        /** The results of [g] now. [champ] is updated with this event's points. */
+        fun of(g: Game, champ: Championship?): Results {
+            val rows = g.standings().mapIndexed { i, c ->
+                ResultRow(c.id, c.name, c.design.trail, i + 1, c.roundWins, c.kills, c.deaths, c.finished, if (c.finished) c.finishT else null, c.isBot)
+            }
+            val ch = champ?.let { c ->
+                val pts = c.points.toMutableMap()
+                rows.forEachIndexed { i, r -> val e = pts[r.id]; pts[r.id] = ChampEntry(r.name, r.trail, (e?.pts ?: 0) + Championship.POINTS.getOrElse(i) { 0 }) }
+                c.copy(points = pts)
+            }
+            return Results(g.race, g.dm, rows, ch)
+        }
+
+        /** Reads results sent by a host (see [toJson]). Championship events aren't sent, only the table. */
+        fun fromJson(o: JsonObject): Results {
+            fun JsonObject.s(k: String) = (this[k] as? JsonPrimitive)?.content ?: ""
+            fun JsonObject.i(k: String) = (this[k] as? JsonPrimitive)?.intOrNull ?: 0
+            fun JsonObject.b(k: String) = (this[k] as? JsonPrimitive)?.booleanOrNull ?: false
+            val rows = (o["rows"] as? JsonArray)?.mapNotNull { e -> (e as? JsonObject)?.let { r ->
+                ResultRow(r.s("id"), r.s("name"), r.s("trail"), r.i("place"), r.i("wins"), r.i("kills"), r.i("deaths"), r.b("finished"), (r["time"] as? JsonPrimitive)?.doubleOrNull, r.b("bot"))
+            } } ?: emptyList()
+            val champ = (o["champ"] as? JsonObject)?.let { c ->
+                val n = c.i("n"); val table = (c["table"] as? JsonArray)?.mapNotNull { e -> (e as? JsonObject)?.let { it.s("id") to ChampEntry(it.s("name"), it.s("trail"), it.i("pts")) } }?.toMap() ?: emptyMap()
+                Championship(List(n) { io.github.lionblaze55.holotrace.core.match.LobbyMode.ARENA to "" }, c.i("i"), table)
+            }
+            return Results(o.b("race"), o.b("dm"), rows, champ)
+        }
+    }
+}
+
+/** What finishing a match gives the player. */
+data class Reward(val credits: Int, val message: String?, val eventCleared: Boolean?)
+
+/** Works out rewards and records them in the save. */
+object Rewards {
+    /** Did [mine] meet campaign event [e]'s goal? */
+    fun cleared(e: CampaignEvent, race: Boolean, mine: ResultRow): Boolean = when (e.goal) {
+        Goal.WIN -> mine.place == 1 && (race || mine.wins >= e.target)
+        Goal.TOP -> mine.place <= e.target && (!race || mine.finished)
+    }
+
+    /**
+     * Applies the end of a match for player [myId] to [save]. [campaign] is the event being played
+     * (with its mode and tier) or null for other matches. Returns the new save and what was earned.
+     */
+    fun apply(save: SaveData, r: Results, myId: String, campaign: Triple<CampaignEvent, String, Int>?): Pair<SaveData, Reward> {
+        val mine = r.rows.firstOrNull { it.id == myId } ?: return save to Reward(0, null, null)
+        var s = save.copy(stats = save.stats.copy(matches = save.stats.matches + 1, wins = save.stats.wins + if (mine.place == 1) 1 else 0, shatters = save.stats.shatters + mine.kills))
+        var credits: Int; var msg: String? = null; var ok: Boolean? = null
+        if (campaign != null) {
+            val (e, mode, tier) = campaign
+            ok = cleared(e, r.race, mine)
+            credits = 0
+            if (ok) {
+                val first = !s.cleared(mode, e.id)
+                credits = if (first) e.credits else Math.round(e.credits * 0.3).toInt()
+                val camp = s.campaign.toMutableMap(); camp[mode] = (camp[mode] ?: emptyMap()) + (e.id to minOf(mine.place, camp[mode]?.get(e.id) ?: 99))
+                s = s.copy(campaign = camp)
+                val t = Campaign.forMode(mode).tiers[tier]
+                if (first && t.events.all { s.cleared(mode, it.id) } && t.reward !in s.rewards) {
+                    s = s.copy(rewards = s.rewards + t.reward); msg = Campaign.REWARD_TEXT[t.reward]
+                    credits += Campaign.REWARD_CREDITS[t.reward] ?: 0
+                }
+            }
+        } else credits = 40 + mine.kills * 15 + when { mine.place == 1 -> 60; mine.place <= 3 -> 25; else -> 0 }
+        s = s.copy(credits = s.credits + credits)
+        return s to Reward(credits, msg, ok)
+    }
+}
