@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.4.0
+
+- **Every cycle is free.** The Razor, Drift, Glaive and Comet no longer cost credits or need the
+  campaign. Only some paints, helmets and wake styles are locked now; the Apex tiers give a wake
+  colour and 1000 credits instead of a cycle.
+- **Try before you buy.** Tap a locked paint, helmet or wake style to see it on your cycle, with a
+  bar showing its price or how to unlock it.
+- **Tuning is free, and every setting is a tradeoff.** Gearing (acceleration or top speed), Steering
+  (top speed or tight turns), Plating (light and quick, or heavy) and Capacitor (fast refill or a
+  big boost), each from −2 to +2, with a sheet showing what they do to your numbers.
+- **Armor no longer soaks up hits.** Instead it makes glancing more forgiving: a heavy cycle can
+  glance off walls at steeper angles and higher speeds, a light one has to be gentler.
+- **Head-on rams have a winner.** Whoever hits harder, weight times speed, rides through and
+  shatters the other; even hits still shatter both.
+
 ## 2.3.0
 
 - **Five new arenas.** **The Oval**, a plain flat oval with a low diamond in the middle to jump off;

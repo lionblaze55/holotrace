@@ -162,7 +162,7 @@ object Setup {
             while (k < 6 && d.trail in taken) { d = botDesign(out.size + k + 1, avoidTrail, rnd); k++ }
             taken += d.trail
             val s = (skill + (rnd.nextDouble() - 0.5) * 0.12).coerceIn(0.1, 0.97)
-            out += PlayerSlot("b${i}_${rnd.nextInt(1000)}", names[i % names.size], d, Tune((skill * 2).roundToInt(), (skill * 2).roundToInt(), 1, 1),
+            out += PlayerSlot("b${i}_${rnd.nextInt(1000)}", names[i % names.size], d, Tune(),
                 isBot = true, skill = s, aggr = 0.5 + rnd.nextDouble() * 0.5)
             i++
         }
@@ -172,7 +172,7 @@ object Setup {
     /** The rival (or rival pair) for a campaign event. */
     fun rivalSlots(key: String): List<PlayerSlot> {
         val rv = Campaign.RIVALS.getValue(key)
-        val tune = Tune(2, 2, 2, 2)
+        val tune = Tune(1, 1, 0, 1)   // rivals gear up for speed and quick steering
         if (rv.pair) {
             val a = PlayerSlot("rv1", "Ada Lindqvist", rv.design(), tune, isBot = true, team = 7, skill = rv.skill, aggr = rv.aggr, rival = key)
             val b = PlayerSlot("rv2", "Ebbe Lindqvist", rv.design().with(mapOf("trail" to "teal", "body" to "graphite")), tune, isBot = true, team = 7, skill = rv.skill, aggr = rv.aggr, rival = key)
@@ -191,7 +191,7 @@ object Setup {
         val players = mutableListOf(if (ally != null) me.copy(team = 1) else me)
         if (ally != null) {
             val c = io.github.lionblaze55.holotrace.core.data.Story.character(ally)!!
-            players += PlayerSlot(ALLY_ID, c.name, io.github.lionblaze55.holotrace.core.data.Story.allyDesign(ally), Tune(2, 2, 2, 2), isBot = true, team = 1, skill = (e.skill + 0.08).coerceAtMost(0.95), aggr = 0.85)
+            players += PlayerSlot(ALLY_ID, c.name, io.github.lionblaze55.holotrace.core.data.Story.allyDesign(ally), Tune(), isBot = true, team = 1, skill = (e.skill + 0.08).coerceAtMost(0.95), aggr = 0.85)
         }
         e.rival?.let { players += rivalSlots(it) }
         val all = fillBots(players, e.bots + 1 + (if (ally != null) 1 else 0), e.skill, me.design.trail, rnd)
@@ -207,8 +207,7 @@ object Setup {
     fun fromLobby(l: Lobby, champ: Championship?, online: Boolean, avoidTrail: String?, rnd: Random = Random.Default): MatchConfig {
         val people = l.players.map { PlayerSlot(it.id, it.name, it.design, it.tune, team = if (l.teams) it.team.coerceIn(1, 2) else 0) }
         val bots = l.bots.map { b ->
-            val lv = (b.skill * 2).roundToInt()
-            PlayerSlot(b.id, b.name, b.design, Tune(lv, lv, 1, 1), isBot = true, team = if (l.teams) b.team else 0, skill = b.skill, aggr = 0.5 + rnd.nextDouble() * 0.5)
+            PlayerSlot(b.id, b.name, b.design, Tune(), isBot = true, team = if (l.teams) b.team else 0, skill = b.skill, aggr = 0.5 + rnd.nextDouble() * 0.5)
         }
         var all = (people + bots).take(Rules.MAX_PLAYERS)
         // practice offline with nobody else in: one Normal bot to ride against

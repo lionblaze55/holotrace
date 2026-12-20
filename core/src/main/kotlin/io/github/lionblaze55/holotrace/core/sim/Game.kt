@@ -539,7 +539,7 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
         val into = -(hx * hit.nx + hz * hit.nz)
         // if it was already arcing in to this, the hit is as hard as the angle the arc began at
         val sev = if (c.arc == 1) max(into, c.arcInto) else into
-        if (Math.asin(into.coerceIn(0.0, 1.0)) > Physics.glanceLimit(c.v / c.stats.vmax)) return false
+        if (Math.asin(into.coerceIn(0.0, 1.0)) > Physics.glanceLimit(c.v / c.stats.vmax, c.stats.armor)) return false
         // alongside the surface, the way it was going, back on its own side
         var tx = -hit.nz; var tz = hit.nx
         if (tx * hx + tz * hz < 0) { tx = -tx; tz = -tz }
@@ -594,7 +594,7 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
         val into = -(hx * hit.nx + hz * hit.nz)
         if (into <= 0.005) return
         val angle = Math.asin(into.coerceIn(0.0, 1.0))
-        if (angle > Physics.glanceLimit(c.v / c.stats.vmax)) return     // too steep: it'll crash
+        if (angle > Physics.glanceLimit(c.v / c.stats.vmax, c.stats.armor)) return     // too steep: it'll crash
         val gap = dist * into                                             // distance to the wall along its normal
         if (gap > Physics.GLANCE_SKIN + c.v * Physics.TICK * into) return
         // the arc that turns the heading alongside over exactly that distance
@@ -671,11 +671,13 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
         return h to best * len
     }
 
-    /** A hit: a shield or armor plate absorbs it (and bounces you back), otherwise you shatter. */
+    /**
+     * A hit too steep to glance off: an Aegis shield absorbs it (and bounces you back), otherwise
+     * you shatter. Armor never absorbs a hit; it makes glancing more forgiving instead.
+     */
     private fun onHit(c: Cycle, by: String, ledge: Boolean) {
-        if (c.shield || c.armor > 0) {
-            if (c.shield) { c.shield = false; emit(GameEvent.ShieldHit(c.id)) }
-            else { c.armor--; c.v *= 0.6; emit(GameEvent.ArmorHit(c.id, c.armor)) }
+        if (c.shield) {
+            c.shield = false; emit(GameEvent.ShieldHit(c.id))
             c.phaseT = 0.7
             if (ledge) { c.x = c.px; c.z = c.pz; c.h += PI; c.v *= 0.5 }
             else if (by == "wall" && !race) { c.h = atan2(-c.z, -c.x); c.x = c.px * 0.97; c.z = c.pz * 0.97 }
@@ -727,7 +729,7 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
     }
 
     /**
-     * Two cycles touching. A head-on ram at speed in an arena shatters both; otherwise they push
+     * Two cycles touching. A head-on ram at speed in an arena is settled by [headOn]; otherwise they push
      * apart by weight and get knocked sideways.
      */
     private fun contact(a: Cycle, b: Cycle) {
@@ -740,7 +742,7 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
         val bvx = cos(b.h) * b.v + b.kx; val bvz = sin(b.h) * b.v + b.kz
         val rel = (avx - bvx) * nx + (avz - bvz) * nz          // closing speed
         val head = cos(a.h) * cos(b.h) + sin(a.h) * sin(b.h)
-        if (head < -0.75 && rel > 30 && !race && a.invulnT <= 0 && b.invulnT <= 0) { shatter(a, b.id); shatter(b, a.id); return }
+        if (head < -0.75 && rel > 30 && !race && a.invulnT <= 0 && b.invulnT <= 0) { headOn(a, b); return }
         val pen = radius - d; val ma = a.stats.mass; val mb = b.stats.mass; val tot = ma + mb
         a.x -= nx * pen * mb / tot; a.z -= nz * pen * mb / tot; b.x += nx * pen * ma / tot; b.z += nz * pen * ma / tot
         if (rel > 0) {
@@ -749,6 +751,31 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
             a.v *= 1 - 0.18 * mb / tot; b.v *= 1 - 0.18 * ma / tot
             if (rel > 6) emit(GameEvent.Ram(a.id, b.id, (a.x + b.x) / 2, (a.z + b.z) / 2, min(1.0, rel / 30)))
         }
+    }
+
+    /**
+     * A head-on ram at speed. Each side hits with its weight (armor) times its speed; a clearly
+     * harder hitter (by [Physics.RAM_EDGE]) shatters the other and rides on, battered and slowed,
+     * and gets the shatter. Two even hits shatter both. So a heavy cycle wins at the same speed,
+     * but a light one coming in much faster can still beat it.
+     */
+    private fun headOn(a: Cycle, b: Cycle) {
+        val pa = a.stats.mass * (a.v + 8); val pb = b.stats.mass * (b.v + 8)
+        when {
+            pa > pb * Physics.RAM_EDGE -> { shatter(b, a.id); rammed(a, b, pb / pa) }
+            pb > pa * Physics.RAM_EDGE -> { shatter(a, b.id); rammed(b, a, pa / pb) }
+            else -> { shatter(a, b.id); shatter(b, a.id) }
+        }
+    }
+
+    /** [winner] rode through a head-on ram with [other]; [share] 0..1 is how close it was. It loses speed and gets knocked back. */
+    private fun rammed(winner: Cycle, other: Cycle, share: Double) {
+        winner.v *= (0.85 - share * 0.45).coerceIn(0.3, 0.8)
+        val dx = winner.x - other.x; val dz = winner.z - other.z; val d = hypot(dx, dz).coerceAtLeast(1e-6)
+        val kick = 6 + share * 14
+        winner.pushX += dx / d * kick; winner.pushZ += dz / d * kick
+        winner.phaseT = maxOf(winner.phaseT, 0.4)   // a moment to recover, so its wreck can't take it too
+        emit(GameEvent.Ram(winner.id, other.id, (winner.x + other.x) / 2, (winner.z + other.z) / 2, 1.0))
     }
 
     /**

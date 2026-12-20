@@ -34,19 +34,40 @@ object Physics {
 
     /**
      * The steepest angle (radians, 0 = riding alongside) at which a cycle glances off a wall or
-     * wake instead of shattering, for speed [f] as a fraction of its top speed. Never more than 60°,
-     * however slow; the faster you go the shallower it has to be, and boosting past top speed
-     * leaves less room still. Tune the feel with GLANCE_DEG.
+     * wake instead of shattering, for speed [f] as a fraction of its top speed and its [armor]
+     * (1 to 10, 5 is average). The faster you go the shallower it has to be, and boosting past top
+     * speed leaves less room still. Armor scales it both ways: a heavy cycle can take a wall at a
+     * more direct angle, and keeps that leniency to higher speeds; a light one has to be gentler.
+     * Never more than [GLANCE_MAX_DEG]. Tune the feel with GLANCE_DEG and the armor numbers.
      */
-    fun glanceLimit(f: Double): Double {
+    fun glanceLimit(f: Double, armor: Int = 5): Double {
+        val a = (armor.coerceIn(1, 10) - 5).toDouble()
+        // heavier: the speed counts for less, and the angle allowed is wider
+        val fe = f * (1 - a * GLANCE_ARMOR_SPEED)
+        val deg = curve(fe) * (1 + a * GLANCE_ARMOR_ANGLE)
+        return Math.toRadians(deg.coerceAtMost(GLANCE_MAX_DEG))
+    }
+
+    /** The angle in degrees for speed [f] at average armor, read off GLANCE_DEG. */
+    private fun curve(f: Double): Double {
         val k = GLANCE_DEG
-        if (f <= k[0].first) return Math.toRadians(k[0].second)
+        if (f <= k[0].first) return k[0].second
         for (i in 1 until k.size) if (f <= k[i].first) {
             val (f0, d0) = k[i - 1]; val (f1, d1) = k[i]
-            return Math.toRadians(d0 + (d1 - d0) * (f - f0) / (f1 - f0))
+            return d0 + (d1 - d0) * (f - f0) / (f1 - f0)
         }
-        return Math.toRadians(k.last().second)
+        return k.last().second
     }
+
+    /** How much each point of armor above 5 discounts speed in [glanceLimit] (and below 5 adds to it). */
+    private const val GLANCE_ARMOR_SPEED = 0.05
+    /** How much each point of armor above 5 widens the angle in [glanceLimit] (and below 5 narrows it). */
+    private const val GLANCE_ARMOR_ANGLE = 0.05
+    /** In a head-on ram, how much harder (weight times speed) one side must hit to ride through it; closer than this and both shatter. */
+    const val RAM_EDGE = 1.15
+
+    /** The widest glancing angle anything gets, in degrees. */
+    const val GLANCE_MAX_DEG = 70.0
 
     /** (speed as a fraction of top speed, steepest glancing angle in degrees), slowest first. */
     private val GLANCE_DEG = listOf(0.3 to 60.0, 0.55 to 48.0, 0.8 to 33.0, 1.0 to 22.0, 1.35 to 12.0)
@@ -116,7 +137,7 @@ fun stepMotion(c: Cycle, dt: Double, race: Boolean, host: MotionHost?, ground: (
         target = st.vmax
         if (c.boost > 0) { target = st.vmax * (if (race) 1.2 else 1.12); c.boost -= 34 * dt; c.boosting = true }
     }
-    if (!inp.boost || inp.brake) c.boost = min(st.boostCap, c.boost + (if (race) 7 else 9) * dt)
+    if (!inp.boost || inp.brake) c.boost = min(st.boostCap, c.boost + (if (race) 7 else 9) * st.boostRefill * dt)
     if (c.surgeT > 0) { target *= 1.18; c.surgeT -= dt }
     target *= 1 - 0.1 * abs(c.steer) * sf
     if (!air) { val acc = if (target > c.v) st.accel else st.accel * 1.5; c.v += clamp(target - c.v, -acc * dt, acc * dt) }

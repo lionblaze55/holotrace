@@ -68,7 +68,8 @@ data class SaveData(
 ) {
     /** True if [paint] can be used: free, bought, or unlocked by a campaign reward. */
     fun ownsColour(paint: String): Boolean = Paints.isHex(paint) || paint in owned.colours || Paints.byId(paint).reward?.let { it in rewards } == true
-    fun ownsChassis(id: String): Boolean = id in owned.chassis || Cycles.ALL.firstOrNull { it.id == id }?.reward?.let { it in rewards } == true
+    /** Every cycle is free. (Kept so older code and saves read the same.) */
+    @Suppress("UNUSED_PARAMETER") fun ownsChassis(id: String): Boolean = true
     fun ownsHelmet(id: String): Boolean = id in owned.helmets || DesignSchema.HELMETS.firstOrNull { it.id == id }?.reward?.let { it in rewards } == true
     fun ownsStyle(id: String): Boolean = id in owned.styles || DesignSchema.TRAIL_STYLES.firstOrNull { it.id == id }?.reward?.let { it in rewards } == true
 
@@ -95,7 +96,7 @@ data class SaveData(
     companion object {
         /** Everything with no price or reward is owned from the start. */
         fun defaultOwned() = Owned(
-            chassis = Cycles.ALL.filter { it.price == 0 && it.reward == null }.map { it.id }.toSet(),
+            chassis = Cycles.ALL.map { it.id }.toSet(),
             helmets = DesignSchema.HELMETS.filter { it.price == 0 && it.reward == null }.map { it.id }.toSet(),
             styles = DesignSchema.TRAIL_STYLES.filter { it.price == 0 && it.reward == null }.map { it.id }.toSet(),
             colours = Paints.ALL.filter { it.price == 0 && it.reward == null }.map { it.id }.toSet(),
@@ -142,7 +143,7 @@ data class SaveData(
             val o = try { text?.let { Json.parseToJsonElement(it).jsonObject } } catch (e: Exception) { null } ?: return fresh()
             val f = fresh()
             val t = o["tune"] as? JsonObject
-            fun lvl(k: String) = (t?.int(k) ?: 0).coerceIn(0, 3)
+            fun lvl(k: String) = (t?.int(k) ?: 0).coerceIn(Tune.MIN, Tune.MAX)
             val ow = o["owned"] as? JsonObject
             val base = defaultOwned()
             return SaveData(

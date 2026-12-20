@@ -45,7 +45,7 @@ against you.
 | Rookie Decks | 300 credits | Rookie Skyways | 300 credits |
 | Circuit Decks | Halo helmet | Circuit Skyways | Ember wake style |
 | Prime Decks | 600 credits | Prime Skyways | 600 credits |
-| Apex Deck | Glaive cycle and Prism wake | Apex Skyway | Comet cycle and Solar wake |
+| Apex Deck | Prism wake colour and 1000 credits | Apex Skyway | Solar wake colour and 1000 credits |
 
 Every event also pays credits the first time you clear it, and about a third of that when you clear
 it again. Each event says what you need to do: win, finish in the top few, or beat a rival.

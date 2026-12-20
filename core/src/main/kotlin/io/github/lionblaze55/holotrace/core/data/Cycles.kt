@@ -1,21 +1,19 @@
 /*
- * Cycles: the six chassis, the garage upgrades and the numbers the simulation drives with.
+ * Cycles: the six chassis, garage tuning and the numbers the simulation drives with. Every
+ * chassis is free from the start; what's unlocked with credits or the campaign is cosmetic.
  */
 package io.github.lionblaze55.holotrace.core.data
 
 /**
  * A cycle chassis. [speed], [dex] and [armor] are the three stats, each 1 to 10:
  * speed sets top speed and acceleration, dex (dexterity) sets how tight it turns, and armor sets
- * its weight in a ram and, at 5 and 8, adds a plate that absorbs one hit on a wall of light.
+ * its weight in a ram and how forgiving glancing off walls is (see Physics.glanceLimit).
  * @property wheels 2 or 3.
  * @property boostCap how much charge its capacitor holds (the boost bar).
- * @property price credits in the garage; 0 is free.
- * @property reward the campaign reward that unlocks it, if it isn't sold.
  */
 data class Chassis(
     val id: String, val name: String, val wheels: Int, val desc: String,
     val speed: Int, val dex: Int, val armor: Int, val boostCap: Double,
-    val price: Int = 0, val reward: String? = null,
 )
 
 /** The chassis list, upgrades and stat formulas. */
@@ -23,11 +21,11 @@ object Cycles {
     /** Every chassis. The two-wheel Dart is the default. */
     val ALL: List<Chassis> = listOf(
         Chassis("dart", "Dart", 2, "The all-rounder. Balanced and forgiving.", 6, 6, 4, 100.0),
-        Chassis("skiff", "Razor", 2, "Featherweight. Turns inside anything, folds in a ram.", 5, 9, 2, 90.0, price = 900),
-        Chassis("glaive", "Glaive", 2, "Long blade frame with a huge capacitor. Champion's ride.", 7, 7, 5, 145.0, reward = "arena4"),
-        Chassis("trike", "Bastion", 3, "Two wheels up front and heavy plating. Takes two hits.", 4, 4, 9, 105.0),
-        Chassis("mono", "Drift", 3, "Delta trike. Quick in a straight line, wide in the turns.", 8, 4, 5, 110.0, price = 900),
-        Chassis("comet", "Comet", 3, "Three-wheel dragster built for the skyways.", 9, 5, 6, 120.0, reward = "race4"),
+        Chassis("skiff", "Razor", 2, "Featherweight. Turns inside anything, but folds in a ram and has to glance gently.", 5, 9, 2, 90.0),
+        Chassis("glaive", "Glaive", 2, "Long blade frame with a huge capacitor.", 7, 7, 5, 145.0),
+        Chassis("trike", "Bastion", 3, "Two wheels up front and heavy plating. Shrugs off walls it would kill others on.", 4, 4, 9, 105.0),
+        Chassis("mono", "Drift", 3, "Delta trike. Quick in a straight line, wide in the turns.", 8, 4, 5, 110.0),
+        Chassis("comet", "Comet", 3, "Three-wheel dragster built for the skyways.", 9, 5, 6, 120.0),
     )
 
     /** The chassis with [id], or the Dart. */
@@ -35,32 +33,46 @@ object Cycles {
 }
 
 /**
- * Garage upgrades, each 0 to 3 levels. [engine] (Motor) adds speed, [gyro] dexterity, [struts]
- * (Plating) armor, and [cap] (Capacitor) 8% more boost charge per level.
+ * Garage tuning: four settings, each from -2 to +2 and 0 by default, free to change. Every one is
+ * a tradeoff; nothing is just better.
+ *  - [engine] (Gearing): higher gears add top speed and cost acceleration.
+ *  - [gyro] (Steering): quicker steering turns tighter and costs a little top speed.
+ *  - [struts] (Plating): more plating adds armor (more weight in a ram, and you glance off walls
+ *    at steeper angles and higher speeds) and costs acceleration and a little turning; less does
+ *    the opposite.
+ *  - [cap] (Capacitor): a bigger capacitor holds more boost and refills more slowly.
+ * The field names are the old upgrade names, kept so saves and rooms still read them.
  */
 data class Tune(val engine: Int = 0, val gyro: Int = 0, val struts: Int = 0, val cap: Int = 0) {
-    /** The level of the part named [id] ("engine", "gyro", "struts" or "cap"). */
+    /** The setting named [id] ("engine", "gyro", "struts" or "cap"). */
     operator fun get(id: String): Int = when (id) { "engine" -> engine; "gyro" -> gyro; "struts" -> struts; "cap" -> cap; else -> 0 }
 
-    /** A copy with the part named [id] set to [level]. */
+    /** A copy with the setting named [id] at [level]. */
     fun with(id: String, level: Int): Tune = when (id) {
         "engine" -> copy(engine = level); "gyro" -> copy(gyro = level); "struts" -> copy(struts = level); "cap" -> copy(cap = level); else -> this
     }
 
-    /** Every level brought into 0..3, for tunes that arrive over the network. */
-    fun sanitized(): Tune = Tune(engine.coerceIn(0, 3), gyro.coerceIn(0, 3), struts.coerceIn(0, 3), cap.coerceIn(0, 3))
+    /** Every setting brought into -2..2 (for tunes from the network, and saves from before tuning had tradeoffs). */
+    fun sanitized(): Tune = Tune(engine.coerceIn(-2, 2), gyro.coerceIn(-2, 2), struts.coerceIn(-2, 2), cap.coerceIn(-2, 2))
+
+    /**
+     * One tuning setting for the garage.
+     * @property low what turning it down favours, and [high] what turning it up favours.
+     */
+    data class Part(val id: String, val name: String, val low: String, val high: String)
 
     companion object {
-        /** The four upgrade parts as id, name and what a level does, in garage order. */
-        val PARTS = listOf(
-            Triple("engine", "Motor", "Speed +1 per level"),
-            Triple("gyro", "Gyro", "Dexterity +1 per level"),
-            Triple("struts", "Plating", "Armor +1 per level"),
-            Triple("cap", "Capacitor", "Kick charge +8% per level"),
-        )
+        /** The lowest and highest setting. */
+        const val MIN = -2
+        const val MAX = 2
 
-        /** What levels 1, 2 and 3 cost. */
-        val PRICES = intArrayOf(400, 900, 1600)
+        /** The four settings, in garage order. */
+        val PARTS = listOf(
+            Part("engine", "Gearing", "Acceleration", "Top speed"),
+            Part("gyro", "Steering", "Top speed", "Tight turns"),
+            Part("struts", "Plating", "Light and quick", "Heavy: glances off more"),
+            Part("cap", "Capacitor", "Fast refill", "Big boost"),
+        )
     }
 }
 
@@ -76,11 +88,13 @@ data class TrailLength(val id: String, val name: String, val len: Double)
  * @property accel acceleration in m/s per second.
  * @property turn turning rate in radians per second at full lock.
  * @property plates how many hits on a wall its armor absorbs (0, 1 or 2).
+ * @property boostRefill how fast the boost bar refills, as a multiple of normal.
  * @property mass weight in a ram.
  */
 data class Stats(
     val speed: Int, val dex: Int, val armor: Int, val plates: Int,
     val vmax: Double, val accel: Double, val turn: Double, val boostCap: Double, val mass: Double,
+    val boostRefill: Double = 1.0,
 )
 
 /** Stat formulas and other match options. */
@@ -100,27 +114,28 @@ object Rules {
         TrailLength("long", "Long", 640.0), TrailLength("endless", "Endless", 99999.0),
     )
 
-    /** Armor plates for an armor stat: one at 5, two at 8. */
-    fun platesFor(armor: Int): Int = if (armor >= 8) 2 else if (armor >= 5) 1 else 0
+    /** Armor plates no longer absorb hits (armor makes glancing more forgiving instead); always 0. */
+    @Suppress("UNUSED_PARAMETER") fun platesFor(armor: Int): Int = 0
 
     /**
      * A cycle's driving numbers.
-     * @param stock true in "stock" lobbies, where garage upgrades are ignored so everyone is equal.
+     * @param stock true in "stock" lobbies, where garage tuning is ignored so everyone rides the same.
      * @param mul the match's speed class multiplier.
      */
     fun computeStats(chassisId: String, tune: Tune?, stock: Boolean, mul: Double = 1.0): Stats {
         val c = Cycles.byId(chassisId)
-        val t = if (stock || tune == null) Tune() else tune
-        val speed = c.speed + t.engine
-        val dex = c.dex + t.gyro
-        val armor = c.armor + t.struts
+        val t = if (stock || tune == null) Tune() else tune.sanitized()
+        val armor = (c.armor + t.struts).coerceIn(1, 10)
         return Stats(
-            speed = speed, dex = dex, armor = armor, plates = platesFor(armor),
-            vmax = (37 + speed * 1.5) * mul,
-            accel = (22 + speed * 1.3) * mul,
+            speed = c.speed, dex = c.dex, armor = armor, plates = platesFor(armor),
+            // gearing trades acceleration for top speed; quick steering costs a little top speed
+            vmax = (37 + c.speed * 1.5 + t.engine * 1.6 - t.gyro * 0.7) * mul,
+            // plating is weight: it slows acceleration and turning a little
+            accel = (22 + c.speed * 1.3 - t.engine * 2.4 - t.struts * 1.3) * mul,
             // faster classes turn a little quicker too, or nobody could make the corners
-            turn = (1.62 + dex * 0.125) * (1 + (mul - 1) * 0.45),
-            boostCap = c.boostCap * (1 + 0.08 * t.cap),
+            turn = (1.62 + c.dex * 0.125 + t.gyro * 0.12 - t.struts * 0.035) * (1 + (mul - 1) * 0.45),
+            boostCap = c.boostCap * (1 + 0.15 * t.cap),
+            boostRefill = 1 - 0.13 * t.cap,
             mass = 0.65 + armor * 0.1,
         )
     }

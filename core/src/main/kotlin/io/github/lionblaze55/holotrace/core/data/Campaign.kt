@@ -134,12 +134,12 @@ object Campaign {
 
     /** What clearing each tier unlocks. */
     val REWARD_TEXT = mapOf(
-        "arena1" to "Unlocked: 300 bonus credits", "arena2" to "Unlocked: Halo helmet", "arena3" to "Unlocked: 600 bonus credits", "arena4" to "Unlocked: Glaive cycle and Prism wake",
-        "race1" to "Unlocked: 300 bonus credits", "race2" to "Unlocked: Ember wake style", "race3" to "Unlocked: 600 bonus credits", "race4" to "Unlocked: Comet cycle and Solar wake",
+        "arena1" to "Unlocked: 300 bonus credits", "arena2" to "Unlocked: Halo helmet", "arena3" to "Unlocked: 600 bonus credits", "arena4" to "Unlocked: Prism wake colour and 1000 bonus credits",
+        "race1" to "Unlocked: 300 bonus credits", "race2" to "Unlocked: Ember wake style", "race3" to "Unlocked: 600 bonus credits", "race4" to "Unlocked: Solar wake colour and 1000 bonus credits",
     )
 
-    /** Bonus credits for clearing a tier (the tiers whose reward isn't an item). */
-    val REWARD_CREDITS = mapOf("arena1" to 300, "arena3" to 600, "race1" to 300, "race3" to 600)
+    /** Bonus credits for clearing a tier (on top of any item it unlocks). */
+    val REWARD_CREDITS = mapOf("arena1" to 300, "arena3" to 600, "arena4" to 1000, "race1" to 300, "race3" to 600, "race4" to 1000)
 
     /** The campaign for "arena" or "race". */
     fun forMode(mode: String): CampaignDef = if (mode == "race") RACE else ARENA

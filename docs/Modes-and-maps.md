@@ -27,7 +27,8 @@ don't shatter: you bounce off it, the way a bike glances off a barrier.
 - **You feel it.** Sparks fly off the contact, there's a metallic zing, and the phone gives a thump
   sized to the hit (if **Vibration** is on in Settings).
 
-How shallow is shallow enough depends on your speed:
+How shallow is shallow enough depends on your speed and your armor. These are for an average
+cycle; a heavy one can take a wall at a steeper angle and keeps that to higher speeds (a Bastion gets about 40° at top speed, 45° with full plating), a light one has to be gentler:
 
 | Speed | Steepest angle you can glance off |
 |---|---|
@@ -37,21 +38,25 @@ How shallow is shallow enough depends on your speed:
 | Top speed | about 22° |
 | Boosting | about 12° |
 
-Anything steeper than that, and anything over 60° at any speed, shatters you as before (unless an
-armor plate or shield takes the hit).
+Anything steeper than that, and anything over 70° at any speed, shatters you (unless an Aegis
+shield takes the hit). Armor never absorbs a hit.
 
 Once an arena round's deck starts closing in, its edge no longer bounces you: touching it
 shatters you. That's what makes sure every round ends.
 
 ## Cycles
 
-Every cycle has **Speed**, **Dexterity** (how tightly it turns) and **Armor**. Armored cycles carry
-plates that each absorb a hit. Jump hops over walls; your wake follows you through the air, so a jump
-leaves an arch other riders can pass under. Some decks have raised levels: ride up the ramps or drop
-off an edge. Riding into the side of a raised level is a crash.
+Every cycle has **Speed**, **Dexterity** (how tightly it turns) and **Armor** (its weight). Jump hops
+over walls; your wake follows you through the air, so a jump leaves an arch other riders can pass
+under. Ride off an edge to drop down a level. Riding into the side of a raised level is like hitting
+a wall.
 
-Ram someone from the side to shove them. Brake to tighten a turn. Boost burns the charge bar, which
-refills as you ride.
+Ram someone from the side to shove them; heavier cycles shove harder. Meet someone **head-on** at
+speed and whoever hits harder, weight times speed, rides through and shatters the other. A heavy
+cycle wins at the same speed, but a light one coming in much faster can still beat a slow heavy
+one. Two even hits shatter both.
+
+Brake to tighten a turn. Boost burns the charge bar, which refills as you ride.
 
 ## Pickups
 

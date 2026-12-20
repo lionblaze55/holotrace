@@ -52,10 +52,34 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.fillMaxSize
 import kotlin.math.roundToInt
 import kotlin.random.Random
 
 private var garageTab = "cycle"
+
+/**
+ * A locked item being tried on: the design with it on, shown on the stand without being saved.
+ * @property price credits to buy it (0 if it can't be bought).
+ * @property reward the campaign tier that unlocks it instead, if any.
+ * @property unlock adds it to what you own.
+ */
+private class TryOn(val design: Design, val label: String, val price: Int, val reward: String?, val unlock: (SaveData) -> SaveData)
+
+/** "Clear the Circuit Decks", for the campaign tier with reward [id]. */
+private fun rewardHint(id: String): String {
+    for (mode in listOf("arena", "race")) {
+        val c = io.github.lionblaze55.holotrace.core.data.Campaign.forMode(mode)
+        c.tiers.firstOrNull { it.reward == id }?.let { return "Clear the ${it.name} in the ${c.name} to unlock it." }
+    }
+    return "A campaign reward."
+}
 /** Colours before each shuffle, so Undo can step back. */
 private val shuffleUndo = ArrayList<Map<String, Any?>>()
 
@@ -65,9 +89,19 @@ fun GarageScreen(app: AppModel) {
     var tab by remember { mutableStateOf(garageTab) }
     var buying by remember { mutableStateOf<Triple<String, Int, () -> Unit>?>(null) }
     var picking by remember { mutableStateOf<String?>(null) }
+    var trying by remember { mutableStateOf<TryOn?>(null) }
     val save = app.save
     val d = save.design
-    fun set(k: String, v: Any?) = app.designChanged(d.with(k, v))
+    /** What's on the stand: the design, or the one being tried on. */
+    val shown = trying?.design ?: d
+    // the stand shows what's being tried on; leaving the garage (or taking it off) puts yours back
+    LaunchedEffect(trying) { val t = trying; app.engine.post { showroom(t?.design ?: app.save.design) } }
+    DisposableEffect(Unit) { onDispose { app.engine.post { showroom(app.save.design) } } }
+    fun set(k: String, v: Any?) { trying = null; app.designChanged(d.with(k, v)) }
+    /** Puts a locked item on the stand to see it, with a way to buy it if it's for sale. */
+    fun tryOn(k: String, v: Any?, label: String, price: Int, reward: String?, unlock: (SaveData) -> SaveData) {
+        trying = TryOn((trying?.design ?: d).with(k, v), label, price, reward, unlock); app.audio.synth.click()
+    }
     fun buy(label: String, price: Int, then: (SaveData) -> SaveData) {
         if (save.credits < price) { app.say("Not enough credits for $label"); return }
         buying = Triple(label, price) { app.store.update { then(it).copy(credits = it.credits - price) }; app.audio.synth.pickup(); app.designChanged(app.save.design) }
@@ -84,14 +118,9 @@ fun GarageScreen(app: AppModel) {
                                 Text(if (wheels == 2) "TWO-WHEEL" else "THREE-WHEEL", style = Holo.label)
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     for (c in Cycles.ALL.filter { it.wheels == wheels }) {
-                                        val owned = save.ownsChassis(c.id)
                                         Column(Modifier.width(180.dp).background(Holo.panel2).border(if (d.chassis == c.id) 2.dp else 1.dp, if (d.chassis == c.id) Holo.cyan else Holo.line2)
-                                            .clickable {
-                                                when { owned -> { set("chassis", c.id); app.audio.synth.click() }
-                                                    c.reward != null -> app.say("Win the " + (if (c.reward!!.startsWith("arena")) "Arena League" else "Skyway Circuit") + " to unlock")
-                                                    else -> buy(c.name, c.price) { s -> s.copy(owned = s.owned.copy(chassis = s.owned.chassis + c.id), design = s.design.with("chassis", c.id)) } }
-                                            }.padding(12.dp)) {
-                                            Row { Text(c.name.uppercase(), style = Holo.heading.copy(fontSize = 15.sp), modifier = Modifier.weight(1f)); if (!owned) Text(if (c.reward != null) "Campaign" else "◈ ${c.price}", style = Holo.hint.copy(color = Holo.gold, fontSize = 11.sp)) }
+                                            .clickable { set("chassis", c.id); app.audio.synth.click() }.padding(12.dp)) {
+                                            Text(c.name.uppercase(), style = Holo.heading.copy(fontSize = 15.sp))
                                             Text(c.desc, style = Holo.hint)
                                             for ((l, v) in listOf("Speed" to c.speed, "Dexterity" to c.dex, "Armor" to c.armor)) {
                                                 Row { Text(l, style = Holo.hint, modifier = Modifier.weight(1f)); Text("$v", style = Holo.hint.copy(color = Holo.text)) }
@@ -101,7 +130,7 @@ fun GarageScreen(app: AppModel) {
                                     }
                                 }
                             }
-                            Text("Speed sets top speed and acceleration. Dexterity sets how tight you turn. Armor adds weight in a ram, and at 5 and 8 it adds a plate that absorbs one hit on a wall of light.", style = Holo.hint)
+                            Text("Every cycle is yours to ride. Speed sets top speed and acceleration. Dexterity sets how tight you turn. Armor adds weight in a ram and lets you glance off walls at steeper angles and higher speeds; nothing survives hitting one head-on. Fine-tune any of them on the Tuning tab.", style = Holo.hint)
                         }
                         "body" -> {
                             Text("Body parts are cosmetic and free. They fit every cycle.", style = Holo.hint)
@@ -119,14 +148,14 @@ fun GarageScreen(app: AppModel) {
                                 }
                                 HoloButton("Undo", small = true, enabled = shuffleUndo.isNotEmpty()) { shuffleUndo.removeLastOrNull()?.let { app.designChanged(d.with(it)) } }
                             }
-                            for ((key, label) in DesignSchema.COLOURS) PaintRow(app, d, key, label, ::buy) { picking = key }
+                            for ((key, label) in DesignSchema.COLOURS) PaintRow(app, shown, key, label, { k, v -> set(k, v) }, ::tryOn) { picking = key }
                             Text("WAKE STYLE", style = Holo.label)
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 for (st in DesignSchema.TRAIL_STYLES) {
                                     val owned = save.ownsStyle(st.id)
-                                    HoloButton(st.name + if (owned) "" else if (st.reward != null) " · campaign" else " · ◈${st.price}", small = true, primary = d.trailStyle == st.id) {
-                                        when { owned -> set("trailStyle", st.id); st.reward != null -> app.say("Campaign reward")
-                                            else -> buy("${st.name} wake", st.price) { s -> s.copy(owned = s.owned.copy(styles = s.owned.styles + st.id), design = s.design.with("trailStyle", st.id)) } }
+                                    HoloButton(st.name + if (owned) "" else " 🔒", small = true, primary = shown.trailStyle == st.id) {
+                                        if (owned) set("trailStyle", st.id)
+                                        else tryOn("trailStyle", st.id, "${st.name} wake", st.price, st.reward) { s -> s.copy(owned = s.owned.copy(styles = s.owned.styles + st.id)) }
                                     }
                                 }
                             }
@@ -138,9 +167,9 @@ fun GarageScreen(app: AppModel) {
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 for (h in DesignSchema.HELMETS) {
                                     val owned = save.ownsHelmet(h.id)
-                                    HoloButton(h.name + if (owned) "" else if (h.reward != null) " · campaign" else " · ◈${h.price}", small = true, primary = d.helmet == h.id) {
-                                        when { owned -> set("helmet", h.id); h.reward != null -> app.say("Campaign reward")
-                                            else -> buy(h.name, h.price) { s -> s.copy(owned = s.owned.copy(helmets = s.owned.helmets + h.id), design = s.design.with("helmet", h.id)) } }
+                                    HoloButton(h.name + if (owned) "" else " 🔒", small = true, primary = shown.helmet == h.id) {
+                                        if (owned) set("helmet", h.id)
+                                        else tryOn("helmet", h.id, "${h.name} helmet", h.price, h.reward) { s -> s.copy(owned = s.owned.copy(helmets = s.owned.helmets + h.id)) }
                                     }
                                 }
                             }
@@ -151,22 +180,38 @@ fun GarageScreen(app: AppModel) {
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { for (e in DesignSchema.EMBLEMS) HoloButton(e, small = true, primary = d.emblem == e) { set("emblem", e) } }
                         }
                         "tuning" -> {
-                            Text("Tuning applies to campaign, quick play and any lobby that doesn't use stock cycles.", style = Holo.hint)
-                            for ((id, name, what) in Tune.PARTS) {
-                                val lv = save.tune[id]
-                                Row(Modifier.fillMaxWidth().background(Holo.panel2).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text(name, style = Holo.body.copy(fontWeight = FontWeight.ExtraBold)); Text(what, style = Holo.hint)
-                                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 4.dp)) { repeat(3) { i -> Box(Modifier.size(18.dp, 6.dp).background(if (i < lv) Holo.orange else Color(0x22FFFFFF))) } }
+                            Text("Tuning is free and every setting is a tradeoff: nothing is just better. It applies in the campaign, quick play and any room that doesn't use stock cycles.", style = Holo.hint)
+                            for (part in Tune.PARTS) {
+                                val lv = save.tune[part.id]
+                                Column(Modifier.fillMaxWidth().background(Holo.panel2).padding(horizontal = 12.dp, vertical = 8.dp)) {
+                                    LabeledSlider(part.name, lv.toFloat(), Tune.MIN.toFloat()..Tune.MAX.toFloat(), if (lv == 0) "Balanced" else if (lv > 0) "+$lv" else "$lv", steps = Tune.MAX - Tune.MIN - 1) { v ->
+                                        val n = v.roundToInt()
+                                        if (n != lv) { app.store.update { it.copy(tune = it.tune.with(part.id, n)) }; app.audio.synth.click(); app.session?.myDesignChanged() }
                                     }
-                                    if (lv >= 3) HoloButton("Maxed", small = true, enabled = false) {}
-                                    else HoloButton("◈ ${Tune.PRICES[lv]}", small = true, primary = true) { buy("$name level ${lv + 1}", Tune.PRICES[lv]) { s -> s.copy(tune = s.tune.with(id, lv + 1)) } }
+                                    Row { Text("◂ " + part.low, style = Holo.hint, modifier = Modifier.weight(1f)); Text(part.high + " ▸", style = Holo.hint) }
                                 }
                             }
-                            val st = Rules.computeStats(d.chassis, save.tune, false)
-                            Text("${Cycles.byId(d.chassis).name} now: Speed ${st.speed} · Dexterity ${st.dex} · Armor ${st.armor} (${st.plates} plate${if (st.plates == 1) "" else "s"}) · ${(st.vmax * 3.6).roundToInt()} km/h", style = Holo.hint)
+                            TuneSheet(d.chassis, save.tune)
+                            HoloButton("Reset tuning", small = true, enabled = save.tune != Tune()) { app.store.update { it.copy(tune = Tune()) }; app.session?.myDesignChanged() }
                         }
                         else -> Designs(app, d, save)
+                    }
+                }
+            }
+        }
+    }
+    trying?.let { t ->
+        // a bar over the stand: what's on, how to get it, and taking it off again
+        Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp), contentAlignment = Alignment.BottomStart) {
+            Panel(Modifier.widthIn(max = 380.dp)) {
+                Text("TRYING ON", style = Holo.label)
+                Text(t.label.uppercase(), style = Holo.heading.copy(fontSize = 17.sp))
+                Text(if (t.reward != null) rewardHint(t.reward) else "◈ ${t.price} to keep it. You have ◈ ${save.credits}.", style = Holo.hint)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    HoloButton("Take it off", Modifier.weight(1f), small = true) { trying = null }
+                    if (t.reward == null && t.price > 0) HoloButton("Buy ◈ ${t.price}", Modifier.weight(1f), small = true, primary = true, enabled = save.credits >= t.price) {
+                        app.store.update { t.unlock(it).copy(credits = it.credits - t.price, design = t.design) }
+                        app.audio.synth.pickup(); trying = null; app.designChanged(app.save.design)
                     }
                 }
             }
@@ -187,19 +232,21 @@ private val LIGHT_KEYS = setOf("trail", "glow", "wheelGlow")
 /** One colour slot's swatches: Auto (where allowed), every paint, and a custom colour. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PaintRow(app: AppModel, d: Design, key: String, label: String, buy: (String, Int, (SaveData) -> SaveData) -> Unit, custom: () -> Unit) {
+private fun PaintRow(
+    app: AppModel, d: Design, key: String, label: String, set: (String, Any?) -> Unit,
+    tryOn: (String, Any?, String, Int, String?, (SaveData) -> SaveData) -> Unit, custom: () -> Unit,
+) {
     val save = app.save
     val cur = d[key] as? String
     Text(label.uppercase(), style = Holo.label)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (key !in DesignSchema.REQUIRED_COLOURS) Swatch(Holo.panel2, cur == null, label = "A") { app.designChanged(d.with(key, null)) }
+        if (key !in DesignSchema.REQUIRED_COLOURS) Swatch(Holo.panel2, cur == null, label = "A") { set(key, null) }
         val list = Paints.ALL.filter { p -> if (key in LIGHT_KEYS) !p.bodyOnly && (key == "trail" || p.special == null) else p.special == null }
         for (p in list) {
             val owned = save.ownsColour(p.id)
             Swatch(rgb(Paints.rgb(p.id)), cur == p.id, locked = !owned) {
-                when { owned -> { app.designChanged(d.with(key, p.id)); app.audio.synth.click() }
-                    p.reward != null -> app.say("Campaign reward")
-                    else -> buy("${p.name} paint", p.price) { s -> s.copy(owned = s.owned.copy(colours = s.owned.colours + p.id), design = s.design.with(key, p.id)) } }
+                if (owned) { set(key, p.id); app.audio.synth.click() }
+                else tryOn(key, p.id, "${p.name} paint", p.price, p.reward) { s -> s.copy(owned = s.owned.copy(colours = s.owned.colours + p.id)) }
             }
         }
         val isCustom = cur != null && Paints.isHex(cur)
@@ -253,7 +300,6 @@ private fun designJson(name: String, d: Design) = Json { prettyPrint = true }.en
  */
 private fun applyDesign(app: AppModel, n: Design): List<String> {
     val save = app.save; val cur = save.design; var d = n; val skipped = ArrayList<String>()
-    if (!save.ownsChassis(d.chassis)) { skipped += Cycles.byId(d.chassis).name; d = d.with("chassis", cur.chassis) }
     for (k in DesignSchema.COLOURS.keys) { val c = d[k] as? String ?: continue; if (!Paints.isHex(c) && !save.ownsColour(c)) { skipped += Paints.byId(c).name; d = d.with(k, cur[k]) } }
     if (!save.ownsHelmet(d.helmet)) { skipped += DesignSchema.HELMETS.first { it.id == d.helmet }.name; d = d.with("helmet", cur.helmet) }
     if (!save.ownsStyle(d.trailStyle)) { skipped += DesignSchema.TRAIL_STYLES.first { it.id == d.trailStyle }.name + " wake"; d = d.with("trailStyle", cur.trailStyle) }
@@ -309,3 +355,35 @@ private fun Designs(app: AppModel, d: Design, save: SaveData) {
     }
 }
 
+/**
+ * What tuning does to cycle [chassis]: each number as it is now, with how far tuning has moved it
+ * from the untuned cycle (green where it helps, orange where it costs).
+ */
+@Composable
+private fun TuneSheet(chassis: String, tune: Tune) {
+    val base = Rules.computeStats(chassis, Tune(), false)
+    val now = Rules.computeStats(chassis, tune, false)
+    @Composable fun line(label: String, v: Double, b: Double, fmt: (Double) -> String, higherIsBetter: Boolean = true) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(label, style = Holo.hint, modifier = Modifier.weight(1f))
+            val diff = v - b
+            if (kotlin.math.abs(diff) > 1e-6) {
+                val good = (diff > 0) == higherIsBetter
+                Text((if (diff > 0) "+" else "−") + fmt(kotlin.math.abs(diff)) + "  ", style = Holo.hint.copy(color = if (good) Holo.good else Holo.orange, fontSize = 11.sp))
+            }
+            Text(fmt(v), style = Holo.body.copy(fontWeight = FontWeight.Bold))
+        }
+    }
+    Column(Modifier.fillMaxWidth().background(Holo.panel2).padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(Cycles.byId(chassis).name.uppercase() + " AS TUNED", style = Holo.label)
+        line("Top speed", now.vmax * 3.6, base.vmax * 3.6, { "${it.roundToInt()} km/h" })
+        line("Acceleration", now.accel, base.accel, { "%.1f".format(it) })
+        line("Turning", Math.toDegrees(now.turn), Math.toDegrees(base.turn), { "${it.roundToInt()}°/s" })
+        line("Armor", now.armor.toDouble(), base.armor.toDouble(), { "${it.roundToInt()}" })
+        // the steepest wall you can glance off at full speed, which armor widens
+        line("Glance at top speed", Math.toDegrees(io.github.lionblaze55.holotrace.core.sim.Physics.glanceLimit(1.0, now.armor)), Math.toDegrees(io.github.lionblaze55.holotrace.core.sim.Physics.glanceLimit(1.0, base.armor)), { "${it.roundToInt()}°" })
+        line("Weight in a ram", now.mass, base.mass, { "%.2f".format(it) })
+        line("Boost charge", now.boostCap, base.boostCap, { "${it.roundToInt()}" })
+        line("Boost refill", now.boostRefill * 100, base.boostRefill * 100, { "${it.roundToInt()}%" })
+    }
+}

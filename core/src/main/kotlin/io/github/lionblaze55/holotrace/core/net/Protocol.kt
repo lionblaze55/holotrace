@@ -79,7 +79,7 @@ object J {
 object Codec {
     fun tune(t: Tune) = buildJsonObject { put("engine", t.engine); put("gyro", t.gyro); put("struts", t.struts); put("cap", t.cap) }
     fun tune(o: JsonObject?): Tune {
-        fun f(k: String) = ((o?.get(k) as? JsonPrimitive)?.intOrNull ?: 0).coerceIn(0, 3)
+        fun f(k: String) = ((o?.get(k) as? JsonPrimitive)?.intOrNull ?: 0).coerceIn(Tune.MIN, Tune.MAX)
         return Tune(f("engine"), f("gyro"), f("struts"), f("cap"))
     }
 

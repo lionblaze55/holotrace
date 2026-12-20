@@ -93,7 +93,9 @@ class GlanceTest {
         val rnd = java.util.Random(7)
         var glances = 0
         repeat(150) { run ->
-            val g = Game(MatchConfig(Mode.ARENA, "basin", listOf(PlayerSlot("r", "Rider", Design.DEFAULT), PlayerSlot("w", "Wall", Design.DEFAULT), PlayerSlot("o", "Other", Design.DEFAULT)), seed = run.toLong(), target = 3, introSeconds = 0.0))
+            // every chassis, light to heavy, since armor changes how steep a glance can be
+            val chassis = listOf("skiff", "dart", "glaive", "mono", "comet", "trike")[run % 6]
+            val g = Game(MatchConfig(Mode.ARENA, "basin", listOf(PlayerSlot("r", "Rider", Design.DEFAULT.with("chassis", chassis)), PlayerSlot("w", "Wall", Design.DEFAULT), PlayerSlot("o", "Other", Design.DEFAULT)), seed = run.toLong(), target = 3, introSeconds = 0.0))
             var i = 0
             while (g.phase != Phase.PLAY && i++ < 600) g.step()
             g.cycle("o")!!.let { it.x = 0.0; it.z = -150.0; it.lpx = it.x; it.lpz = it.z }
@@ -122,6 +124,33 @@ class GlanceTest {
             for (a in r.segs) for (b in wall) assertTrue("run $run: the rider's wake crossed the wall", segHit(a.ax, a.az, a.bx, a.bz, b.ax, b.az, b.bx, b.bz) < 0 || abs(a.bx) < 1e-6 || abs(a.bz) < 1e-6)
         }
         println("corner runs: $glances glances")
-        assertTrue("the test should actually glance", glances > 20)
+        assertTrue("the test should actually glance", glances > 15)
+    }
+
+    @Test fun armorWidensGlancing() {
+        // heavier cycles can take a wall at a steeper angle, and keep that to higher speeds
+        for (f in listOf(0.3, 0.7, 1.0, 1.3)) {
+            assertTrue(Physics.glanceLimit(f, 9) > Physics.glanceLimit(f, 5))
+            assertTrue(Physics.glanceLimit(f, 5) > Physics.glanceLimit(f, 2))
+        }
+        assertTrue(Physics.glanceLimit(0.0, 10) <= Math.toRadians(Physics.GLANCE_MAX_DEG) + 1e-9)
+    }
+
+    /** Two cycles ([ca] at [va] m/s and [cb] at [vb]) meet head-on; returns who's left alive. */
+    private fun ram(ca: String, va: Double, cb: String, vb: Double): Pair<Boolean, Boolean> {
+        val g = Game(MatchConfig(Mode.ARENA, "basin", listOf(PlayerSlot("a", "A", Design.DEFAULT.with("chassis", ca)), PlayerSlot("b", "B", Design.DEFAULT.with("chassis", cb)), PlayerSlot("o", "O", Design.DEFAULT)), seed = 2, target = 3, introSeconds = 0.0))
+        var i = 0
+        while (g.phase != Phase.PLAY && i++ < 600) g.step()
+        g.cycle("o")!!.let { it.x = 0.0; it.z = -150.0; it.lpx = it.x; it.lpz = it.z }
+        val a = g.cycle("a")!!; val b = g.cycle("b")!!
+        for ((c, x, h) in listOf(Triple(a, -6.0, 0.0), Triple(b, 6.0, Math.PI))) { c.x = x; c.z = 0.0; c.h = h; c.px = x; c.pz = 0.0; c.lpx = x; c.lpz = 0.0; c.invulnT = 0.0; c.emitting = false }
+        repeat(20) { a.v = if (a.alive) va else 0.0; b.v = if (b.alive) vb else 0.0; g.step() }
+        return a.alive to b.alive
+    }
+
+    @Test fun headOnRamsFavourWeightAndSpeed() {
+        assertEquals("heavy beats light at the same speed", true to false, ram("trike", 40.0, "skiff", 40.0))
+        assertEquals("the same cycles at the same speed both go", false to false, ram("dart", 40.0, "dart", 40.0))
+        assertEquals("a fast light cycle beats a slow heavy one", false to true, ram("trike", 12.0, "skiff", 46.0))
     }
 }

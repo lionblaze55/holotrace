@@ -34,7 +34,7 @@ The full list is in [Controls](Controls.md).
 
 - **Top left:** the mode, time left or lap, and your position.
 - **Top right:** the minimap. Coloured dots are riders, small squares are pickups.
-- **Bottom:** your speed, the boost bar, armor plates and the item you're holding.
+- **Bottom:** your speed, the boost bar and the item you're holding.
 - **Middle:** countdowns, round results, and "SHATTERED" when you crash.
 - **Left side:** a short feed of who shattered whom.
 
