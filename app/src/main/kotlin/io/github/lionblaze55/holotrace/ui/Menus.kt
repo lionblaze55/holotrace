@@ -60,36 +60,16 @@ import io.github.lionblaze55.holotrace.update.AppUpdater
 @Composable
 fun MainMenu(app: AppModel) {
     val s = app.save
-    Row(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 22.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.widthIn(260.dp, 440.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Logo()
-            HoloButton("Multiplayer", Modifier.fillMaxWidth(), primary = true, big = true, sub = "Online room codes and LAN, bots fill empty seats") { app.go(Screen.MULTI) }
-            HoloButton("Campaign", Modifier.fillMaxWidth(), big = true, sub = "Arena League and Skyway Circuit") { app.go(Screen.CAMPAIGN) }
-            HoloButton("Quick Play", Modifier.fillMaxWidth(), big = true, sub = "Deathmatch, arena or race against bots") { app.quickPlay() }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                HoloButton("Garage", Modifier.weight(1f), sub = "Rider, cycle, paint, tuning") { app.go(Screen.GARAGE) }
-                HoloButton("Settings", Modifier.weight(1f), sub = "Controls, tilt, audio") { app.go(Screen.SETTINGS) }
-            }
-            HoloButton("How to play", small = true) { app.go(Screen.HOWTO) }
-            Text(buildAnnotatedString {
-                append("v${BuildConfig.VERSION_NAME} · ")
-                withStyle(SpanStyle(color = rgb(Paints.rgb(s.design.trail)))) { append("${s.design.emblem} ${s.name}") }
-                append(" on a ${Cycles.byId(s.design.chassis).name}")
-            }, style = Holo.hint)
+    MainMenuView(BuildConfig.VERSION_NAME, "${s.design.emblem} ${s.name}", rgb(Paints.rgb(s.design.trail)), Cycles.byId(s.design.chassis).name,
+        Modifier.windowInsetsPadding(WindowInsets.safeDrawing)) {
+        when (it) {
+            MenuItem.MULTIPLAYER -> app.go(Screen.MULTI)
+            MenuItem.CAMPAIGN -> app.go(Screen.CAMPAIGN)
+            MenuItem.QUICK_PLAY -> app.quickPlay()
+            MenuItem.GARAGE -> app.go(Screen.GARAGE)
+            MenuItem.SETTINGS -> app.go(Screen.SETTINGS)
+            MenuItem.HOW_TO -> app.go(Screen.HOWTO)
         }
-    }
-}
-
-/** HOLOTRACE in two colours over a slanted rule. */
-@Composable
-fun Logo() {
-    Column(Modifier.background(Brush.horizontalGradient(listOf(Color(0xF2030814), Color(0xE6030814), Color(0x00030814)))).padding(start = 0.dp, end = 70.dp, top = 10.dp, bottom = 9.dp)) {
-        Text(buildAnnotatedString {
-            withStyle(SpanStyle(color = Color(0xFFF4F9FF))) { append("HOLO") }
-            withStyle(SpanStyle(color = Holo.cyan)) { append("TRACE") }
-        }, style = Holo.heading.copy(fontSize = 46.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp))
-        Box(Modifier.padding(vertical = 8.dp).width(300.dp).height(3.dp).background(Brush.horizontalGradient(0f to Color(0xFFF4F9FF), 0.3f to Color(0xFFF4F9FF), 0.42f to Holo.cyan, 1f to Color.Transparent)))
-        Text("GRID COMBAT RACING", style = Holo.hint.copy(letterSpacing = 6.sp, fontSize = 12.sp))
     }
 }
 

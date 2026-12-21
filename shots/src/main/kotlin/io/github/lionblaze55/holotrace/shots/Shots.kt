@@ -12,7 +12,9 @@ import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
 import io.github.lionblaze55.holotrace.core.data.Maps
 import io.github.lionblaze55.holotrace.core.match.MapVote
+import io.github.lionblaze55.holotrace.ui.Holo
 import io.github.lionblaze55.holotrace.ui.HoloTheme
+import io.github.lionblaze55.holotrace.ui.MainMenuView
 import io.github.lionblaze55.holotrace.ui.MapVoteView
 import io.github.lionblaze55.holotrace.ui.VoteStage
 import org.jetbrains.skia.EncodedImageFormat
@@ -55,6 +57,7 @@ fun main(args: Array<String>) {
     val arenas = listOf("narrows", "basin@s", "terrace", "causeway")
     // longest skyway names, to check they fit
     val tracks = listOf("switchback", "glasswater", "lattice", "trefoil")
+    if (on("menu")) shoot("menu") { MainMenuView("2.7.0", "◆ Rider", Holo.cyan, "Bastion") {} }
     if (on("vote")) shoot("vote") { vote(false, arenas, mapOf("me" to "terrace", "p1" to "causeway", "p2" to "terrace"), VoteStage.VOTING, -1) }
     if (on("vote-tie")) shoot("vote-tie") { vote(false, arenas, mapOf("me" to "terrace", "p1" to "causeway", "p2" to "terrace", "p3" to "causeway"), VoteStage.SPINNING, 3, listOf("terrace", "causeway"), "terrace") }
     if (on("vote-landed")) shoot("vote-landed") { vote(false, arenas, mapOf("me" to "terrace", "p1" to "causeway", "p2" to "terrace", "p3" to "causeway"), VoteStage.LANDED, 2, listOf("terrace", "causeway"), "terrace") }
