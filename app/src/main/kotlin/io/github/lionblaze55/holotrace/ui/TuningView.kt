@@ -1,6 +1,6 @@
 /*
- * The garage's Tuning tab: a handful of presets to pick from, each trading three steps of one stat
- * for three of its partner (see Tune), the six stat bars as tuned, and the driving numbers.
+ * The garage's Tuning tab: a handful of presets to pick from, each a whole-cycle setup that moves
+ * all six stat bars (see Tune), the bars as tuned, and the driving numbers.
  *
  * This file has no Android parts, so the desktop screenshot tool (:shots) can draw it. Garage.kt
  * connects it to the app.
@@ -39,17 +39,17 @@ import kotlin.math.roundToInt
 
 /**
  * The tuning presets for [chassis], with [tune] picked, and the six stat bars as tuned. [onChange]
- * gets the preset's tune when one is tapped.
+ * gets the new tune when a preset is tapped.
  */
 @Composable
 fun TuningPanel(chassis: Chassis, tune: Tune, onChange: (Tune) -> Unit) {
     val picked = tune.preset
     Column(Modifier.fillMaxWidth().background(Holo.panel2).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(chassis.name.uppercase() + " TUNING", style = Holo.label)
-        // stock on its own, then the presets two to a row, each pair one dial turned either way
+        // stock on its own, then the presets two to a row, opposites side by side
         for (row in listOf(Tune.PRESETS.take(1)) + Tune.PRESETS.drop(1).chunked(2)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (p in row) PresetCard(p, p == picked, chassis, Modifier.weight(1f)) { onChange(p.tune) }
+                for (p in row) PresetCard(p, p == picked, Modifier.weight(1f)) { onChange(Tune(p.id)) }
             }
         }
         for (st in Tune.STATS) {
@@ -63,10 +63,9 @@ fun TuningPanel(chassis: Chassis, tune: Tune, onChange: (Tune) -> Unit) {
     }
 }
 
-/** One preset to tap: its name, what it's for and what it trades on [chassis]; outlined when [on]. */
+/** One preset to tap: its name, what it's for and its biggest trade; outlined when [on]. */
 @Composable
-private fun PresetCard(p: Tune.Preset, on: Boolean, chassis: Chassis, modifier: Modifier, pick: () -> Unit) {
-    val d = Tune.DIALS.firstOrNull { p.tune[it.id] != 0 }
+private fun PresetCard(p: Tune.Preset, on: Boolean, modifier: Modifier, pick: () -> Unit) {
     Column(
         modifier.background(if (on) Holo.cyan.copy(alpha = 0.14f) else Holo.panel).border(if (on) 2.dp else 1.dp, if (on) Holo.cyan else Holo.line2)
             .clickable { pick() }.padding(horizontal = 10.dp, vertical = 8.dp),
@@ -74,14 +73,12 @@ private fun PresetCard(p: Tune.Preset, on: Boolean, chassis: Chassis, modifier: 
     ) {
         Text(p.name.uppercase(), style = Holo.heading.copy(fontSize = 13.sp, color = if (on) Holo.cyan else Holo.text))
         Text(p.desc, style = Holo.hint.copy(fontSize = 11.sp, lineHeight = 14.sp))
-        if (d != null) {
-            val (up, down) = if (p.tune[d.id] > 0) d.high to d.low else d.low to d.high
-            Text(buildAnnotatedString {
-                withStyle(SpanStyle(color = Holo.good)) { append("+3 ${Tune.stat(up).name}") }
-                append("   ")
-                withStyle(SpanStyle(color = Holo.orange)) { append("−3 ${Tune.stat(down).name}") }
-            }, style = Holo.hint.copy(fontSize = 11.sp))
-        }
+        val up = p.moves.maxBy { it.value }; val down = p.moves.minBy { it.value }
+        if (up.value > 0) Text(buildAnnotatedString {
+            withStyle(SpanStyle(color = Holo.good)) { append("+${up.value} ${Tune.stat(up.key).name}") }
+            append("   ")
+            withStyle(SpanStyle(color = Holo.orange)) { append("−${-down.value} ${Tune.stat(down.key).name}") }
+        }, style = Holo.hint.copy(fontSize = 11.sp))
     }
 }
 

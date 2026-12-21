@@ -5,11 +5,11 @@
 package io.github.lionblaze55.holotrace.core.data
 
 /**
- * A cycle chassis and its six stats, each a bar from 0 to 10. The stats come in three pairs, one
- * per tuning dial (see [Tune.DIALS]), and each pair adds up to 10. Across the four chassis every
- * stat is 7 on one, 3 on another and 5 on the other two, so with the dial turned all the way the
- * best at a stat reaches 10 and the worst can go down to 0. A 0 is the slowest or weakest a cycle
- * can be, not nothing: see [Rules.computeStats].
+ * A cycle chassis and its six stats, each a bar from 0 to 10. The stats come in three pairs (top
+ * speed and acceleration, handling and armor, boost and recharge), and each pair adds up to 10.
+ * Across the four chassis every stat is 7 on one, 3 on another and 5 on the other two, so with the
+ * right tuning preset the best at a stat reaches 10 and the worst can go down to 0. A 0 is the
+ * slowest or weakest a cycle can be, not nothing: see [Rules.computeStats].
  * @property wheels 2 or 3.
  */
 data class Chassis(
@@ -45,80 +45,68 @@ object Cycles {
 }
 
 /**
- * Garage tuning: three dials, each from -3 to +3 and 0 by default. Each dial trades one stat for
- * its partner a step at a time (see [DIALS]): Gearing at +3 (Cruise) gives three steps of top
- * speed and takes three of acceleration. Riders don't set the dials themselves; they pick one of
- * the [PRESETS], each of which turns one dial all the way. Nothing is ever just better.
+ * Garage tuning: one preset, by id (see [PRESETS]). A preset is a whole-cycle setup: one stat up
+ * three steps and the stat most in its way down three, with a step either way on the others it
+ * touches, always adding up to zero. So a tuned cycle has the same total as a stock one, spent
+ * differently. Tuning is free.
  */
-data class Tune(val gearing: Int = 0, val setup: Int = 0, val capacitor: Int = 0) {
-    /** The dial named [id] ("gearing", "setup" or "capacitor"). */
-    operator fun get(id: String): Int = when (id) { "gearing" -> gearing; "setup" -> setup; "capacitor" -> capacitor; else -> 0 }
+data class Tune(val presetId: String = "stock") {
+    /** The preset (stock if the id is unknown). */
+    val preset: Preset get() = PRESETS.firstOrNull { it.id == presetId } ?: PRESETS[0]
 
-    /** A copy with dial [id] at [level], kept within -3..3. */
-    fun with(id: String, level: Int): Tune {
-        val l = level.coerceIn(MIN, MAX)
-        return when (id) { "gearing" -> copy(gearing = l); "setup" -> copy(setup = l); "capacitor" -> copy(capacitor = l); else -> this }
-    }
+    /** How far this tune moves stat [id]. */
+    operator fun get(id: String): Int = preset.moves[id] ?: 0
 
-    /** Stat [id]'s bar on [c] as tuned: the chassis's bar, plus or minus its dial. */
-    fun bar(c: Chassis, id: String): Int {
-        val d = DIALS.first { id == it.low || id == it.high }
-        return (c[id] + if (id == d.high) this[d.id] else -this[d.id]).coerceIn(0, 10)
-    }
+    /** Stat [id]'s bar on [c] as tuned. */
+    fun bar(c: Chassis, id: String): Int = (c[id] + this[id]).coerceIn(0, 10)
 
-    /** This tune if it's one of the [PRESETS], else stock (for tunes from saves and the network). */
-    fun sanitized(): Tune = if (PRESETS.any { it.tune == this }) this else Tune()
-
-    /** The preset this tune is (stock if none). */
-    val preset: Preset get() = PRESETS.firstOrNull { it.tune == this } ?: PRESETS[0]
+    /** This tune if its preset exists, else stock (for tunes from saves and the network). */
+    fun sanitized(): Tune = if (PRESETS.any { it.id == presetId }) this else Tune()
 
     /** A stat, shown as a bar from 0 to 10. */
     data class Stat(val id: String, val name: String)
 
     /**
-     * A tuning dial. Turning it down (toward [lowName]) raises stat [low]; turning it up (toward
-     * [highName]) raises stat [high]. The other one drops by the same step.
+     * A ready-made setup.
+     * @property moves how far it moves each stat, by up to three steps; the moves add up to zero.
      */
-    data class Dial(val id: String, val name: String, val low: String, val lowName: String, val high: String, val highName: String, val why: String)
-
-    /** A ready-made tune for the garage. */
-    data class Preset(val id: String, val name: String, val desc: String, val tune: Tune)
+    data class Preset(val id: String, val name: String, val desc: String, val moves: Map<String, Int>)
 
     companion object {
-        /** How far a dial turns each way. */
-        const val MIN = -3
+        /** The furthest a preset moves a stat. */
         const val MAX = 3
 
-        /** The six stats, in pairs, in garage order. */
+        /** The six stats, in garage order. */
         val STATS = listOf(
             Stat("top", "Top speed"), Stat("accel", "Acceleration"),
             Stat("handling", "Handling"), Stat("armor", "Armor"),
             Stat("boost", "Boost"), Stat("recharge", "Recharge"),
         )
 
-        /** The three dials. */
-        val DIALS = listOf(
-            Dial("gearing", "Gearing", "accel", "Launch", "top", "Cruise", "Short gears get going quicker; tall gears go faster flat out."),
-            Dial("setup", "Setup", "handling", "Grip", "armor", "Mass", "Light and nimble, or heavy: more weight in a ram and gentler glancing."),
-            Dial("capacitor", "Capacitor", "recharge", "Quick", "boost", "Big", "A small capacitor fills fast; a big one holds more boost."),
-        )
-
         /** The stat with [id]. */
         fun stat(id: String): Stat = STATS.first { it.id == id }
 
-        /** The tunes a rider can pick: stock, and each dial turned all the way one way or the other. */
+        private fun moves(top: Int = 0, accel: Int = 0, handling: Int = 0, armor: Int = 0, boost: Int = 0, recharge: Int = 0) =
+            mapOf("top" to top, "accel" to accel, "handling" to handling, "armor" to armor, "boost" to boost, "recharge" to recharge)
+
+        /**
+         * The presets. Each one is a way to ride: it pushes one stat up three steps and the stat
+         * that most gets in its way down three, plus a step either way on the one or two others it
+         * touches. The moves add up to zero, and every stat is +3 in one preset and −3 in another,
+         * so the best cycle at any stat can reach 10 and the worst can reach 0.
+         */
         val PRESETS = listOf(
-            Preset("stock", "Stock", "As it left the factory.", Tune()),
-            Preset("launch", "Launch", "Short gears: first out of every corner.", Tune(gearing = MIN)),
-            Preset("cruise", "Cruise", "Tall gears: untouchable on the straights.", Tune(gearing = MAX)),
-            Preset("grip", "Grip", "Stripped down: turns inside anything.", Tune(setup = MIN)),
-            Preset("mass", "Mass", "Extra plating: wins rams, glances off steeper walls.", Tune(setup = MAX)),
-            Preset("quick", "Quick charge", "Small capacitor: boost comes back fast.", Tune(capacitor = MIN)),
-            Preset("big", "Big boost", "Huge capacitor: long boosts, slow to refill.", Tune(capacitor = MAX)),
+            Preset("stock", "Stock", "As it left the factory.", moves()),
+            Preset("overdrive", "Overdrive", "Flat out on the straights, with boost to spare. Takes corners wide.", moves(top = 3, boost = 1, handling = -3, accel = -1)),
+            Preset("ignition", "Ignition", "Explodes out of every turn and hop. Tops out early.", moves(accel = 3, handling = 1, top = -3, armor = -1)),
+            Preset("razorline", "Razorline", "Steering so sharp it cuts boxes around rivals. Shatters easily.", moves(handling = 3, accel = 1, armor = -3, top = -1)),
+            Preset("bulwark", "Bulwark", "Heavy plating: wins rams and glances off steep walls. Slow to get going.", moves(armor = 3, top = 1, accel = -3, handling = -1)),
+            Preset("afterburner", "Afterburner", "One huge boost to save for the right moment. Slow to fill again.", moves(boost = 3, top = 1, recharge = -3, accel = -1)),
+            Preset("pulse", "Pulse", "A small capacitor that's always full: boost in short, constant bursts.", moves(recharge = 3, accel = 1, boost = -3, top = -1)),
         )
 
-        /** A tune read from saved or sent fields via [get]; anything that isn't a preset (such as tunes from before 2.7.4) is stock. */
-        fun read(get: (String) -> Int?): Tune = Tune(get("gearing") ?: 0, get("setup") ?: 0, get("capacitor") ?: 0).sanitized()
+        /** A tune from a saved or sent preset id; anything else (such as tunes from before 2.7.4) is stock. */
+        fun read(id: String?): Tune = Tune(id ?: "stock").sanitized()
     }
 }
 

@@ -77,7 +77,7 @@ data class SaveData(
         put("v", 5)
         put("name", name)
         put("design", design.toJson())
-        put("tune", buildJsonObject { for (d in Tune.DIALS) put(d.id, tune[d.id]) })
+        put("tune", buildJsonObject { put("preset", tune.presetId) })
         put("credits", credits)
         put("owned", buildJsonObject {
             put("helmets", JsonArray(owned.helmets.map { JsonPrimitive(it) }))
@@ -144,7 +144,7 @@ data class SaveData(
             return SaveData(
                 name = o.str("name")?.take(16)?.ifBlank { null } ?: f.name,
                 design = (o["design"] as? JsonObject)?.let { Design.fromJson(it) } ?: f.design,
-                tune = Tune.read { t?.int(it) },
+                tune = Tune.read(t?.str("preset")),
                 credits = (o.int("credits") ?: 300).coerceAtLeast(0),
                 owned = Owned(base.helmets + (ow?.strings("helmets") ?: emptySet()),
                     base.styles + (ow?.strings("styles") ?: emptySet()), base.colours + (ow?.strings("colours") ?: emptySet())),

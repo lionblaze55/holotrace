@@ -80,10 +80,10 @@ object J {
 
 /** Encoding of lobbies, tunes, match setups and controls. */
 object Codec {
-    /** A rider's tuning, both ways. Dials out of range are brought back in. */
-    fun tune(t: Tune) = buildJsonObject { for (d in Tune.DIALS) put(d.id, t[d.id]) }
+    /** A rider's tuning preset, both ways. An unknown preset arrives as stock. */
+    fun tune(t: Tune) = buildJsonObject { put("preset", t.presetId) }
     fun tune(o: JsonObject?): Tune {
-        return Tune.read { (o?.get(it) as? JsonPrimitive)?.intOrNull }
+        return Tune.read((o?.get("preset") as? JsonPrimitive)?.takeIf { it.isString }?.content)
     }
 
     /** The lobby, both ways: settings, people and bots. */
