@@ -77,8 +77,7 @@ object DesignSchema {
      * cycle's primary, secondary and light colours.
      */
     val COLOURS = linkedMapOf(
-        "body" to "Primary colour", "body2" to "Secondary colour", "trail" to "Wake",
-        "glow" to "Light lines", "wheelGlow" to "Wheel light", "frame" to "Frame",
+        "body" to "Primary colour", "body2" to "Secondary colour", "trail" to "Wake and lights", "frame" to "Frame",
     )
 
     /** Colours that always have a value (the others may be Auto). */
@@ -128,12 +127,11 @@ class Design private constructor(private val v: Map<String, Any?>) {
     val body: String get() = v["body"] as String
     /** Secondary colour (null = Auto: the light colour). */
     val body2: String? get() = v["body2"] as String?
-    /** Wake colour, which is also the default light colour. */
+    /**
+     * Wake colour. The light lines and wheel lights are always the same colour, so every rider's
+     * wake looks like their cycle (older saves with separate light colours lose them).
+     */
     val trail: String get() = v["trail"] as String
-    /** Light-line colour (null = Auto: the wake colour). */
-    val glow: String? get() = v["glow"] as String?
-    /** Wheel light colour (null = Auto: the light-line colour). */
-    val wheelGlow: String? get() = v["wheelGlow"] as String?
     /** Frame colour for footrests and fittings (null = Auto: gunmetal). */
     val frame: String? get() = v["frame"] as String?
 

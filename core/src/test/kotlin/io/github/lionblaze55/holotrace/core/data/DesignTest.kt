@@ -14,7 +14,7 @@ class DesignTest {
         assertEquals(1.15, d.slider("len"), 1e-9)
         assertEquals("graphite", d.body)           // animated paints can't be body colours
         assertEquals("#ffffff", d.trail)          // very dark wakes are brightened (near-black goes all the way to white)
-        assertNull(d.glow)
+        assertNull(d["glow"])
     }
 
     @Test fun jsonRoundTrip() {

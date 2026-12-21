@@ -8,8 +8,9 @@ menus, so you see every change as you make it.
 - **Cycle:** the chassis, with different Speed, Dexterity and Armor. Every cycle is yours from the
   start.
 - **Body:** fairings, wheels and the details on the frame. **Reset body to stock** puts it back.
-- **Paint:** the main colour, the trim and the glow. The cycle and the rider always share a theme,
-  so the rider's suit follows the bike. **Shuffle colours** picks a random scheme and **Undo** takes
+- **Paint:** the main colour, the trim, and the wake and lights. The wake, the light lines and the
+  wheel lights are always one colour, so you can always tell whose wake is whose. The cycle and the
+  rider always share a theme, so the rider's suit follows the bike. **Shuffle colours** picks a random scheme and **Undo** takes
   it back.
 - **Rider:** helmet, suit and emblem, and your rider name.
 - **Tuning:** four free settings, each a tradeoff (below).

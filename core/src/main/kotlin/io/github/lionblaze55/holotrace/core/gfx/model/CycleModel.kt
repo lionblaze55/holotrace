@@ -58,13 +58,12 @@ class Rgb(val r: Float, val g: Float, val b: Float) {
  * The rider always wears the cycle's colours: armour and helmet in the primary, the plates on
  * top (shoulders, knees, thighs, shins, forearms, helmet crest) in the secondary like the cycle's
  * deck, the undersuit in the same dark as the cycle's underside, and the suit lights and visor in
- * the cycle's light colour. Auto colours follow: light lines the wake, wheel lights the light
- * lines, and the secondary the light colour.
+ * the cycle's light colour. The light lines, wheel lights and suit lights are always the wake
+ * colour; an Auto secondary follows it too.
  */
 fun palette(d: Design): FloatArray {
     val body = Rgb.paint(d.body); val trail = Rgb.paint(d.trail)
-    val glow = d.glow?.let { Rgb.paint(it) } ?: trail
-    val wg = d.wheelGlow?.let { Rgb.paint(it) } ?: glow
+    val glow = trail
     val b2 = d.body2?.let { Rgb.paint(it) } ?: glow.times(0.85f)
     val dark = Rgb.of(0x1a1a26)
     var paint = body; var paint2 = b2
@@ -79,8 +78,8 @@ fun palette(d: Design): FloatArray {
         "gun" to (d.frame?.let { Rgb.paint(it) } ?: Rgb.of(0x4a4e63)),
         "glass" to Rgb.of(0x141a30).plus(glow.times(0.12f)), "boot" to Rgb.of(0x20202c),
         "suit" to dark, "armor" to paint, "armor2" to paint2, "helm" to paint,
-        "glow" to glow.times(1.12f), "wglow" to wg.times(1.12f), "visor" to glow.mix(Rgb.WHITE, 0.25f),
-        "rglow" to glow.times(1.12f), "holo" to wg,
+        "glow" to glow.times(1.12f), "wglow" to glow.times(1.12f), "visor" to glow.mix(Rgb.WHITE, 0.25f),
+        "rglow" to glow.times(1.12f), "holo" to glow,
     )
     val out = FloatArray(Slots.ALL.size * 3)
     for ((i, s) in Slots.ALL.withIndex()) { val c = p.getValue(s); out[i * 3] = c.r; out[i * 3 + 1] = c.g; out[i * 3 + 2] = c.b }
@@ -88,5 +87,5 @@ fun palette(d: Design): FloatArray {
 }
 
 /** The design's light colour as 0xRRGGBB (for effects that match the cycle). */
-fun glowRgb(d: Design): Int = Paints.rgb(d.glow ?: d.trail)
+fun glowRgb(d: Design): Int = Paints.rgb(d.trail)
 

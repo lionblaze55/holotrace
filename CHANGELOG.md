@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.7.4
+
+- **Wake, light lines and wheel lights always match.** They're now one colour, "Wake and lights"
+  in the garage, so you can always tell whose wake is whose. Saved designs with separate light
+  colours switch to their wake colour.
+
 ## 2.7.3
 
 - **New icon** to match the new wheels: looking into a holo wheel, with a dark tyre, the bright

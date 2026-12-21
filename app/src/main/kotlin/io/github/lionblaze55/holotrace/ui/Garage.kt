@@ -226,8 +226,7 @@ fun GarageScreen(app: AppModel) {
     picking?.let { key -> ColourPicker(d[key] as? String) { hex -> picking = null; if (hex != null) app.designChanged(d.with(key, hex)) } }
 }
 
-private val SHUFFLE_KEYS = listOf("body", "body2", "trail", "glow", "wheelGlow")
-private val LIGHT_KEYS = setOf("trail", "glow", "wheelGlow")
+private val SHUFFLE_KEYS = listOf("body", "body2", "trail")
 
 /** One colour slot's swatches: Auto (where allowed), every paint, and a custom colour. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -241,7 +240,7 @@ private fun PaintRow(
     Text(label.uppercase(), style = Holo.label)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (key !in DesignSchema.REQUIRED_COLOURS) Swatch(Holo.panel2, cur == null, label = "A") { set(key, null) }
-        val list = Paints.ALL.filter { p -> if (key in LIGHT_KEYS) !p.bodyOnly && (key == "trail" || p.special == null) else p.special == null }
+        val list = Paints.ALL.filter { p -> if (key == "trail") !p.bodyOnly else p.special == null }
         for (p in list) {
             val owned = save.ownsColour(p.id)
             Swatch(rgb(Paints.rgb(p.id)), cur == p.id, locked = !owned) {
@@ -254,7 +253,7 @@ private fun PaintRow(
     }
 }
 
-/** A random primary, secondary and wake colour, as custom colours, so any combination can be tried for free. The light lines and wheel light follow the wake again. */
+/** A random primary, secondary and wake colour, as custom colours, so any combination can be tried for free. */
 private fun randomColours(): Map<String, Any?> {
     val r = Random
     fun rnd(a: Double, b: Double) = a + r.nextDouble() * (b - a)
@@ -271,7 +270,7 @@ private fun randomColours(): Map<String, Any?> {
     val body = listOf(dark, light, vivid)[kind](h1)
     val body2 = when (kind) { 0 -> if (q < 0.5) light(h2) else vivid(h2); 1 -> if (q < 0.5) dark(h2) else vivid(h2); else -> if (q < 0.4) dark(h1) else if (q < 0.8) light(h1) else vivid(h1 + 180) }
     val trail = hex(if (r.nextBoolean()) h2 else rnd(0.0, 360.0), rnd(88.0, 100.0), rnd(55.0, 64.0))
-    return mapOf("body" to body, "body2" to body2, "trail" to trail, "glow" to null, "wheelGlow" to null)
+    return mapOf("body" to body, "body2" to body2, "trail" to trail)
 }
 
 /** A custom colour from hue, saturation and brightness sliders. Calls [done] with "#rrggbb", or null to cancel. */
