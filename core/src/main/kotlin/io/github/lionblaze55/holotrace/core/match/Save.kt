@@ -30,6 +30,8 @@ import kotlin.random.Random
  * @property camDist chase camera distance multiplier.
  * @property autoUpdate check GitHub for a new version at start (at most every few hours).
  * @property shakeJump a quick shake of the phone jumps, whatever the controls.
+ * @property tiltInvert swaps tilt steering's direction. Saved as "tiltFlip": the old "tiltInvert"
+ *   was set by players working round tilt being backwards (fixed in 2.8.3), so it's left behind.
  */
 data class Settings(
     val control: String = "drag", val speed: String = "auto", val steerSens: Double = 1.0, val btnScale: Double = 1.0, val mirror: Boolean = false,
@@ -86,7 +88,7 @@ data class SaveData(
 
         private fun settingsJson(s: Settings) = buildJsonObject {
             put("control", s.control); put("speed", s.speed); put("steerSens", s.steerSens); put("btnScale", s.btnScale); put("mirror", s.mirror)
-            put("tiltSens", s.tiltSens); put("tiltInvert", s.tiltInvert); put("swipeTurn", s.swipeTurn); put("shakeJump", s.shakeJump); put("campPickups", s.campPickups); put("haptics", s.haptics)
+            put("tiltSens", s.tiltSens); put("tiltFlip", s.tiltInvert); put("swipeTurn", s.swipeTurn); put("shakeJump", s.shakeJump); put("campPickups", s.campPickups); put("haptics", s.haptics)
             put("music", s.music); put("sfx", s.sfx); put("engine", s.engine); put("quality", s.quality); put("showFps", s.showFps)
             put("camDist", s.camDist); put("nameTags", s.nameTags); put("autoUpdate", s.autoUpdate)
             put("turnUrl", s.turnUrl); put("turnUser", s.turnUser); put("turnPass", s.turnPass)
@@ -98,7 +100,7 @@ data class SaveData(
             return Settings(
                 control = pick("control", listOf("drag", "stick", "tilt", "buttons"), d.control), speed = pick("speed", listOf("auto", "manual", "throttle"), d.speed),
                 steerSens = (o.dbl("steerSens") ?: d.steerSens).coerceIn(0.4, 2.0), btnScale = (o.dbl("btnScale") ?: d.btnScale).coerceIn(0.7, 1.4), mirror = o.bool("mirror") ?: d.mirror,
-                tiltSens = (o.dbl("tiltSens") ?: d.tiltSens).coerceIn(0.4, 2.5), tiltInvert = o.bool("tiltInvert") ?: d.tiltInvert, swipeTurn = o.bool("swipeTurn") ?: d.swipeTurn, shakeJump = o.bool("shakeJump") ?: d.shakeJump,
+                tiltSens = (o.dbl("tiltSens") ?: d.tiltSens).coerceIn(0.4, 2.5), tiltInvert = o.bool("tiltFlip") ?: d.tiltInvert, swipeTurn = o.bool("swipeTurn") ?: d.swipeTurn, shakeJump = o.bool("shakeJump") ?: d.shakeJump,
                 campPickups = o.bool("campPickups") ?: d.campPickups, haptics = o.bool("haptics") ?: d.haptics,
                 music = (o.dbl("music") ?: d.music).coerceIn(0.0, 1.0), sfx = (o.dbl("sfx") ?: d.sfx).coerceIn(0.0, 1.0), engine = (o.dbl("engine") ?: d.engine).coerceIn(0.0, 1.0),
                 quality = pick("quality", listOf("low", "med", "high"), d.quality), showFps = o.bool("showFps") ?: d.showFps,

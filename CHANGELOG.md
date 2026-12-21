@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.8.3
+
+- **Tilt steering the right way round.** Tilt was backwards on most phones, so you had to turn on
+  Invert tilt. It's fixed, and Invert tilt starts off again for everyone; turn it on only if your
+  phone still steers backwards.
+- **Drawn turn arrows.** The arrow that flashes when you swipe for a sharp turn, and the arrows on
+  the left and right steering buttons, were font characters that some phones don't have, so they
+  showed as crossed-out boxes. They're drawn arrows now: the swipe flash is a faint see-through
+  cyan arrow that fades out quickly, and the buttons have holo arrows.
+
 ## 2.8.2
 
 - **Everything is free and open.** No more credits: every paint, helmet and wake style is there

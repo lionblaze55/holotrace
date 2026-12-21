@@ -25,6 +25,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
@@ -111,7 +112,8 @@ class ControlsView(ctx: Context, private val tilt: Tilt, private val haptics: Ha
         if (s.control == "tilt" && dir == 0) {
             var d = tilt.angle - tiltNeutral
             while (d > PI) d -= 2 * PI; while (d < -PI) d += 2 * PI
-            var v = d / (0.42 / s.tiltSens); if (s.tiltInvert) v = -v
+            // tipping the phone's right edge down turns right (Invert tilt swaps it)
+            var v = -d / (0.42 / s.tiltSens); if (s.tiltInvert) v = -v
             if (abs(v) < 0.06) v = 0.0
             steer = v.coerceIn(-1.0, 1.0)
         }
@@ -305,6 +307,32 @@ class ControlsView(ctx: Context, private val tilt: Tilt, private val haptics: Ha
         text.textSize = size * dp; c.drawText(label, b.x, b.y + size * dp * 0.36f, text)
     }
 
+    /** A steering button's arrow (see [holoArrow]), brighter while it's held. */
+    private fun arrow(c: Canvas, b: Btn, dir: Int, on: Boolean) = holoArrow(c, b.x, b.y, b.r * 0.84f, dir, if (on) 1f else 0.62f, on)
+
+    /** The sharp-turn flash: a see-through cyan arrow [size] wide that fades out quickly ([alpha] 1 to 0). */
+    private fun flashArrow(c: Canvas, x: Float, y: Float, size: Float, dir: Int, alpha: Float) {
+        val w = size / 2; val h = size * 0.34f
+        val p = Path().apply { moveTo(x + dir * w * 0.55f, y); lineTo(x - dir * w * 0.45f, y - h); lineTo(x - dir * w * 0.45f, y + h); close() }
+        fill.color = Color.argb((alpha * 0.4f * 255).toInt().coerceIn(0, 255), 49, 216, 255); c.drawPath(p, fill)
+    }
+
+    /**
+     * A holo arrow [size] wide centred on ([x], [y]), pointing left ([dir] -1) or right (+1): drawn,
+     * not a font character, so it shows on every phone. A soft glow, a see-through fill and a bright
+     * edge, all scaled by [alpha]; [white] makes the edge white (a pressed button).
+     */
+    private fun holoArrow(c: Canvas, x: Float, y: Float, size: Float, dir: Int, alpha: Float, white: Boolean = false) {
+        val w = size / 2; val h = size * 0.3f
+        val p = Path().apply { moveTo(x + dir * w * 0.55f, y); lineTo(x - dir * w * 0.45f, y - h); lineTo(x - dir * w * 0.45f, y + h); close() }
+        fun a(v: Int) = (v * alpha).toInt().coerceIn(0, 255)
+        stroke.strokeJoin = Paint.Join.ROUND
+        stroke.strokeWidth = size * 0.1f; stroke.color = Color.argb(a(80), 80, 225, 255); c.drawPath(p, stroke)
+        fill.color = Color.argb(a(150), 80, 225, 255); c.drawPath(p, fill)
+        stroke.strokeWidth = maxOf(1.6f * dp, size * 0.035f); stroke.color = if (white) Color.argb(a(255), 255, 255, 255) else Color.argb(a(230), 150, 238, 255); c.drawPath(p, stroke)
+        stroke.strokeJoin = Paint.Join.MITER
+    }
+
     /** Draws the touch controls for the current steering and speed settings. */
     override fun onDraw(c: Canvas) {
         if (!active) return
@@ -325,7 +353,7 @@ class ControlsView(ctx: Context, private val tilt: Tilt, private val haptics: Ha
             fill.shader = RadialGradient(sx + cur, sy + sy0, 29 * dp, intArrayOf(Color.WHITE, cyan, Color.rgb(26, 92, 255)), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP)
             c.drawCircle(sx + cur, sy + sy0, 29 * dp, fill); fill.shader = null
         }
-        if (s.control == "buttons") { button(c, leftBtn(), "◀", leftHeld > 0, 26f); button(c, rightBtn(), "▶", rightHeld > 0, 26f) }
+        if (s.control == "buttons") { button(c, leftBtn(), "", leftHeld > 0); arrow(c, leftBtn(), -1, leftHeld > 0); button(c, rightBtn(), "", rightHeld > 0); arrow(c, rightBtn(), 1, rightHeld > 0) }
         if (s.control == "tilt" && s.speed == "throttle") {
             val r = sliderRect(); val mid = r.centerX()
             fill.color = Color.argb(140, 3, 9, 20); c.drawRect(mid - 6 * dp, r.top, mid + 6 * dp, r.bottom, fill)
@@ -347,7 +375,7 @@ class ControlsView(ctx: Context, private val tilt: Tilt, private val haptics: Ha
         // swipe marker
         swipeFx?.let { (x, y, t0) ->
             val k = (now - t0) / 350f
-            if (k < 1f) { text.textSize = 54 * dp; text.color = Color.argb(((1 - k) * 255).toInt(), 49, 216, 255); c.drawText(if (swipeDir > 0) "⮞" else "⮜", x + swipeDir * k * 30 * dp, y + 18 * dp, text); text.color = Color.rgb(238, 246, 255); postInvalidateOnAnimation() }
+            if (k < 1f) { flashArrow(c, x + swipeDir * k * 30 * dp, y, 46 * dp, swipeDir, 1 - k); postInvalidateOnAnimation() }
             else swipeFx = null
         }
         // a hint for the first seconds
