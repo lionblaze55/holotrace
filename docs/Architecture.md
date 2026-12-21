@@ -160,7 +160,7 @@ pattern of colour on the flanks and one signature part; `Rider.kt` sits the ride
 result is cached per design. Two-wheel cycles lean into turns (`CycleAnim` in `gfx/CycleRender.kt`).
 The Bastion stays flat. Its front wheels sit out beside the nose, and the body reaches each one
 with a pod that sweeps up over the back of the tyre the way a bike's shell does, joined to the
-nose by a short arm of hull (`pod`). Check a change with the `cycle:` preview scene.
+nose by a short arm of hull that stays behind the tyre (`pod`). Check a change with the `cycle:` preview scene.
 
 ## Saving
 

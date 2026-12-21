@@ -51,6 +51,8 @@ runs the tests in `core/src/test/`. They need no phone and take about a minute:
   each piece's patterns are whole bars, and that it renders faster than
   real time.
 - **DesignTest** checks designs survive being shared as JSON.
+- **WheelClearTest** builds every cycle at several lengths, widths and wheel sizes and checks no
+  part of the body sits inside the open middle of a wheel, where it would show through.
 
 The GitHub **Build** workflow runs `assembleDebug` and every test on each push and keeps the debug
 APK as a download.

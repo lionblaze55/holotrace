@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.7.1
+
+- **Fixed the Bastion's body poking into its front wheels.** The piece joining the body to each
+  wheel cover had a corner inside the wheel, visible through the rim. It now stays behind the tyre.
+
 ## 2.7.0
 
 - **A new soundtrack.** Five original pieces in a French-house and electro style: one for the

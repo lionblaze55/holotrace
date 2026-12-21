@@ -193,15 +193,27 @@ private fun pod(p: Parts, b: List<FloatArray>, cx: Float, cy: Float, wz: Float, 
         st += f(x, top, min(sh, top - 0.01f), min(bot, top - 0.03f), ww + 0.03f + (j[4] - ww - 0.03f) * e, 0.75f + (j[5] - 0.75f) * e, 0.9f + (j[6] - 0.9f) * e)
     }
     p.addAll(facet(st, z = wz))
-    // the arm: a hull section run from inside the main shell out to the pod, angled forward and
-    // dipping a little in the middle, built along x and then turned to lie on that line
+    // the arm: a hull from inside the main shell out to the middle of the pod's tail, dipping a
+    // little in the middle. Its sections face sideways (each is a slice at one distance out from
+    // the centre line) and it sweeps forward as it goes out, but every slice stays behind the
+    // tyre, so none of it can show through the wheel.
     val ax = jx - 0.3f; val h = hullAt(b, ax)
-    val a0 = f(ax, s * h.w * 0.4f); val a1 = f(jx + 0.05f, wz)
-    val len = hypot(a1[0] - a0[0], a1[1] - a0[1]); val ang = atan2(-(a1[1] - a0[1]), a1[0] - a0[0])
+    val u0 = h.w * 0.4f; val u1 = kotlin.math.abs(wz)
     val y0 = h.ys + (h.yt - h.ys) * 0.3f
-    val arm = listOf(f(0, y0, h.ys - 0.04f, h.yb + 0.12f, 0.3f, 0.6f, 0.85f), f(len * 0.55f, (y0 + j[1]) / 2 - 0.05f, (h.ys + j[2]) / 2 - 0.08f, (h.yb + j[3]) / 2 + 0.06f, 0.2f, 0.6f, 0.85f),
-        f(len, j[1], j[2], j[3], 0.26f, 0.6f, 0.85f))
-    for ((kk, g) in facet(arm)) p.add(kk, g.rotateY(ang).translate(a0[0], 0f, a0[1]))
+    val arm = listOf(f(u0, y0, h.ys - 0.04f, h.yb + 0.12f, 0.3f, 0.6f, 0.85f), f(u0 + (u1 - u0) * 0.55f, (y0 + j[1]) / 2 - 0.05f, (h.ys + j[2]) / 2 - 0.08f, (h.yb + j[3]) / 2 + 0.06f, 0.2f, 0.6f, 0.85f),
+        f(u1, j[1], j[2], j[3], 0.19f, 0.6f, 0.85f))
+    for ((kk, g) in facet(arm)) p.add(kk, sideways(g, s, u0, u1, ax, jx - 0.21f))
+}
+
+/**
+ * Turns a hull built along x from [u0] to [u1] into one that runs out sideways on side [s]
+ * (1 or -1) from that far off the centre line, its middle moving from [x0] to [x1] as it goes.
+ */
+private fun sideways(g: Geo, s: Float, u0: Float, u1: Float, x0: Float, x1: Float): Geo {
+    val q = g.pos.copyOf()
+    var i = 0
+    while (i < q.size) { val u = q[i]; val across = q[i + 2]; q[i] = x0 + (x1 - x0) * ((u - u0) / (u1 - u0)) - s * across; q[i + 2] = s * u; i += 3 }
+    return Geo.flat(q)
 }
 
 /** A light line that follows a hull's flank: [fr] = 0 is the hard shoulder, 1 the edge of the top deck. */
