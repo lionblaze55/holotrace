@@ -46,7 +46,7 @@ shatters you. That's what makes sure every round ends.
 
 ## Cycles
 
-Every cycle has **Top speed**, **Acceleration**, **Handling** (how tightly it turns) and **Armor** (its weight). Jump hops
+Every cycle has **Top speed**, **Acceleration**, **Handling** (how tightly it turns), **Armor** (its weight), **Boost** and **Recharge**. Jump hops
 over walls; your wake follows you through the air, so a jump leaves an arch other riders can pass
 under. Ride off an edge to drop down a level. Riding into the side of a raised level is like hitting
 a wall.

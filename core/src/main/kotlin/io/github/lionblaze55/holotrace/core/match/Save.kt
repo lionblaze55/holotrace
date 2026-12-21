@@ -77,7 +77,7 @@ data class SaveData(
         put("v", 5)
         put("name", name)
         put("design", design.toJson())
-        put("tune", buildJsonObject { for (st in Tune.STATS) put(st.id, tune[st.id]) })
+        put("tune", buildJsonObject { for (d in Tune.DIALS) put(d.id, tune[d.id]) })
         put("credits", credits)
         put("owned", buildJsonObject {
             put("helmets", JsonArray(owned.helmets.map { JsonPrimitive(it) }))
@@ -144,8 +144,7 @@ data class SaveData(
             return SaveData(
                 name = o.str("name")?.take(16)?.ifBlank { null } ?: f.name,
                 design = (o["design"] as? JsonObject)?.let { Design.fromJson(it) } ?: f.design,
-                // saves from before 2.7.4 used other settings; they go back to stock
-                tune = Tune.STATS.fold(Tune()) { acc, st -> acc.with(st.id, t?.int(st.id) ?: 0) }.sanitized(),
+                tune = Tune.read { t?.int(it) },
                 credits = (o.int("credits") ?: 300).coerceAtLeast(0),
                 owned = Owned(base.helmets + (ow?.strings("helmets") ?: emptySet()),
                     base.styles + (ow?.strings("styles") ?: emptySet()), base.colours + (ow?.strings("colours") ?: emptySet())),

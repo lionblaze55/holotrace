@@ -5,17 +5,21 @@
 package io.github.lionblaze55.holotrace.core.data
 
 /**
- * A cycle chassis. Its four stats are bars from 0 to 10 (see [Tune.STATS]). Every chassis has 20
- * points, and across the four chassis each stat is 7 on one, 3 on another and 5 on the other two,
- * so with full tuning (three steps) the best at a stat reaches 10 and the worst can go down to 0.
+ * A cycle chassis and its six stats, each a bar from 0 to 10. The stats come in three pairs, one
+ * per tuning dial (see [Tune.DIALS]), and each pair adds up to 10. Across the four chassis every
+ * stat is 7 on one, 3 on another and 5 on the other two, so with the dial turned all the way the
+ * best at a stat reaches 10 and the worst can go down to 0. A 0 is the slowest or weakest a cycle
+ * can be, not nothing: see [Rules.computeStats].
  * @property wheels 2 or 3.
  */
 data class Chassis(
     val id: String, val name: String, val wheels: Int, val desc: String,
-    val top: Int, val accel: Int, val handling: Int, val armor: Int,
+    val top: Int, val accel: Int, val handling: Int, val armor: Int, val boost: Int, val recharge: Int,
 ) {
-    /** The bar for stat [id] ("top", "accel", "handling" or "armor"). */
-    operator fun get(id: String): Int = when (id) { "top" -> top; "accel" -> accel; "handling" -> handling; "armor" -> armor; else -> 0 }
+    /** The bar for stat [id] (see [Tune.STATS]). */
+    operator fun get(id: String): Int = when (id) {
+        "top" -> top; "accel" -> accel; "handling" -> handling; "armor" -> armor; "boost" -> boost; "recharge" -> recharge; else -> 0
+    }
 }
 
 /** The chassis list. */
@@ -23,17 +27,17 @@ object Cycles {
     /**
      * Every chassis. The two-wheel Dart is the default.
      *
-     *            Top  Accel  Handling  Armor
-     *   Dart      5     5       5        5
-     *   Razor     3     7       7        3
-     *   Glaive    7     3       5        5
-     *   Bastion   5     5       3        7
+     *            Top  Accel | Handling  Armor | Boost  Recharge
+     *   Dart      5     5   |    5        5   |   5       5
+     *   Razor     3     7   |    7        3   |   5       5
+     *   Glaive    7     3   |    5        5   |   7       3
+     *   Bastion   5     5   |    3        7   |   3       7
      */
     val ALL: List<Chassis> = listOf(
-        Chassis("dart", "Dart", 2, "The all-rounder: even in everything, and tunes any way you like.", 5, 5, 5, 5),
-        Chassis("skiff", "Razor", 2, "Featherweight. Quick off the line and turns inside anything, but slow flat out and folds in a ram.", 3, 7, 7, 3),
-        Chassis("glaive", "Glaive", 2, "Long blade frame: the fastest at the top end, but slow to get there.", 7, 3, 5, 5),
-        Chassis("trike", "Bastion", 3, "Two wheels up front and heavy plating. Shrugs off walls it would kill others on, but turns wide.", 5, 5, 3, 7),
+        Chassis("dart", "Dart", 2, "The all-rounder: even in everything, and tunes any way you like.", 5, 5, 5, 5, 5, 5),
+        Chassis("skiff", "Razor", 2, "Featherweight. Quick off the line and turns inside anything, but slow flat out and folds in a ram.", 3, 7, 7, 3, 5, 5),
+        Chassis("glaive", "Glaive", 2, "Long blade frame: the fastest at the top end with a huge capacitor, but slow to get going and slow to recharge.", 7, 3, 5, 5, 7, 3),
+        Chassis("trike", "Bastion", 3, "Two wheels up front and heavy plating. Shrugs off walls it would kill others on and recharges fast, but turns wide.", 5, 5, 3, 7, 3, 7),
     )
 
     /** The chassis with [id], or the Dart. */
@@ -41,71 +45,80 @@ object Cycles {
 }
 
 /**
- * Garage tuning: how far each of the four stat bars is moved from the chassis, from -3 to +3.
- * Every stat is tied to one other: raising it lowers that one by the same step, and lowering it
- * gives the step back (see [Stat.costs]). So the moves always add up to zero and a tuned cycle has
- * the same 20 points as a stock one, spent differently. Tuning is free.
+ * Garage tuning: three dials, each from -3 to +3 and 0 by default. Each dial trades one stat for
+ * its partner a step at a time (see [DIALS]): Gearing at +3 (Cruise) gives three steps of top
+ * speed and takes three of acceleration. Riders don't set the dials themselves; they pick one of
+ * the [PRESETS], each of which turns one dial all the way. Nothing is ever just better.
  */
-data class Tune(val top: Int = 0, val accel: Int = 0, val handling: Int = 0, val armor: Int = 0) {
-    /** How far stat [id] is moved. */
-    operator fun get(id: String): Int = when (id) { "top" -> top; "accel" -> accel; "handling" -> handling; "armor" -> armor; else -> 0 }
+data class Tune(val gearing: Int = 0, val setup: Int = 0, val capacitor: Int = 0) {
+    /** The dial named [id] ("gearing", "setup" or "capacitor"). */
+    operator fun get(id: String): Int = when (id) { "gearing" -> gearing; "setup" -> setup; "capacitor" -> capacitor; else -> 0 }
 
-    /** A copy with stat [id] moved by [level]. */
-    fun with(id: String, level: Int): Tune = when (id) {
-        "top" -> copy(top = level); "accel" -> copy(accel = level); "handling" -> copy(handling = level)
-        "armor" -> copy(armor = level); else -> this
+    /** A copy with dial [id] at [level], kept within -3..3. */
+    fun with(id: String, level: Int): Tune {
+        val l = level.coerceIn(MIN, MAX)
+        return when (id) { "gearing" -> copy(gearing = l); "setup" -> copy(setup = l); "capacitor" -> copy(capacitor = l); else -> this }
     }
 
-    /** Stat [id]'s bar on [c] as tuned. */
-    fun bar(c: Chassis, id: String): Int = c[id] + this[id]
+    /** Stat [id]'s bar on [c] as tuned: the chassis's bar, plus or minus its dial. */
+    fun bar(c: Chassis, id: String): Int {
+        val d = DIALS.first { id == it.low || id == it.high }
+        return (c[id] + if (id == d.high) this[d.id] else -this[d.id]).coerceIn(0, 10)
+    }
 
-    /** Whether every bar on [c] stays inside 0..10 (a tune made for another chassis may not). */
-    fun fits(c: Chassis): Boolean = STATS.all { bar(c, it.id) in 0..10 }
+    /** This tune if it's one of the [PRESETS], else stock (for tunes from saves and the network). */
+    fun sanitized(): Tune = if (PRESETS.any { it.tune == this }) this else Tune()
 
-    /** Whether stat [id] can move by [d] on [c]: within three steps of stock and inside 0..10. */
-    private fun room(c: Chassis, id: String, d: Int): Boolean = (this[id] + d) in MIN..MAX && bar(c, id) + d in 0..10
+    /** The preset this tune is (stock if none). */
+    val preset: Preset get() = PRESETS.firstOrNull { it.tune == this } ?: PRESETS[0]
 
-    /** The stat that pays when [id] goes up by one on [c] (always the one it [Stat.costs]), or null if either can't move. */
-    fun payer(c: Chassis, id: String): String? { val o = stat(id).costs; return o.takeIf { room(c, id, 1) && room(c, o, -1) } }
-
-    /** The stat that gets the step back when [id] goes down by one on [c] (the same one), or null if either can't move. */
-    fun taker(c: Chassis, id: String): String? { val o = stat(id).costs; return o.takeIf { room(c, id, -1) && room(c, o, 1) } }
-
-    /** Stat [id] one step up on [c], paid for by [payer]; unchanged if it can't go up. */
-    fun plus(c: Chassis, id: String): Tune { val p = payer(c, id) ?: return this; return with(id, this[id] + 1).let { it.with(p, it[p] - 1) } }
-
-    /** Stat [id] one step down on [c], given to [taker]; unchanged if it can't go down. */
-    fun minus(c: Chassis, id: String): Tune { val t = taker(c, id) ?: return this; return with(id, this[id] - 1).let { it.with(t, it[t] + 1) } }
-
-    /** This tune if it's a fair one (every move within -3..3, adding up to zero), else stock. For tunes from saves and the network. */
-    fun sanitized(): Tune = if (STATS.all { this[it.id] in MIN..MAX } && STATS.sumOf { this[it.id] } == 0) this else Tune()
+    /** A stat, shown as a bar from 0 to 10. */
+    data class Stat(val id: String, val name: String)
 
     /**
-     * One stat in the garage.
-     * @property costs the one stat that pays for raising this one, and gets the step back when it's lowered.
-     * @property why the reason, in a few words.
+     * A tuning dial. Turning it down (toward [lowName]) raises stat [low]; turning it up (toward
+     * [highName]) raises stat [high]. The other one drops by the same step.
      */
-    data class Stat(val id: String, val name: String, val costs: String, val why: String)
+    data class Dial(val id: String, val name: String, val low: String, val lowName: String, val high: String, val highName: String, val why: String)
+
+    /** A ready-made tune for the garage. */
+    data class Preset(val id: String, val name: String, val desc: String, val tune: Tune)
 
     companion object {
-        /** The furthest a stat can move from the chassis, each way. */
+        /** How far a dial turns each way. */
         const val MIN = -3
         const val MAX = 3
 
-        /**
-         * The four stats, in garage order. Each is tied to exactly one other, and they go round in
-         * a ring (top speed → acceleration → armor → handling → top speed), so every stat pays
-         * for one and is paid for by another.
-         */
+        /** The six stats, in pairs, in garage order. */
         val STATS = listOf(
-            Stat("top", "Top speed", "accel", "taller gearing"),
-            Stat("accel", "Acceleration", "armor", "shed plating to get quicker"),
-            Stat("handling", "Handling", "top", "twitchy at speed"),
-            Stat("armor", "Armor", "handling", "heavy plating steers slower"),
+            Stat("top", "Top speed"), Stat("accel", "Acceleration"),
+            Stat("handling", "Handling"), Stat("armor", "Armor"),
+            Stat("boost", "Boost"), Stat("recharge", "Recharge"),
+        )
+
+        /** The three dials. */
+        val DIALS = listOf(
+            Dial("gearing", "Gearing", "accel", "Launch", "top", "Cruise", "Short gears get going quicker; tall gears go faster flat out."),
+            Dial("setup", "Setup", "handling", "Grip", "armor", "Mass", "Light and nimble, or heavy: more weight in a ram and gentler glancing."),
+            Dial("capacitor", "Capacitor", "recharge", "Quick", "boost", "Big", "A small capacitor fills fast; a big one holds more boost."),
         )
 
         /** The stat with [id]. */
         fun stat(id: String): Stat = STATS.first { it.id == id }
+
+        /** The tunes a rider can pick: stock, and each dial turned all the way one way or the other. */
+        val PRESETS = listOf(
+            Preset("stock", "Stock", "As it left the factory.", Tune()),
+            Preset("launch", "Launch", "Short gears: first out of every corner.", Tune(gearing = MIN)),
+            Preset("cruise", "Cruise", "Tall gears: untouchable on the straights.", Tune(gearing = MAX)),
+            Preset("grip", "Grip", "Stripped down: turns inside anything.", Tune(setup = MIN)),
+            Preset("mass", "Mass", "Extra plating: wins rams, glances off steeper walls.", Tune(setup = MAX)),
+            Preset("quick", "Quick charge", "Small capacitor: boost comes back fast.", Tune(capacitor = MIN)),
+            Preset("big", "Big boost", "Huge capacitor: long boosts, slow to refill.", Tune(capacitor = MAX)),
+        )
+
+        /** A tune read from saved or sent fields via [get]; anything that isn't a preset (such as tunes from before 2.7.4) is stock. */
+        fun read(get: (String) -> Int?): Tune = Tune(get("gearing") ?: 0, get("setup") ?: 0, get("capacitor") ?: 0).sanitized()
     }
 }
 
@@ -121,10 +134,11 @@ data class TrailLength(val id: String, val name: String, val len: Double)
  * @property vmax top speed in m/s before boosting.
  * @property accel acceleration in m/s per second.
  * @property turn turning rate in radians per second at full lock.
- * @property boostCap how much charge the capacitor holds (the boost bar); the same for every cycle.
+ * @property boostCap how much charge the capacitor holds (the boost bar).
+ * @property boostRefill how fast the boost bar refills, as a multiple of normal.
  * @property mass weight in a ram.
  */
-data class Stats(val armor: Int, val vmax: Double, val accel: Double, val turn: Double, val boostCap: Double, val mass: Double)
+data class Stats(val armor: Int, val vmax: Double, val accel: Double, val turn: Double, val boostCap: Double, val boostRefill: Double, val mass: Double)
 
 /** Stat formulas and other match options. */
 object Rules {
@@ -150,8 +164,8 @@ object Rules {
      */
     fun computeStats(chassisId: String, tune: Tune?, stock: Boolean, mul: Double = 1.0): Stats {
         val c = Cycles.byId(chassisId)
-        val t = if (stock || tune == null) Tune() else tune.sanitized().takeIf { it.fits(c) } ?: Tune()
-        // each bar's distance from the middle (5), -5..5
+        val t = if (stock || tune == null) Tune() else tune.sanitized()
+        // each bar's distance from the middle (5), -5..5; a bar of 5 is today's Dart
         fun off(id: String) = (t.bar(c, id) - 5).toDouble()
         val armor = t.bar(c, "armor")
         return Stats(
@@ -160,7 +174,8 @@ object Rules {
             accel = (29.8 + off("accel") * 1.4) * mul,
             // faster classes turn a little quicker too, or nobody could make the corners
             turn = (2.37 + off("handling") * 0.13) * (1 + (mul - 1) * 0.45),
-            boostCap = 100.0,
+            boostCap = 100 + off("boost") * 12,
+            boostRefill = 1 + off("recharge") * 0.1,
             mass = 0.65 + armor * 0.1,
         )
     }

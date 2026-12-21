@@ -73,11 +73,11 @@ fun main(args: Array<String>) {
     val tracks = listOf("switchback", "glasswater", "lattice", "trefoil")
     if (on("menu")) shoot("menu") { MainMenuView("2.7.0", "◆ Rider", Holo.cyan, "Bastion") {} }
     // the garage's tuning tab, as it sits in the garage's left column
-    for ((name, ch, t) in listOf(Triple("tuning", "dart", Tune()), Triple("tuning-dart", "dart", Tune(top = 2, accel = -1, handling = -1)), Triple("tuning-bastion", "trike", Tune(armor = 3, handling = -3)), Triple("tuning-razor", "skiff", Tune(top = -2, accel = 2)))) {
+    for ((name, ch, t) in listOf(Triple("tuning", "dart", Tune()), Triple("tuning-dart", "dart", Tune(gearing = 3)), Triple("tuning-bastion", "trike", Tune(setup = 3)), Triple("tuning-glaive", "glaive", Tune(capacitor = 3)))) {
         if (on(name)) shoot(name) {
             androidx.compose.foundation.layout.Row(Modifier.fillMaxSize().background(Holo.bg).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 // the garage's panel is about 410 dp wide on a phone
-                Column(Modifier.width(410.dp)) { TuningPanel(Cycles.byId(ch), t, {}) {} }
+                Column(Modifier.width(410.dp)) { TuningPanel(Cycles.byId(ch), t) {} }
                 Column(Modifier.width(300.dp)) { TuneSheet(Cycles.byId(ch), t) }
             }
         }

@@ -137,7 +137,7 @@ fun stepMotion(c: Cycle, dt: Double, race: Boolean, host: MotionHost?, ground: (
         target = st.vmax
         if (c.boost > 0) { target = st.vmax * (if (race) 1.2 else 1.12); c.boost -= 34 * dt; c.boosting = true }
     }
-    if (!inp.boost || inp.brake) c.boost = min(st.boostCap, c.boost + (if (race) 7 else 9) * dt)
+    if (!inp.boost || inp.brake) c.boost = min(st.boostCap, c.boost + (if (race) 7 else 9) * st.boostRefill * dt)
     if (c.surgeT > 0) { target *= 1.18; c.surgeT -= dt }
     target *= 1 - 0.1 * abs(c.steer) * sf
     if (!air) { val acc = if (target > c.v) st.accel else st.accel * 1.5; c.v += clamp(target - c.v, -acc * dt, acc * dt) }

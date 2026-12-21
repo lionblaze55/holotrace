@@ -119,7 +119,7 @@ fun GarageScreen(app: AppModel) {
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     for (c in Cycles.ALL.filter { it.wheels == wheels }) {
                                         Column(Modifier.width(180.dp).background(Holo.panel2).border(if (d.chassis == c.id) 2.dp else 1.dp, if (d.chassis == c.id) Holo.cyan else Holo.line2)
-                                            .clickable { set("chassis", c.id); if (!save.tune.fits(c)) { app.store.update { it.copy(tune = Tune()) }; app.session?.myDesignChanged() }; app.audio.synth.sfx.click() }.padding(12.dp)) {
+                                            .clickable { set("chassis", c.id); app.audio.synth.sfx.click() }.padding(12.dp)) {
                                             Text(c.name.uppercase(), style = Holo.heading.copy(fontSize = 15.sp))
                                             Text(c.desc, style = Holo.hint)
                                             for (st in Tune.STATS) { val l = st.name; val v = c[st.id]
@@ -130,7 +130,7 @@ fun GarageScreen(app: AppModel) {
                                     }
                                 }
                             }
-                            Text("Every cycle is yours to ride, and each has the same 20 points spread differently. Handling sets how tight you turn. Armor adds weight in a ram and lets you glance off walls at steeper angles and higher speeds; nothing survives hitting one head-on. Trade points between them on the Tuning tab.", style = Holo.hint)
+                            Text("Every cycle is yours to ride, and none is simply better: each is strong at some stats and weak at others. Handling sets how tight you turn. Armor adds weight in a ram and lets you glance off walls at steeper angles and higher speeds; nothing survives hitting one head-on. Fine-tune them with the dials on the Tuning tab.", style = Holo.hint)
                         }
                         "body" -> {
                             Text("Body parts are cosmetic and free. They fit every cycle.", style = Holo.hint)
@@ -182,9 +182,7 @@ fun GarageScreen(app: AppModel) {
                         "tuning" -> {
                             Text("Tuning is free. It applies in the campaign, quick play and any room that doesn't use stock cycles.", style = Holo.hint)
                             val ch = Cycles.byId(d.chassis)
-                            TuningPanel(ch, save.tune, { t -> app.store.update { it.copy(tune = t) }; app.audio.synth.sfx.click(); app.session?.myDesignChanged() }) {
-                                app.store.update { it.copy(tune = Tune()) }; app.audio.synth.sfx.click(); app.session?.myDesignChanged()
-                            }
+                            TuningPanel(ch, save.tune) { t -> app.store.update { it.copy(tune = t) }; app.audio.synth.sfx.click(); app.session?.myDesignChanged() }
                             TuneSheet(ch, save.tune)
                         }
                         else -> Designs(app, d, save)

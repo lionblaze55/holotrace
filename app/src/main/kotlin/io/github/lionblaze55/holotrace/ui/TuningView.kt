@@ -1,7 +1,6 @@
 /*
- * The garage's Tuning tab: the cycle's four stats as bars of ten, each with − and + buttons.
- * Each stat is tied to one other: raising it takes a step from that stat, and lowering it gives the
- * step back (see Tune), so the bars always add up to the same total. Under them, the driving numbers as tuned.
+ * The garage's Tuning tab: a handful of presets to pick from, each trading three steps of one stat
+ * for three of its partner (see Tune), the six stat bars as tuned, and the driving numbers.
  *
  * This file has no Android parts, so the desktop screenshot tool (:shots) can draw it. Garage.kt
  * connects it to the app.
@@ -10,6 +9,8 @@ package io.github.lionblaze55.holotrace.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,14 +20,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -37,61 +37,60 @@ import io.github.lionblaze55.holotrace.core.sim.Physics
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-/** Short stat names, for "costs" lines. */
-private val SHORT = mapOf("top" to "Speed", "accel" to "Accel", "handling" to "Handling", "armor" to "Armor")
-
 /**
- * The tuning bars for [chassis] tuned by [tune]. [onChange] gets the new tune when a button is
- * pressed; [onReset] puts it back to stock.
+ * The tuning presets for [chassis], with [tune] picked, and the six stat bars as tuned. [onChange]
+ * gets the preset's tune when one is tapped.
  */
 @Composable
-fun TuningPanel(chassis: Chassis, tune: Tune, onChange: (Tune) -> Unit, onReset: () -> Unit) {
-    // what the last press did, e.g. "Top speed +1 · Acceleration −1"
-    var last by remember { mutableStateOf<String?>(null) }
-    fun press(id: String, up: Boolean) {
-        val other = (if (up) tune.payer(chassis, id) else tune.taker(chassis, id)) ?: return
-        val name = { s: String -> Tune.stat(s).name }
-        last = if (up) "${name(id)} +1  ·  ${name(other)} −1" else "${name(id)} −1  ·  ${name(other)} +1"
-        onChange(if (up) tune.plus(chassis, id) else tune.minus(chassis, id))
-    }
+fun TuningPanel(chassis: Chassis, tune: Tune, onChange: (Tune) -> Unit) {
+    val picked = tune.preset
     Column(Modifier.fillMaxWidth().background(Holo.panel2).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(chassis.name.uppercase() + " TUNING", style = Holo.label)
-        Text(last ?: "Every stat is tied to one other: raising it costs that one a step.", style = Holo.hint.copy(color = if (last != null) Holo.text else Holo.dim, fontSize = 12.sp))
-        for (st in Tune.STATS) {
-            val base = chassis[st.id]; val now = tune.bar(chassis, st.id); val moved = tune[st.id]
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(st.name, style = Holo.body.copy(fontWeight = FontWeight.Bold, fontSize = 13.sp))
-                    Text("+ costs ${SHORT.getValue(st.costs)}: ${st.why}", style = Holo.hint.copy(fontSize = 10.5.sp), maxLines = 1, modifier = Modifier.weight(1f))
-                    Text(
-                        if (moved == 0) "$now" else "$now (${if (moved > 0) "+" else "−"}${abs(moved)})",
-                        style = Holo.body.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (moved > 0) Holo.good else if (moved < 0) Holo.orange else Holo.text),
-                        textAlign = TextAlign.End,
-                    )
-                }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    HoloButton("−", small = true, enabled = tune.taker(chassis, st.id) != null) { press(st.id, false) }
-                    StatBar(base, now, Modifier.weight(1f))
-                    HoloButton("+", small = true, enabled = tune.payer(chassis, st.id) != null) { press(st.id, true) }
-                }
+        // stock on its own, then the presets two to a row, each pair one dial turned either way
+        for (row in listOf(Tune.PRESETS.take(1)) + Tune.PRESETS.drop(1).chunked(2)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (p in row) PresetCard(p, p == picked, chassis, Modifier.weight(1f)) { onChange(p.tune) }
             }
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Every cycle has 20 points. Each stat moves up to three steps either way, from 0 to 10.", style = Holo.hint.copy(fontSize = 11.5.sp), modifier = Modifier.weight(1f))
-            HoloButton("Reset", small = true, enabled = tune != Tune()) { last = null; onReset() }
+        for (st in Tune.STATS) {
+            val base = chassis[st.id]; val now = tune.bar(chassis, st.id)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(st.name, style = Holo.hint.copy(fontSize = 12.sp), modifier = Modifier.width(92.dp))
+                StatBar(base, now, Modifier.weight(1f))
+                Text("$now", style = Holo.body.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (now > base) Holo.good else if (now < base) Holo.orange else Holo.text), textAlign = TextAlign.End, modifier = Modifier.width(22.dp))
+            }
         }
     }
 }
 
-/**
- * Ten segments: the stock bar in cyan, steps gained in green, steps given up as orange outlines.
- * [base] is the chassis's bar and [now] the tuned one.
- */
+/** One preset to tap: its name, what it's for and what it trades on [chassis]; outlined when [on]. */
+@Composable
+private fun PresetCard(p: Tune.Preset, on: Boolean, chassis: Chassis, modifier: Modifier, pick: () -> Unit) {
+    val d = Tune.DIALS.firstOrNull { p.tune[it.id] != 0 }
+    Column(
+        modifier.background(if (on) Holo.cyan.copy(alpha = 0.14f) else Holo.panel).border(if (on) 2.dp else 1.dp, if (on) Holo.cyan else Holo.line2)
+            .clickable { pick() }.padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(p.name.uppercase(), style = Holo.heading.copy(fontSize = 13.sp, color = if (on) Holo.cyan else Holo.text))
+        Text(p.desc, style = Holo.hint.copy(fontSize = 11.sp, lineHeight = 14.sp))
+        if (d != null) {
+            val (up, down) = if (p.tune[d.id] > 0) d.high to d.low else d.low to d.high
+            Text(buildAnnotatedString {
+                withStyle(SpanStyle(color = Holo.good)) { append("+3 ${Tune.stat(up).name}") }
+                append("   ")
+                withStyle(SpanStyle(color = Holo.orange)) { append("−3 ${Tune.stat(down).name}") }
+            }, style = Holo.hint.copy(fontSize = 11.sp))
+        }
+    }
+}
+
+/** Ten segments: the stock bar in cyan, steps gained in green, steps given up as orange outlines. */
 @Composable
 private fun StatBar(base: Int, now: Int, modifier: Modifier) {
-    Row(modifier.height(14.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+    Row(modifier.height(12.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         for (i in 1..10) {
-            val m = Modifier.weight(1f).height(14.dp)
+            val m = Modifier.weight(1f).height(12.dp)
             when {
                 i <= minOf(base, now) -> Box(m.background(Holo.cyan))
                 i <= now -> Box(m.background(Holo.good))
@@ -126,5 +125,7 @@ fun TuneSheet(chassis: Chassis, tune: Tune) {
         // the steepest wall you can glance off at full speed, which armor widens
         line("Glance at top speed", Math.toDegrees(Physics.glanceLimit(1.0, now.armor)), Math.toDegrees(Physics.glanceLimit(1.0, base.armor))) { "${it.roundToInt()}°" }
         line("Weight in a ram", now.mass, base.mass) { "%.2f".format(it) }
+        line("Boost charge", now.boostCap, base.boostCap) { "${it.roundToInt()}" }
+        line("Boost refill", now.boostRefill * 100, base.boostRefill * 100) { "${it.roundToInt()}%" }
     }
 }

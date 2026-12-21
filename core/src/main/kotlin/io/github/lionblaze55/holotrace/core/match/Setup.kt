@@ -172,7 +172,7 @@ object Setup {
     /** The rival (or rival pair) for a campaign event. */
     fun rivalSlots(key: String): List<PlayerSlot> {
         val rv = Campaign.RIVALS.getValue(key)
-        val tune = Tune(top = 1, accel = -1, handling = 1, armor = -1)   // rivals gear up for speed and quick steering, with less plating
+        val tune = Tune(gearing = Tune.MAX)   // rivals run the Cruise preset
         if (rv.pair) {
             val a = PlayerSlot("rv1", "Ada Lindqvist", rv.design(), tune, isBot = true, team = 7, skill = rv.skill, aggr = rv.aggr, rival = key)
             val b = PlayerSlot("rv2", "Ebbe Lindqvist", rv.design().with(mapOf("trail" to "teal", "body" to "graphite")), tune, isBot = true, team = 7, skill = rv.skill, aggr = rv.aggr, rival = key)

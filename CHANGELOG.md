@@ -2,17 +2,17 @@
 
 ## 2.7.4
 
-- **New tuning.** Four stats, Top speed, Acceleration, Handling and Armor, each a bar from 0 to 10
-  with − and + buttons. Every stat is tied to one other in a ring: raising Top speed costs
-  Acceleration, Acceleration costs Armor, Armor costs Handling and Handling costs Top speed.
-  Lowering one gives the step back. Each stat moves up to three steps either way, so a tuned cycle
-  always has the same 20 points as a stock one. Older tunes go back to stock.
-- **Cycles rebalanced** to 20 points each. Each stat is 7 on one cycle, 3 on another and 5 on the
-  other two, so fully tuned, the best at a stat reaches 10 and the worst can go to 0. The Dart is
-  even at 5 across the board; the Razor is quick and nimble but slow flat out; the Glaive is the
-  fastest but slow to get going; the Bastion is the heaviest but turns wide. Every boost bar is now
-  the same size.
-- **Online, unfair tunes arrive as stock**, so nobody can bring extra points to a room.
+- **New tuning: presets.** Pick one of Stock, Launch, Cruise, Grip, Mass, Quick charge or Big boost.
+  Each trades three steps of one stat for three of its partner (Cruise: +3 top speed, −3
+  acceleration). Older tunes go back to stock.
+- **Six stats in three pairs**, each a bar from 0 to 10: top speed and acceleration, handling and
+  armor, boost and recharge. Each pair adds up to 10.
+- **Cycles rebalanced.** Each stat is 7 on one cycle, 3 on another and 5 on the other two, so with
+  the right preset the best at a stat reaches 10 and the worst can drop to 0. The Dart is even at 5;
+  the Razor is quick and nimble but slow flat out and light; the Glaive is the fastest with the
+  biggest boost but slow to get going and recharge; the Bastion is the heaviest and recharges
+  fastest but turns wide and has a small boost bar.
+- **Online, anything that isn't a preset arrives as stock**, so nobody can bring a hacked tune.
 - **Wake, light lines and wheel lights always match.** They're now one colour, "Wake and lights"
   in the garage, so you can always tell whose wake is whose. Saved designs with separate light
   colours switch to their wake colour.
