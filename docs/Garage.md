@@ -22,7 +22,7 @@ menus, so you see every change as you make it.
 | Dart | The all-rounder. Balanced and forgiving. |
 | Razor | Small and light, with a tail that kicks up over the rear wheel. Turns inside anything, but loses rams. |
 | Glaive | Long and low on big wheels, with a blade along each side and a big boost capacitor. |
-| Bastion | The trike. Two front wheels set wide on arms, heavy and hard to kill. It stays flat in turns and steers with its front wheels. |
+| Bastion | The trike. Two front wheels set wide, with the body sweeping out over each; heavy and hard to kill. It stays flat in turns instead of leaning. |
 
 ## Locked items
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.7.0
+
+- **The Bastion is one piece.** Its front wheels sit wide beside the nose, and the body sweeps out
+  and up over the back of each tyre the way the bikes' shells wrap their wheels. It stays flat in
+  turns and its wheels no longer steer on their own, so the suspension arms are gone.
+
 ## 2.6.0
 
 - **Four cycles, each with its own look.** The Razor is smaller, with a tail that kicks up over the

@@ -218,7 +218,7 @@ fun facet(st: List<FloatArray>, map: Map<String, String> = HULL, z: Float = 0f):
         tri(names[j], a, c, b); tri(names[j], b, c, d)
     }
     for ((r, first) in listOf(rings[0] to true, rings[rings.size - 1] to false)) {
-        val c = f(r[0][0], (r[0][1] + r[2][1]) / 2, 0)
+        val c = FloatArray(3) { d -> r.sumOf { it[d].toDouble() }.toFloat() / r.size }
         for (j in 0 until 6) { val a = r[j]; val b = r[(j + 1) % 6]; if (first) tri("upper", c, a, b) else tri("upper", c, b, a) }
     }
     return bands.mapValues { Geo.flat(it.value.toFloatArray()) }

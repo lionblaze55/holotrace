@@ -221,8 +221,7 @@ class Renderer(private val gl: Gl, var quality: Quality) {
     /** About [n] points on [v]'s model at its current pose, with their colours and whether each is a light. */
     private fun samplePoints(v: View, n: Int): Triple<FloatArray, FloatArray, BooleanArray> {
         val m = v.gpu.model
-        val parts = listOf(m.body.lit to v.pose.lean, m.body.unlit to v.pose.lean, m.upper.lit to v.pose.upper, m.upper.unlit to v.pose.upper, m.head.lit to v.pose.head, m.head.unlit to v.pose.head) +
-            m.wheels.withIndex().flatMap { (i, w) -> listOf(w.lit to v.pose.wheels[i], w.unlit to v.pose.wheels[i]) }
+        val parts = listOf(m.body.lit to v.pose.lean, m.body.unlit to v.pose.lean, m.upper.lit to v.pose.upper, m.upper.unlit to v.pose.upper, m.head.lit to v.pose.head, m.head.unlit to v.pose.head)
         var total = 0; for ((d, _) in parts) total += d?.count ?: 0
         val stride = max(1, total / n)
         val pts = ArrayList<Float>(); val cols = ArrayList<Float>(); val lights = ArrayList<Boolean>()

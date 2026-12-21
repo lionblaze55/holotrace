@@ -56,6 +56,9 @@ class Geo(var pos: FloatArray, var nrm: FloatArray) {
     /** Rotates about the x axis by [a] radians. */
     fun rotateX(a: Float): Geo = apply(Mat4.compose(FloatArray(16), 0f, 0f, 0f, a, 0f, 0f, 1f, 1f, 1f))
 
+    /** Rotates about the y axis by [a] radians. */
+    fun rotateY(a: Float): Geo = apply(Mat4.compose(FloatArray(16), 0f, 0f, 0f, 0f, a, 0f, 1f, 1f, 1f))
+
     /** Rotates about the z axis by [a] radians. */
     fun rotateZ(a: Float): Geo = apply(Mat4.compose(FloatArray(16), 0f, 0f, 0f, 0f, 0f, a, 1f, 1f, 1f))
 

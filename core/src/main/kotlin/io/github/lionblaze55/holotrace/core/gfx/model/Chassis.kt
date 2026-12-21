@@ -7,9 +7,9 @@
  * count, the pattern of colour on the flanks ([Spec.panel]) and one signature part ([Spec.extra]):
  * the Razor's raised tail, the Glaive's runner blades, the Bastion's side plates.
  *
- * The Bastion, the one trike, carries its two front wheels well out from the body on suspension
- * arms. It doesn't lean into turns: those wheels steer instead, so they are separate meshes
- * ([ChassisModel.wheels]) that the renderer turns, each with the feet its arms join.
+ * The Bastion, the one trike, has its two front wheels set wide. The body reaches out to each
+ * of them and sweeps up over the tyre the same way, so the trike reads as one piece. It stays
+ * flat in turns rather than leaning, and its wheels don't visibly steer.
  *
  * Body parts from the garage (tail, sides ...) are placed from the hull's own stations, so they
  * fit every chassis.
@@ -27,7 +27,6 @@ import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.sign
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -104,7 +103,7 @@ class Spec(
     val wheels: List<WheelSpec>, val seat: FloatArray, val hands: FloatArray, val feet: FloatArray,
     val screen: List<FloatArray>, val b: List<FloatArray>, val panel: String = "wedge", val extra: (Parts, Float) -> Unit,
 ) {
-    /** Three wheels: a steering pair in front, so it turns without leaning. */
+    /** Three wheels: a pair in front, so it stays flat in turns. */
     val trike get() = wheels.any { it.z != 0f }
 }
 
@@ -154,8 +153,8 @@ val SPECS: Map<String, Spec> = mapOf(
 
 // ------------------------------------------------------------------ building a chassis
 
-/** A wheel to place on the finished body; [steer] wheels turn (the trike's front pair). */
-class WheelAt(val r: Float, val w: Float, val x: Float, val z: Float, val steer: Boolean)
+/** A wheel to place on the finished body. */
+class WheelAt(val r: Float, val w: Float, val x: Float, val z: Float)
 
 /** Where the rider goes and what the hull looks like, worked out while building the body. */
 class Mount(var seat: FloatArray, var hands: FloatArray, var feet: FloatArray, val b: MutableList<FloatArray>, val screen: List<FloatArray>) {
@@ -164,33 +163,45 @@ class Mount(var seat: FloatArray, var hands: FloatArray, var feet: FloatArray, v
 
 /**
  * A finished chassis: its body mesh and where the rider sits, holds on and rests their feet,
- * and the tail point (for exhaust effects). The trike also has its steering [wheels], each
- * centred on its axle, to draw at the matching pivot in [pivots] (x, y, z, side -1 or 1).
+ * and the tail point (for exhaust effects), and whether it's a [trike] (which doesn't lean).
  */
 class ChassisModel(
     val key: String, val mesh: ModelMesh, val seat: FloatArray, val hands: FloatArray, val feet: FloatArray, val tail: FloatArray,
-    val trike: Boolean, val wheels: List<ModelMesh>, val pivots: List<FloatArray>,
+    val trike: Boolean,
 )
 
-/** Where a suspension arm meets a tyre of radius [rw]: the middle of its side wall, which runs from the holo face's edge out to 3 cm short of the tread. */
-private fun wallMid(rw: Float) = rw - 0.03f - wallWidth(rw) / 2
-private fun wallWidth(rw: Float) = min(0.13f, rw * 0.2f) - 0.03f
-
 /**
- * The feet a steering wheel's arms end in: a narrow curved strip lying on the tyre's inner side
- * wall (at [side] z, -1 or 1) at its top and its bottom, following the wall's arc and tapering at
- * each end. They turn with the wheel, so they stay flush on the wall while it steers.
+ * The trike's body reaching out to one of its front wheels, on side [s]: a hull of its own (a pod)
+ * that sweeps up over the back of the tyre the way a bike's shell does, and an arm of hull joining
+ * the pod to the side of the main shell behind the wheel. The wheel is at [cx], axle height [cy],
+ * centre [wz], radius [rw], half-width [ww]; [b] is the main hull.
  */
-private fun feet(rw: Float, w: Float, side: Float): Parts {
-    val p = Parts(); val rm = wallMid(rw); val z = side * (w + 0.012f)
-    for (mid in floatArrayOf(PIF / 2, -PIF / 2)) {
-        val pts = (0..8).map { i ->
-            val t = i / 8f; val a = mid + (t - 0.5f) * 0.9f; val k = 0.25f + 0.75f * sqrt(max(0f, sin(t * PIF)))
-            f(cos(a) * rm, sin(a) * rm, z, 0.014f, 0.022f * k)
-        }
-        p.add("gun", tube(pts, 6, 2, 3f, false))
+private fun pod(p: Parts, b: List<FloatArray>, cx: Float, cy: Float, wz: Float, rw: Float, ww: Float, s: Float) {
+    // where the pod starts, behind the tyre, and the sweep up over it (as in [slung])
+    val jx = cx - rw * 1.12f
+    val j = f(jx, cy + 0.16f, cy - 0.02f, cy - 0.26f, ww + 0.05f, 0.55f, 0.85f)
+    val rt = rw - 0.02f; val u = 1.15f
+    val xb = cx - rt * cos(u); val topb = cy + rt * sin(u)
+    val st = ArrayList<FloatArray>()
+    st += f(jx - 0.42f, cy + 0.06f, cy - 0.04f, cy - 0.16f, 0.06f, 0.5f, 0.8f)
+    for (kk in 6 downTo 0) {
+        val t = kk / 6f; val e = t * t * (3 - 2 * t); val x = xb + (j[0] - xb) * t; val dx = kotlin.math.abs(x - cx)
+        val ct = if (dx < rw) cy + sqrt(rw * rw - dx * dx) - 0.03f else -9f
+        val top = topb + (j[1] - topb) * e
+        val bot = max(cy - 0.25f * rw + (j[3] - cy + 0.25f * rw) * e, ct)
+        val sh = max(bot + 0.02f, top - 0.07f + (j[2] - top + 0.07f) * e)
+        st += f(x, top, min(sh, top - 0.01f), min(bot, top - 0.03f), ww + 0.03f + (j[4] - ww - 0.03f) * e, 0.75f + (j[5] - 0.75f) * e, 0.9f + (j[6] - 0.9f) * e)
     }
-    return p
+    p.addAll(facet(st, z = wz))
+    // the arm: a hull section run from inside the main shell out to the pod, angled forward and
+    // dipping a little in the middle, built along x and then turned to lie on that line
+    val ax = jx - 0.3f; val h = hullAt(b, ax)
+    val a0 = f(ax, s * h.w * 0.4f); val a1 = f(jx + 0.05f, wz)
+    val len = hypot(a1[0] - a0[0], a1[1] - a0[1]); val ang = atan2(-(a1[1] - a0[1]), a1[0] - a0[0])
+    val y0 = h.ys + (h.yt - h.ys) * 0.3f
+    val arm = listOf(f(0, y0, h.ys - 0.04f, h.yb + 0.12f, 0.3f, 0.6f, 0.85f), f(len * 0.55f, (y0 + j[1]) / 2 - 0.05f, (h.ys + j[2]) / 2 - 0.08f, (h.yb + j[3]) / 2 + 0.06f, 0.2f, 0.6f, 0.85f),
+        f(len, j[1], j[2], j[3], 0.26f, 0.6f, 0.85f))
+    for ((kk, g) in facet(arm)) p.add(kk, g.rotateY(ang).translate(a0[0], 0f, a0[1]))
 }
 
 /** A light line that follows a hull's flank: [fr] = 0 is the hard shoulder, 1 the edge of the top deck. */
@@ -331,28 +342,9 @@ private fun slung(p: Parts, wheels: MutableList<WheelAt>, d: Design, sp: Spec): 
         // a single wheel sits off the end of the shell; the trike's front pair sits out beside the nose
         val out = if (w.z != 0f) 0.3f else 1f
         val rw = w.r * k; val x = if (w.side < 0) back0 - rw * out else half + rw * out
-        val steer = sp.trike && w.side > 0
-        for (z in if (w.z != 0f) listOf(w.z, -w.z) else listOf(0f)) wheels += WheelAt(w.r, w.w, x, z, steer)
+        for (z in if (w.z != 0f) listOf(w.z, -w.z) else listOf(0f)) wheels += WheelAt(w.r, w.w, x, z)
         if (w.side < 0) back = x - rw
-        if (w.z != 0f) both { s ->
-            // suspension: an upper and a lower arm sweep out from the end of the shell and curve in to
-            // the tyre's inner side wall at its top and bottom, flaring along the wall into the curved
-            // feet that lie on it (see [feet]). Those two points are on the steering axis, so the tyre turns
-            // about them. A line of light runs along the upper arm and fades out before the tyre.
-            val ax = x * 0.35f + b[nb - 2][0] * 0.65f
-            val h = hullAt(b, ax); val cy = rw - lift
-            val rm = wallMid(rw)
-            val zt = s * (w.z - w.w - 0.01f); val zn = s * (w.z - w.w - 0.16f)
-            fun arm(y0: Float, z0: Float, dir: Float): List<FloatArray> {
-                val y1 = cy + dir * rm
-                return listOf(f(ax, y0, z0, 0.03f, 0.07f), f(ax + (x - ax) * 0.45f, y0 + (y1 - y0) * 0.25f, z0 + (zn - z0) * 0.55f, 0.024f, 0.055f),
-                    f(x, y1 - dir * 0.03f, zn, 0.02f, 0.06f), f(x, y1, zt, 0.018f, 0.055f))
-            }
-            val upper = arm(h.ys - 0.02f, s * h.w * 0.85f, 1f)
-            p.add("gun", tube(upper, 6, 4, 3f, false))
-            p.add("gun", tube(arm(h.yb + 0.09f, s * h.w * h.cb * 0.9f, -1f), 6, 4, 3f, false))
-            p.add("glow", tube(upper.take(3).mapIndexed { k, q -> f(q[0], q[1] + 0.024f - k * 0.003f, q[2], 0.008f - k * 0.0035f, 0.008f - k * 0.0035f) }, 4, 4, 2f, false))
-        }
+        if (w.z != 0f) both { s -> pod(p, b, x, rw - lift, s * w.z, rw, w.w, s) }
     }
     m.tail = f(back - 0.1f, sp.wheels[0].r * 0.9f)
     p.add("dark", box(0.36f, 0.03f, topAt(m.seat[0])[1] * 1.2f, f(m.seat[0], m.seat[1] - 0.105f, 0)))
@@ -444,12 +436,9 @@ fun chassisModel(d: Design): ChassisModel {
         val sz = d.slider("wid").toFloat(); val k = d.slider("whl").toFloat()
         val lift = (k - 1) * (wheels.firstOrNull()?.r ?: 0.6f)
         p.scale(1f, 1f, sz, lift)
-        // fixed wheels go into the body; the trike's steering wheels are one mesh drawn at each pivot
-        for (w in wheels) if (!w.steer) p.take(discWheel(w.r * k, w.w, d.part("wheel")), w.x, w.r * k, w.z * sz)
-        val steered = wheels.filter { it.steer }
-        val wheelMeshes = steered.map { w -> Parts().take(discWheel(w.r * k, w.w, d.part("wheel")), 0f, 0f, 0f).take(feet(w.r * k, w.w, -sign(w.z)), 0f, 0f, 0f).merged() }
+        for (w in wheels) p.take(discWheel(w.r * k, w.w, d.part("wheel")), w.x, w.r * k, w.z * sz)
         ChassisModel(key, p.merged(), f(m.seat[0], m.seat[1] + lift), f(m.hands[0], m.hands[1] + lift, m.hands[2] * sz),
             f(m.feet[0], m.feet[1] + lift, m.feet[2] * sz), f(m.tail[0], m.tail[1] + lift),
-            sp.trike, wheelMeshes, steered.map { f(it.x, it.r * k, it.z * sz, sign(it.z)) })
+            sp.trike)
     }
 }
