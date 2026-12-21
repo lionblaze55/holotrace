@@ -83,7 +83,7 @@ class Session(val kind: Kind, private val store: SaveStore, private val engine: 
     private var client: ClientTransport? = null
     private var lastCfg: MatchConfig? = null
 
-    private fun me(): LobbyPlayer { val s = store.data; return LobbyPlayer(myId, s.name, s.design, s.tune, host = kind != Kind.CLIENT) }
+    private fun me(): LobbyPlayer { val s = store.data; return LobbyPlayer(myId, s.name, s.design, host = kind != Kind.CLIENT) }
     private fun note(s: String) { news += s; while (news.size > 4) news.removeAt(0) }
 
     // ------------------------------------------------------------------ offline
@@ -110,7 +110,7 @@ class Session(val kind: Kind, private val store: SaveStore, private val engine: 
     fun playCampaign(e: CampaignEvent, mode: String, tier: Int) {
         campaign = Triple(e, mode, tier)
         val s = store.data
-        val cfg = Setup.campaign(e, mode, tier, PlayerSlot("me", s.name, s.design, s.tune), s.settings.campPickups)
+        val cfg = Setup.campaign(e, mode, tier, PlayerSlot("me", s.name, s.design), s.settings.campPickups)
         launch(cfg)
     }
 
@@ -127,7 +127,7 @@ class Session(val kind: Kind, private val store: SaveStore, private val engine: 
     fun myDesignChanged() {
         val m = me()
         if (kind == Kind.CLIENT) {
-            client?.send(Codec.msg(MsgType.CUST) { it["name"] = JsonPrimitive(m.name); it["design"] = m.design.toJson(); it["tune"] = Codec.tune(m.tune) })
+            client?.send(Codec.msg(MsgType.CUST) { it["name"] = JsonPrimitive(m.name); it["design"] = m.design.toJson() })
             return
         }
         lobby = lobby.copy(players = lobby.players.map { if (it.id == myId) m.copy(host = it.host, team = it.team) else it })
@@ -318,7 +318,7 @@ class Session(val kind: Kind, private val store: SaveStore, private val engine: 
         val name = (o.s("name") ?: "Rider").take(16).ifBlank { "Rider" }
         val existing = lobby.players.any { it.id == id }
         val team = lobby.players.firstOrNull { it.id == id }?.team ?: if (lobby.teams) lobby.smallerTeam() else 0
-        val p = LobbyPlayer(id, name, Design.fromJson(o["design"]), Codec.tune(o["tune"] as? JsonObject), ready = lobby.players.firstOrNull { it.id == id }?.ready ?: true, team = team)
+        val p = LobbyPlayer(id, name, Design.fromJson(o["design"]), ready = lobby.players.firstOrNull { it.id == id }?.ready ?: true, team = team)
         if (!existing && !lobby.hasRoom) {
             // a person takes a bot's seat; with no bots left the room is full
             if (lobby.bots.isEmpty() || lobby.players.size >= lobby.maxPlayers) { h.send(id, Codec.msg(MsgType.KICK) { it["why"] = JsonPrimitive("The room is full") }); h.kick(id); return }
@@ -365,7 +365,7 @@ class Session(val kind: Kind, private val store: SaveStore, private val engine: 
             override fun onOpen() = ui {
                 status = null; connected = true
                 val m = me()
-                client?.send(Codec.msg(MsgType.HELLO) { it["name"] = JsonPrimitive(m.name); it["design"] = m.design.toJson(); it["tune"] = Codec.tune(m.tune) })
+                client?.send(Codec.msg(MsgType.HELLO) { it["name"] = JsonPrimitive(m.name); it["design"] = m.design.toJson() })
             }
             override fun onClose(reason: String) = ui { if (ended == null) { ended = reason; close() } }
             override fun onMessage(o: JsonObject) {

@@ -3,8 +3,8 @@
  * sends snapshots; riders who joined send their controls.
  *
  * Message types ("t"):
- *   rider -> host   hello   {name, design, tune}         first message after connecting
- *                   cust    {name, design, tune}         only when the rider changes their design
+ *   rider -> host   hello   {name, design}               first message after connecting
+ *                   cust    {name, design}               only when the rider changes their design
  *                   ready   {v}                           ready or not
  *                   team    {v}                           which side to ride for (1 Red, 2 Blue) in a team lobby
  *                   in      {s,b,k,h,j,i,l,r}            controls, about 30 times a second while they change
@@ -29,7 +29,6 @@ package io.github.lionblaze55.holotrace.core.net
 
 import io.github.lionblaze55.holotrace.core.data.Design
 import io.github.lionblaze55.holotrace.core.data.Maps
-import io.github.lionblaze55.holotrace.core.data.Tune
 import io.github.lionblaze55.holotrace.core.match.Lobby
 import io.github.lionblaze55.holotrace.core.match.LobbyBot
 import io.github.lionblaze55.holotrace.core.match.LobbyMode
@@ -78,21 +77,15 @@ object J {
     fun r(v: Double, dp: Int): Double { val k = Math.pow(10.0, dp.toDouble()); return Math.round(v * k) / k }
 }
 
-/** Encoding of lobbies, tunes, match setups and controls. */
+/** Encoding of lobbies, match setups and controls. */
 object Codec {
-    /** A rider's tuning preset, both ways. An unknown preset arrives as stock. */
-    fun tune(t: Tune) = buildJsonObject { put("preset", t.presetId) }
-    fun tune(o: JsonObject?): Tune {
-        return Tune.read((o?.get("preset") as? JsonPrimitive)?.takeIf { it.isString }?.content)
-    }
-
     /** The lobby, both ways: settings, people and bots. */
     fun lobby(l: Lobby): JsonObject = buildJsonObject {
         put("mode", l.mode.name); put("map", l.map); put("time", l.time); put("target", l.target); put("laps", l.laps)
         put("trailLen", l.trailLen); put("trailEndless", l.trailEndless); put("speed", l.speed); put("pickups", l.pickups)
-        put("max", l.maxPlayers); put("stock", l.stock); put("format", l.format); put("teams", l.teams); put("pool", l.mapPool)
+        put("max", l.maxPlayers); put("format", l.format); put("teams", l.teams); put("pool", l.mapPool)
         put("players", JsonArray(l.players.map { p -> buildJsonObject {
-            put("id", p.id); put("name", p.name); put("design", p.design.toJson()); put("tune", tune(p.tune)); put("host", p.host); put("ready", p.ready); put("team", p.team)
+            put("id", p.id); put("name", p.name); put("design", p.design.toJson()); put("host", p.host); put("ready", p.ready); put("team", p.team)
         } }))
         put("bots", JsonArray(l.bots.map { b -> buildJsonObject { put("id", b.id); put("name", b.name); put("design", b.design.toJson()); put("skill", b.skill); put("team", b.team) } }))
     }
@@ -102,9 +95,9 @@ object Codec {
             mode = LobbyMode.entries.firstOrNull { it.name == o.s("mode") } ?: d.mode, map = o.s("map") ?: d.map, time = o.i("time", d.time).coerceIn(1, 10),
             target = o.i("target", d.target).coerceIn(1, 9), laps = o.i("laps", d.laps).coerceIn(1, 9), trailLen = o.i("trailLen", d.trailLen).coerceIn(60, 2000),
             trailEndless = o.b("trailEndless"), speed = o.s("speed") ?: d.speed, pickups = (o["pickups"] as? JsonPrimitive)?.booleanOrNull ?: true,
-            maxPlayers = o.i("max", d.maxPlayers).coerceIn(2, 8), stock = o.b("stock"), format = o.i("format", 1).coerceIn(1, 9), teams = o.b("teams"), mapPool = (o.s("pool") ?: d.mapPool).let { if (it.isEmpty() || it in Maps.POOLS) it else "all" },
+            maxPlayers = o.i("max", d.maxPlayers).coerceIn(2, 8), format = o.i("format", 1).coerceIn(1, 9), teams = o.b("teams"), mapPool = (o.s("pool") ?: d.mapPool).let { if (it.isEmpty() || it in Maps.POOLS) it else "all" },
             players = (o["players"] as? JsonArray)?.mapNotNull { e -> (e as? JsonObject)?.let { p ->
-                LobbyPlayer(p.s("id") ?: return@let null, (p.s("name") ?: "Rider").take(16), Design.fromJson(p["design"]), tune(p["tune"] as? JsonObject), p.b("host"), (p["ready"] as? JsonPrimitive)?.booleanOrNull ?: true, p.i("team").coerceIn(0, 2))
+                LobbyPlayer(p.s("id") ?: return@let null, (p.s("name") ?: "Rider").take(16), Design.fromJson(p["design"]), p.b("host"), (p["ready"] as? JsonPrimitive)?.booleanOrNull ?: true, p.i("team").coerceIn(0, 2))
             } } ?: emptyList(),
             bots = (o["bots"] as? JsonArray)?.mapNotNull { e -> (e as? JsonObject)?.let { b ->
                 LobbyBot(b.s("id") ?: return@let null, (b.s("name") ?: "Bot").take(16), Design.fromJson(b["design"]), b.d("skill", 0.55).coerceIn(0.1, 1.0), b.i("team").coerceIn(0, 2))
@@ -116,20 +109,20 @@ object Codec {
     /** A match setup (sent with "start"), both ways. */
     fun config(c: MatchConfig): JsonObject = buildJsonObject {
         put("mode", c.mode.name); put("map", c.map); put("seed", c.seed); put("trail", c.trail); c.trailLen?.let { put("trailLen", it) }
-        put("laps", c.laps); put("pickups", c.pickups); put("stock", c.stock); put("speedMul", c.speedMul); put("target", c.target)
+        put("laps", c.laps); put("pickups", c.pickups); put("speedMul", c.speedMul); put("target", c.target)
         put("dm", c.dm); put("teams", c.teams); put("timeLimit", c.timeLimit); put("maxRounds", c.maxRounds); put("intro", c.introSeconds)
         put("players", JsonArray(c.players.map { p -> buildJsonObject {
-            put("id", p.id); put("name", p.name); put("design", p.design.toJson()); p.tune?.let { put("tune", tune(it)) }; put("bot", p.isBot); put("team", p.team)
+            put("id", p.id); put("name", p.name); put("design", p.design.toJson()); put("bot", p.isBot); put("team", p.team)
         } }))
     }
     fun config(o: JsonObject): MatchConfig = with(J) {
         MatchConfig(
             mode = if (o.s("mode") == Mode.RACE.name) Mode.RACE else Mode.ARENA, map = o.s("map") ?: "basin",
             players = (o["players"] as? JsonArray)?.mapNotNull { e -> (e as? JsonObject)?.let { p ->
-                PlayerSlot(p.s("id") ?: return@let null, (p.s("name") ?: "Rider").take(16), Design.fromJson(p["design"]), (p["tune"] as? JsonObject)?.let { tune(it) }, isBot = p.b("bot"), team = p.i("team"))
+                PlayerSlot(p.s("id") ?: return@let null, (p.s("name") ?: "Rider").take(16), Design.fromJson(p["design"]), isBot = p.b("bot"), team = p.i("team"))
             } } ?: emptyList(),
             seed = o.d("seed").toLong(), trail = o.s("trail") ?: "medium", trailLen = (o["trailLen"] as? JsonPrimitive)?.doubleOrNull,
-            laps = o.i("laps"), pickups = o.b("pickups"), stock = o.b("stock"), speedMul = o.d("speedMul", 1.0), target = o.i("target", 3),
+            laps = o.i("laps"), pickups = o.b("pickups"), speedMul = o.d("speedMul", 1.0), target = o.i("target", 3),
             dm = o.b("dm"), teams = o.b("teams"), timeLimit = o.d("timeLimit", 180.0), maxRounds = o.i("maxRounds", 99), introSeconds = o.d("intro", MatchConfig.INTRO_SECONDS),
         )
     }

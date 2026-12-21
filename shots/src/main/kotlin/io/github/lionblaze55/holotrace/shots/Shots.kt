@@ -15,17 +15,13 @@ import io.github.lionblaze55.holotrace.core.match.MapVote
 import io.github.lionblaze55.holotrace.ui.Holo
 import io.github.lionblaze55.holotrace.ui.HoloTheme
 import io.github.lionblaze55.holotrace.ui.MainMenuView
-import io.github.lionblaze55.holotrace.ui.TuneSheet
-import io.github.lionblaze55.holotrace.ui.TuningPanel
+import io.github.lionblaze55.holotrace.ui.CycleSheet
 import io.github.lionblaze55.holotrace.core.data.Cycles
-import io.github.lionblaze55.holotrace.core.data.Tune
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -72,14 +68,10 @@ fun main(args: Array<String>) {
     // longest skyway names, to check they fit
     val tracks = listOf("switchback", "glasswater", "lattice", "trefoil")
     if (on("menu")) shoot("menu") { MainMenuView("2.7.0", "◆ Rider", Holo.cyan, "Bastion") {} }
-    // the garage's tuning tab, as it sits in the garage's left column
-    for ((name, ch, t) in listOf(Triple("tuning", "dart", Tune()), Triple("tuning-dart", "dart", Tune("overdrive")), Triple("tuning-bastion", "trike", Tune("bulwark")), Triple("tuning-glaive", "glaive", Tune("pulse")))) {
-        if (on(name)) shoot(name) {
-            androidx.compose.foundation.layout.Row(Modifier.fillMaxSize().background(Holo.bg).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                // the garage's panel is about 410 dp wide on a phone
-                Column(Modifier.width(410.dp)) { TuningPanel(Cycles.byId(ch), t) {} }
-                Column(Modifier.width(300.dp)) { TuneSheet(Cycles.byId(ch), t) }
-            }
+    // the driving numbers for each cycle, as on the garage's Cycle tab
+    if (on("cycles")) shoot("cycles") {
+        androidx.compose.foundation.layout.Row(Modifier.fillMaxSize().background(Holo.bg).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            for (c in Cycles.ALL) Column(Modifier.width(180.dp)) { CycleSheet(c) }
         }
     }
     if (on("vote")) shoot("vote") { vote(false, arenas, mapOf("me" to "terrace", "p1" to "causeway", "p2" to "terrace"), VoteStage.VOTING, -1) }

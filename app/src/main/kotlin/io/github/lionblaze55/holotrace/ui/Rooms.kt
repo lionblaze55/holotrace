@@ -173,7 +173,7 @@ fun LobbyScreen(app: AppModel) {
                     Row(Modifier.fillMaxWidth().clickable { adv = !adv }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text((if (adv) "▾ " else "▸ ") + "ADVANCED", style = Holo.label)
                         Spacer(Modifier.weight(1f))
-                        if (!adv) Text(listOf(Rules.SPEED_CLASSES.firstOrNull { it.id == L.speed }?.name ?: "", if (L.trailEndless) "endless wakes" else "${L.wakeShown()} m wakes", if (L.pickups) "pickups" else "no pickups", if (L.stock) "stock" else "tuned", if (L.format > 1) "championship" else "").filter { it.isNotEmpty() }.joinToString(" · "), style = Holo.hint)
+                        if (!adv) Text(listOf(Rules.SPEED_CLASSES.firstOrNull { it.id == L.speed }?.name ?: "", if (L.trailEndless) "endless wakes" else "${L.wakeShown()} m wakes", if (L.pickups) "pickups" else "no pickups", if (L.format > 1) "championship" else "").filter { it.isNotEmpty() }.joinToString(" · "), style = Holo.hint)
                     }
                     if (adv) {
                         opt("Format", listOf("1" to "Single event", "4" to "Championship · 4", "6" to "· 6", "8" to "· 8"), L.format.toString()) { v -> s.setLobby { it.copy(format = v.toInt()) } }
@@ -184,7 +184,6 @@ fun LobbyScreen(app: AppModel) {
                         } else Column { FieldLabel("Wake length"); Text(if (L.trailEndless) "Endless" else "${L.wakeShown()} m", style = Holo.body) }
                         Text("How long the wall of light behind each rider lasts. Races use a short tail worked out from it.", style = Holo.hint)
                         opt("Pickups", listOf("true" to "On", "false" to "Off"), L.pickups.toString()) { v -> s.setLobby { it.copy(pickups = v == "true") } }
-                        opt("Cycles", listOf("false" to "Tuned", "true" to "Stock (fair play)"), L.stock.toString()) { v -> s.setLobby { it.copy(stock = v == "true") } }
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

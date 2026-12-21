@@ -5,7 +5,6 @@
 package io.github.lionblaze55.holotrace.core.net
 
 import io.github.lionblaze55.holotrace.core.data.Design
-import io.github.lionblaze55.holotrace.core.data.Tune
 import io.github.lionblaze55.holotrace.core.match.Lobby
 import io.github.lionblaze55.holotrace.core.match.LobbyPlayer
 import io.github.lionblaze55.holotrace.core.match.Setup
@@ -23,7 +22,7 @@ class ProtocolTest {
     private fun roundTrip(o: JsonObject): JsonObject = Json.parseToJsonElement(o.toString()) as JsonObject
 
     @Test fun lobbyRoundTripsExactly() {
-        val l = Setup.withBots(Lobby(teams = true, players = listOf(LobbyPlayer("h", "Host", Design.DEFAULT.with("trail", "flare"), Tune("afterburner"), host = true, team = 1), LobbyPlayer("p1", "Guest", Design.DEFAULT, Tune(), team = 2))), 3, Random(1))
+        val l = Setup.withBots(Lobby(teams = true, players = listOf(LobbyPlayer("h", "Host", Design.DEFAULT.with("trail", "flare"), host = true, team = 1), LobbyPlayer("p1", "Guest", Design.DEFAULT, team = 2))), 3, Random(1))
         val back = Codec.lobby(roundTrip(Codec.lobby(l)))
         assertEquals(l, back)
         // encoding the decoded lobby gives the same text: nothing for a rider to "correct" and send back
@@ -31,7 +30,7 @@ class ProtocolTest {
     }
 
     @Test fun clientMirrorsHost() {
-        val l0 = Lobby(players = listOf(LobbyPlayer("h", "Host", Design.DEFAULT, Tune(), host = true), LobbyPlayer("p1", "Guest", Design.DEFAULT, Tune())))
+        val l0 = Lobby(players = listOf(LobbyPlayer("h", "Host", Design.DEFAULT, host = true), LobbyPlayer("p1", "Guest", Design.DEFAULT)))
         val l = Setup.withBots(l0, 2, Random(5))
         val cfg = Setup.fromLobby(l, null, online = true, avoidTrail = null, rnd = Random(3))
         val g = Game(cfg)

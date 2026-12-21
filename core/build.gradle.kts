@@ -23,7 +23,6 @@ tasks.test {
     testLogging { showStandardStreams = true; events("passed", "failed") }
     // -Pholotrace.audio=<folder> makes SynthTest write every piece of music and effect there as WAV files
     (findProperty("holotrace.audio") as String?)?.let { systemProperty("holotrace.audio", it); outputs.upToDateWhen { false } }
-    // -Pholotrace.balance=<matches> makes BalanceTest play that many bot matches per mode and print how each preset does
+    // -Pholotrace.balance=<matches> makes BalanceTest play that many bot matches per mode and print how each cycle does
     (findProperty("holotrace.balance") as String?)?.let { systemProperty("holotrace.balance", it); outputs.upToDateWhen { false } }
-    (findProperty("holotrace.balance.only") as String?)?.let { systemProperty("holotrace.balance.only", it) }
 }

@@ -34,7 +34,7 @@ host can change.
 - People who joined tap **Ready** when they're set. The host can start whenever they like;
   riders who aren't ready still play.
 - **Advanced** holds the settings you won't change often: championship format, speed class, wake
-  length, endless wakes, pickups, and stock or tuned cycles.
+  length, endless wakes and pickups.
 
 Someone who joins in the middle of a match waits in the lobby and rides in the next one.
 

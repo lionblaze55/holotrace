@@ -52,7 +52,6 @@ enum class Phase { INTRO, COUNTDOWN, PLAY, ROUND_END, MATCH_END }
  * @property trail a preset wake length id (data/Cycles.kt TRAIL_LENGTHS).
  * @property trailLen a custom arena wake length in metres; overrides [trail]. Races use a twentieth of it.
  * @property laps race laps; 0 uses the track's default.
- * @property stock ignore garage upgrades, so everyone rides equal cycles.
  * @property speedMul the speed class multiplier.
  * @property target arena: rounds needed to win the match.
  * @property teams a team match: riders' [PlayerSlot.team] is 1 (Red) or 2 (Blue) and scores are added up per team.
@@ -69,7 +68,6 @@ data class MatchConfig(
     val trailLen: Double? = null,
     val laps: Int = 0,
     val pickups: Boolean = true,
-    val stock: Boolean = false,
     val speedMul: Double = 1.0,
     val target: Int = 3,
     val dm: Boolean = false,
@@ -147,7 +145,7 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
 
     init {
         cycles = cfg.players.mapIndexed { i, p ->
-            Cycle(p, i, Rules.computeStats(p.design.chassis, p.tune, cfg.stock, cfg.speedMul)).also { it.ai.lane = (botRng.nextDouble() - 0.5) * 0.5 }
+            Cycle(p, i, Rules.computeStats(p.design.chassis, cfg.speedMul)).also { it.ai.lane = (botRng.nextDouble() - 0.5) * 0.5 }
         }
         startRound()
         if (cfg.introSeconds > 0) { phase = Phase.INTRO; phaseT = cfg.introSeconds; emit(GameEvent.Intro) }

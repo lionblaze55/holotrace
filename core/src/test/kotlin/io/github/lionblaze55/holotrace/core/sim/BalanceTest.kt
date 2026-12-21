@@ -1,9 +1,9 @@
 /*
- * A balance check for tuning presets: bots on the same chassis and skill, each on a different
- * preset, play many races and arena matches, and the results per preset are printed. It only runs
- * when asked for, because it takes a while:
+ * A balance check for the cycles: bots of the same skill, two on each chassis, play many races and
+ * arena matches, and the results per chassis are printed. It only runs when asked for, because it
+ * takes a while:
  *   ./gradlew :core:test --tests '*BalanceTest*' -Pholotrace.balance=40
- * A fair set of presets wins about equally; one far ahead of the rest needs toning down.
+ * Fair cycles win about equally; one far ahead of the rest needs toning down.
  */
 package io.github.lionblaze55.holotrace.core.sim
 
@@ -11,35 +11,32 @@ import io.github.lionblaze55.holotrace.core.data.Arenas
 import io.github.lionblaze55.holotrace.core.data.Cycles
 import io.github.lionblaze55.holotrace.core.data.Design
 import io.github.lionblaze55.holotrace.core.data.Tracks
-import io.github.lionblaze55.holotrace.core.data.Tune
 import org.junit.Test
 
 class BalanceTest {
     private val matches = System.getProperty("holotrace.balance")?.toIntOrNull()
 
-    /** One bot per preset, all on [chassis] at the same skill. */
-    private fun field(chassis: String) = Tune.PRESETS.mapIndexed { i, p ->
-        PlayerSlot("b$i", p.name, Design.DEFAULT.with("chassis", chassis), Tune(p.id), isBot = true, skill = 0.8, aggr = 0.8)
+    /** Two bots per chassis, all at the same skill; starting spots rotate with [m]. */
+    private fun field(m: Int): List<PlayerSlot> {
+        val ids = Cycles.ALL.flatMap { listOf(it.id, it.id) }
+        return ids.indices.map { k -> val id = ids[(k + m) % ids.size]; PlayerSlot("b$k", id, Design.DEFAULT.with("chassis", id), isBot = true, skill = 0.8, aggr = 0.8) }
     }
 
     private fun play(g: Game, maxSeconds: Double) { var i = 0; while (g.phase != Phase.MATCH_END && i < maxSeconds * 60) { g.step(); g.drainEvents(); i++ } }
 
-    @Test fun presetsWinAboutEqually() {
+    @Test fun cyclesWinAboutEqually() {
         val n = matches ?: return
-        for (chassis in Cycles.ALL.map { it.id }.filter { System.getProperty("holotrace.balance.only") == null || it == System.getProperty("holotrace.balance.only") }) {
-            val race = IntArray(Tune.PRESETS.size); val place = DoubleArray(Tune.PRESETS.size); val arena = IntArray(Tune.PRESETS.size)
-            for (m in 0 until n) {
-                val t = Tracks.ALL[m % Tracks.ALL.size]
-                val g = Game(MatchConfig(Mode.RACE, t.id, field(chassis), seed = 100L + m, laps = 2, introSeconds = 0.0))
-                play(g, 420.0)
-                for ((i, c) in g.cycles.withIndex()) { if (c.place == 1) race[i]++; place[i] += if (c.place > 0) c.place.toDouble() else Tune.PRESETS.size.toDouble() }
-                val a = Arenas.ALL[m % Arenas.ALL.size]
-                val ga = Game(MatchConfig(Mode.ARENA, a.id, field(chassis), seed = 200L + m, target = 1, introSeconds = 0.0))
-                play(ga, 600.0)
-                val w = ga.cycles.maxBy { it.roundWins }; if (w.roundWins > 0) arena[ga.cycles.indexOf(w)]++
-            }
-            println("== $chassis, $n races and $n arena matches")
-            for ((i, p) in Tune.PRESETS.withIndex()) println("%-12s race wins %3d  avg place %.2f   arena wins %3d".format(p.name, race[i], place[i] / n, arena[i]))
+        val ids = Cycles.ALL.map { it.id }
+        val race = ids.associateWith { 0 }.toMutableMap(); val place = ids.associateWith { 0.0 }.toMutableMap(); val arena = ids.associateWith { 0 }.toMutableMap()
+        for (m in 0 until n) {
+            val g = Game(MatchConfig(Mode.RACE, Tracks.ALL[m % Tracks.ALL.size].id, field(m), seed = 100L + m, laps = 2, introSeconds = 0.0))
+            play(g, 420.0)
+            for (c in g.cycles) { val id = c.design.chassis; if (c.place == 1) race[id] = race[id]!! + 1; place[id] = place[id]!! + (if (c.place > 0) c.place else g.cycles.size) / 2.0 }
+            val ga = Game(MatchConfig(Mode.ARENA, Arenas.ALL[m % Arenas.ALL.size].id, field(m), seed = 200L + m, target = 1, introSeconds = 0.0))
+            play(ga, 600.0)
+            val w = ga.cycles.maxBy { it.roundWins }; if (w.roundWins > 0) arena[w.design.chassis] = arena[w.design.chassis]!! + 1
         }
+        println("== $n races and $n arena matches, two bots per cycle")
+        for (id in ids) println("%-8s race wins %3d  avg place %.2f   arena wins %3d".format(Cycles.byId(id).name, race[id], place[id]!! / n, arena[id]))
     }
 }

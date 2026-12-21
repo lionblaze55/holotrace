@@ -56,7 +56,7 @@ fun MainMenuView(version: String, rider: String, riderColour: Color, cycle: Stri
                 HoloButton("Quick Play", Modifier.weight(1f).fillMaxHeight(), sub = "Any mode against bots") { onPick(MenuItem.QUICK_PLAY) }
             }
             Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                HoloButton("Garage", Modifier.weight(1f).fillMaxHeight(), sub = "Cycle, rider, paint, tuning") { onPick(MenuItem.GARAGE) }
+                HoloButton("Garage", Modifier.weight(1f).fillMaxHeight(), sub = "Cycle, body, paint, rider") { onPick(MenuItem.GARAGE) }
                 HoloButton("Settings", Modifier.weight(1f).fillMaxHeight(), sub = "Controls, tilt, audio") { onPick(MenuItem.SETTINGS) }
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

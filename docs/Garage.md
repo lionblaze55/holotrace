@@ -13,7 +13,6 @@ menus, so you see every change as you make it.
   rider always share a theme, so the rider's suit follows the bike. **Shuffle colours** picks a random scheme and **Undo** takes
   it back.
 - **Rider:** helmet, suit and emblem, and your rider name.
-- **Tuning:** four free settings, each a tradeoff (below).
 - **Designs:** keep a few designs to switch between, or share one.
 
 ## Cycles
@@ -26,8 +25,9 @@ menus, so you see every change as you make it.
 | Bastion | 5 | 5 | 3 | 7 | 3 | 7 | The trike. Two front wheels set wide, with the body sweeping out over each; heavy and hard to kill, recharges fast, but turns wide. It stays flat in turns instead of leaning. |
 
 The stats come in pairs that always add up to 10: top speed and acceleration, handling and armor,
-boost and recharge. Each stat is 7 on one cycle, 3 on another and 5 on the other two, so none is
-simply better.
+boost and recharge. Each stat is 7 on one cycle, 3 on another and 5 on the other two, so every
+cycle is best at one thing and worst at another. Under the cycles, the garage shows what the
+selected one's stats mean on the track.
 
 ## Locked items
 
@@ -37,7 +37,7 @@ part of the campaign unlocks it. **Buy** keeps it; **Take it off** puts yours ba
 
 ## Stats
 
-Each stat is a bar from 0 to 10. A 0 is the slowest or weakest a cycle can be, not nothing.
+Each stat is a bar from 0 to 10.
 
 - **Top speed** is how fast you go flat out, before boosting.
 - **Acceleration** is how quickly you get there, after a turn, a jump or a respawn.
@@ -47,26 +47,6 @@ Each stat is a bar from 0 to 10. A 0 is the slowest or weakest a cycle can be, n
   absorbs a hit: ride straight into a wall and you shatter, however heavy you are.
 - **Boost** is how much charge the boost bar holds.
 - **Recharge** is how fast the boost bar fills back up.
-
-## Tuning
-
-Tuning is free: pick one preset. Each trades three steps of one stat for three of its partner.
-
-| Preset | Gives | Costs |
-|---|---|---|
-| Stock | | |
-| Launch | +3 Acceleration | −3 Top speed |
-| Cruise | +3 Top speed | −3 Acceleration |
-| Grip | +3 Handling | −3 Armor |
-| Mass | +3 Armor | −3 Handling |
-| Quick charge | +3 Recharge | −3 Boost |
-| Big boost | +3 Boost | −3 Recharge |
-
-So the best cycle at a stat can take it to 10 (a Glaive on Cruise has 10 top speed), and the
-worst can drop it to 0. The bars under the presets show your cycle as tuned: green steps are
-gained, orange outlines given up. The sheet beside them shows the driving numbers. Tuning counts in
-the campaign, quick play and any room that doesn't use stock cycles. Online, anything that isn't
-a preset arrives as stock.
 
 ## Credits
 

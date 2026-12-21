@@ -5,7 +5,6 @@ package io.github.lionblaze55.holotrace.core.sim
 
 import io.github.lionblaze55.holotrace.core.data.Design
 import io.github.lionblaze55.holotrace.core.data.Stats
-import io.github.lionblaze55.holotrace.core.data.Tune
 
 /**
  * What a rider is asking the cycle to do this tick. The same structure comes from touch
@@ -40,7 +39,7 @@ class Input {
  * @property rival the rival id, for rival riders in the campaign.
  */
 data class PlayerSlot(
-    val id: String, val name: String, val design: Design, val tune: Tune? = null,
+    val id: String, val name: String, val design: Design,
     val isBot: Boolean = false, val team: Int = 0, val skill: Double = 0.5, val aggr: Double = 0.7, val rival: String? = null,
 )
 

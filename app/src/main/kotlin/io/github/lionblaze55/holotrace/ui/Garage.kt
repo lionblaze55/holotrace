@@ -1,5 +1,5 @@
 /*
- * The garage: choose and buy a chassis, shape the body, paint it, dress the rider, tune it, and
+ * The garage: choose a chassis, shape the body, paint it, dress the rider, and
  * keep or share designs. The cycle turns on the pedestal to the left as you change it.
  */
 package io.github.lionblaze55.holotrace.ui
@@ -50,7 +50,6 @@ import io.github.lionblaze55.holotrace.core.data.Design
 import io.github.lionblaze55.holotrace.core.data.DesignSchema
 import io.github.lionblaze55.holotrace.core.data.Paints
 import io.github.lionblaze55.holotrace.core.data.Rules
-import io.github.lionblaze55.holotrace.core.data.Tune
 import io.github.lionblaze55.holotrace.core.match.SaveData
 import io.github.lionblaze55.holotrace.core.match.SavedDesign
 import kotlinx.serialization.json.Json
@@ -110,7 +109,7 @@ fun GarageScreen(app: AppModel) {
         Row(Modifier.fillMaxHeight()) {
             Spacer(Modifier.weight(0.9f))
             Panel(Modifier.weight(1.3f).fillMaxHeight()) {
-                Tabs(listOf("cycle" to "Cycle", "body" to "Body", "paint" to "Paint", "rider" to "Rider", "tuning" to "Tuning", "designs" to "Designs"), tab) { tab = it; garageTab = it; app.audio.synth.sfx.click() }
+                Tabs(listOf("cycle" to "Cycle", "body" to "Body", "paint" to "Paint", "rider" to "Rider", "designs" to "Designs"), tab) { tab = it; garageTab = it; app.audio.synth.sfx.click() }
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     when (tab) {
                         "cycle" -> {
@@ -122,7 +121,7 @@ fun GarageScreen(app: AppModel) {
                                             .clickable { set("chassis", c.id); app.audio.synth.sfx.click() }.padding(12.dp)) {
                                             Text(c.name.uppercase(), style = Holo.heading.copy(fontSize = 15.sp))
                                             Text(c.desc, style = Holo.hint)
-                                            for (st in Tune.STATS) { val l = st.name; val v = c[st.id]
+                                            for (st in Cycles.STATS) { val l = st.name; val v = c[st.id]
                                                 Row { Text(l, style = Holo.hint, modifier = Modifier.weight(1f)); Text("$v", style = Holo.hint.copy(color = Holo.text)) }
                                                 Box(Modifier.fillMaxWidth().height(4.dp).background(Color(0x14FFFFFF))) { Box(Modifier.fillMaxWidth(v / 10f).height(4.dp).background(holoGradient)) }
                                             }
@@ -130,7 +129,8 @@ fun GarageScreen(app: AppModel) {
                                     }
                                 }
                             }
-                            Text("Every cycle is yours to ride, and none is simply better: each is strong at some stats and weak at others. Handling sets how tight you turn. Armor adds weight in a ram and lets you glance off walls at steeper angles and higher speeds; nothing survives hitting one head-on. Fine-tune them with the dials on the Tuning tab.", style = Holo.hint)
+                            CycleSheet(Cycles.byId(d.chassis))
+                            Text("Every cycle is yours to ride, and none is simply better: each is best at one thing and worst at another. Handling sets how tight you turn. Armor adds weight in a ram and lets you glance off walls at steeper angles and higher speeds; nothing survives hitting one head-on. Boost is how much the boost bar holds, and Recharge how fast it fills.", style = Holo.hint)
                         }
                         "body" -> {
                             Text("Body parts are cosmetic and free. They fit every cycle.", style = Holo.hint)
@@ -178,12 +178,6 @@ fun GarageScreen(app: AppModel) {
                             for (sl in DesignSchema.RIDER_SLIDERS) LabeledSlider(sl.label, d.slider(sl.key).toFloat(), sl.min.toFloat()..sl.max.toFloat(), "%.2f".format(d.slider(sl.key))) { v -> set(sl.key, v.toDouble()) }
                             Text("EMBLEM", style = Holo.label)
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { for (e in DesignSchema.EMBLEMS) HoloButton(e, small = true, primary = d.emblem == e) { set("emblem", e) } }
-                        }
-                        "tuning" -> {
-                            Text("Tuning is free. It applies in the campaign, quick play and any room that doesn't use stock cycles.", style = Holo.hint)
-                            val ch = Cycles.byId(d.chassis)
-                            TuningPanel(ch, save.tune) { t -> app.store.update { it.copy(tune = t) }; app.audio.synth.sfx.click(); app.session?.myDesignChanged() }
-                            TuneSheet(ch, save.tune)
                         }
                         else -> Designs(app, d, save)
                     }

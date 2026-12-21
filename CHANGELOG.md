@@ -2,17 +2,15 @@
 
 ## 2.7.4
 
-- **New tuning: presets.** Pick one of Stock, Launch, Cruise, Grip, Mass, Quick charge or Big boost.
-  Each trades three steps of one stat for three of its partner (Cruise: +3 top speed, −3
-  acceleration). Older tunes go back to stock.
+- **Tuning is gone.** Each cycle rides as it is, so every rider on the same cycle is equal. The
+  Stock/Tuned room option is gone with it.
 - **Six stats in three pairs**, each a bar from 0 to 10: top speed and acceleration, handling and
   armor, boost and recharge. Each pair adds up to 10.
-- **Cycles rebalanced.** Each stat is 7 on one cycle, 3 on another and 5 on the other two, so with
-  the right preset the best at a stat reaches 10 and the worst can drop to 0. The Dart is even at 5;
-  the Razor is quick and nimble but slow flat out and light; the Glaive is the fastest with the
-  biggest boost but slow to get going and recharge; the Bastion is the heaviest and recharges
-  fastest but turns wide and has a small boost bar.
-- **Online, anything that isn't a preset arrives as stock**, so nobody can bring a hacked tune.
+- **Cycles rebalanced.** Each stat is 7 on one cycle, 3 on another and 5 on the other two. The
+  Dart is even at 5; the Razor is quick and nimble but slow flat out and light; the Glaive is the
+  fastest with the biggest boost but slow to get going and recharge; the Bastion is the heaviest
+  and recharges fastest but turns wide and has a small boost bar. The garage shows what each
+  cycle's stats mean on the track.
 - **Wake, light lines and wheel lights always match.** They're now one colour, "Wake and lights"
   in the garage, so you can always tell whose wake is whose. Saved designs with separate light
   colours switch to their wake colour.

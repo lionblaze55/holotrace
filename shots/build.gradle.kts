@@ -19,7 +19,7 @@ kotlin {
     sourceSets["main"].kotlin {
         // the app's UI files that run anywhere, plus this module's own code
         srcDir("../app/src/main/kotlin")
-        include("**/ui/Theme.kt", "**/ui/Widgets.kt", "**/ui/MapVote.kt", "**/ui/MainMenuView.kt", "**/ui/TuningView.kt", "**/shots/**")
+        include("**/ui/Theme.kt", "**/ui/Widgets.kt", "**/ui/MapVote.kt", "**/ui/MainMenuView.kt", "**/ui/CycleSheet.kt", "**/shots/**")
     }
 }
 

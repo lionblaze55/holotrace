@@ -53,7 +53,7 @@ class ClientWorld(val cfg: MatchConfig, val localId: String) : SceneState {
     override var shrink = 1.0; private set
     var round = 1; private set
     var roundT = 0.0; private set
-    override val cycles: List<Cycle> = cfg.players.mapIndexed { i, p -> Cycle(p, i, Rules.computeStats(p.design.chassis, p.tune, cfg.stock, cfg.speedMul)) }
+    override val cycles: List<Cycle> = cfg.players.mapIndexed { i, p -> Cycle(p, i, Rules.computeStats(p.design.chassis, cfg.speedMul)) }
     override val pickups = ArrayList<Pickup>()
     private val byId = cycles.associateBy { it.id }
 
