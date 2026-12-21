@@ -52,6 +52,7 @@ fun main(args: Array<String>) {
                 }
                 "glance" -> glance(r, parts.getOrElse(1) { "8" }.toDouble(), parts.getOrElse(2) { "0.9" }.toDouble(), w, h)
                 "arena", "race", "intro" -> match(r, parts[0], parts.getOrElse(1) { "" }, parts.getOrElse(2) { "6" }.toDouble(), w, h)
+                "slip" -> slip(r, parts.getOrElse(1) { "sunfall" }, parts.getOrElse(2) { "0" }.toInt(), w, h)
                 else -> error("unknown shot $shot")
             }
         }
@@ -87,6 +88,25 @@ private fun match(r: Renderer, kind: String, map: String, seconds: Double, w: In
     }
     g.interpolate(1.0)
     r.frame(g, "b0", 1 / 60f, w, h)
+}
+
+/**
+ * A race on [map], drawn following whichever rider is first found deep in another's slipstream
+ * (after the start, skipping the first [skip] such moments), so the slipstream bubble shows.
+ */
+private fun slip(r: Renderer, map: String, skip: Int, w: Int, h: Int) {
+    val g = Game(MatchConfig(Mode.RACE, map, riders(6), introSeconds = 0.0))
+    r.setVenue(g)
+    var found = 0; var who: String? = null; var since = 0
+    for (i in 0 until 60 * 60) {
+        g.step()
+        for (e in g.drainEvents()) r.onEvent(e, g)
+        g.interpolate(1.0)
+        if (who == null && g.t > 4) g.cycles.firstOrNull { it.draft > 0.7 }?.let { if (found++ >= skip) who = it.id }
+        val id = who ?: "b0"
+        if (i % 3 == 0 || who != null) r.frame(g, id, if (who != null) 1 / 60f else 3 / 60f, w, h)
+        if (who != null && ++since > 20) break
+    }
 }
 
 /**

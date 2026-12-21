@@ -4,11 +4,12 @@
 
 - **Tuning is gone.** Each cycle rides as it is, so every rider on the same cycle is equal. The
   Stock/Tuned room option is gone with it.
-- **Six stats in three pairs**, each a bar from 0 to 10: top speed and acceleration, handling and
-  armor, boost and recharge. Each pair adds up to 10.
-- **Cycles rebalanced.** Each stat is 7 on one cycle, 3 on another and 5 on the other two. The
-  Dart is even at 5; the Razor is quick and nimble but slow flat out and light; the Glaive is the
-  fastest with the biggest boost but slow to get going and recharge; the Bastion is the heaviest
+- **Six stats**, each a bar from 0 to 10: top speed, acceleration, handling, armor, boost and
+  recharge.
+- **Cycles rebalanced.** Top speed only differs a little (bars 4 to 6); each other stat is 7 on one
+  cycle, 3 on another and 5 on the other two. The Dart is even at 5; the Razor is quick and nimble
+  but light; the Glaive is a touch faster with the biggest boost but slow to get going and
+  recharge; the Bastion is the heaviest
   and recharges fastest but turns wide and has a small boost bar. The garage shows what each
   cycle's stats mean on the track.
 - **Races are a toss-up.** Any cycle can win: in a test of 40 bot races with two of each cycle,
@@ -19,6 +20,8 @@
   - A Surge lasts longer the further back you are, from 2 seconds for the leader to 4.5 for last.
   - Four rows of pickups per lap instead of two.
   - Top speed differs less between cycles; acceleration and recharge differ more.
+  - **Slipstream bubble:** a halo in your colour, with air streaming back over it, shows when
+    you're in someone's tow.
   - Bots never lift on the run-up to a gap.
 - **Wake, light lines and wheel lights always match.** They're now one colour, "Wake and lights"
   in the garage, so you can always tell whose wake is whose. Saved designs with separate light

@@ -15,7 +15,8 @@ orange ramps for big air. In a race your wake is short, so it's about racing lin
 Races are built to stay close, whatever cycle you ride:
 
 - **Slipstream.** Ride close behind another rider, clear of their wake or just beside it, and you
-  get pulled along faster (up to 12% in their tow). A leader can't simply ride away.
+  get pulled along faster (up to 12% in their tow). A halo bubble in your colour shows while
+  you're in it. A leader can't simply ride away.
 - **Steering gets heavy at speed.** Flat out, you can't make the tight corners; lift or brake for
   them. Handling decides how much you have to slow, and acceleration how fast you get back.
 - **Catch-up surges.** A Surge lasts 2 seconds for the leader and up to 4.5 seconds for last place.

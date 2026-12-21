@@ -24,6 +24,7 @@ import io.github.lionblaze55.holotrace.core.sim.Cycle
 import io.github.lionblaze55.holotrace.core.sim.GameEvent
 import io.github.lionblaze55.holotrace.core.sim.MatchConfig
 import io.github.lionblaze55.holotrace.core.sim.Phase
+import io.github.lionblaze55.holotrace.core.sim.Physics
 import io.github.lionblaze55.holotrace.core.sim.SceneState
 import kotlin.math.PI
 import kotlin.math.abs
@@ -93,6 +94,8 @@ class Renderer(private val gl: Gl, var quality: Quality) {
         var shadowScale = 1f
         var shieldRot = 0f
         var shield = false
+        /** How strongly the slipstream bubble shows, 0..1, eased in and out. */
+        var slip = 0f
         /** This cycle has built itself out of voxels in this match's intro. */
         var rezzed = false
         fun delete() = trail.delete()
@@ -330,6 +333,9 @@ class Renderer(private val gl: Gl, var quality: Quality) {
                 val gy = if (s.race) (if (c.groundY.isNaN()) y else c.groundY.toFloat()) else (s.arena?.groundAt(c.rx, c.rz)?.toFloat() ?: 0f)
                 vw.shadowY = 0.04f - (y - gy); vw.shadowAlpha = if (c.jumpT > 0) 0.3f else 0.75f; vw.shadowScale = if (c.jumpT > 0) 1.3f else 1f
                 vw.shield = c.shield; if (c.shield) vw.shieldRot += dt * 1.5f
+                // the slipstream bubble, worked out here so it shows on every phone in a room too
+                val slip = if (s.race) Physics.slipDepth(c, s.cycles).toFloat() else 0f
+                vw.slip += (slip - vw.slip) * min(1f, dt * 7)
                 // sparks off the rear tyre when leaning hard at speed
                 if (abs(c.steer) > 0.75 && c.v > 30 && c.jumpT <= 0 && rnd.nextFloat() < dt * 30)
                     fx.burst(x - cos(hd) * 1.4f, y + 0.05f, z - sin(hd) * 1.4f, vw.look.wake, 1, 4f, 0.22f, -cos(hd) * 6, -sin(hd) * 6, 0.35f)
@@ -437,7 +443,7 @@ class Renderer(private val gl: Gl, var quality: Quality) {
         }
     }
 
-    /** Boost flames and shields. */
+    /** Boost flames, shields and slipstream bubbles. */
     private fun drawFlamesAndShields() {
         for (vw in views.values) {
             if (!vw.visible) continue
@@ -448,6 +454,17 @@ class Renderer(private val gl: Gl, var quality: Quality) {
                 sc.apply(State.ALPHA)
                 kit.solid(f, tmpM2, vw.look.flame, 0.6f, lit = false)
                 kit.flame.draw()
+            }
+            if (vw.slip > 0.03f) {
+                // a halo stretched round the cycle, nose first, that swells a little as it deepens
+                val k = vw.slip
+                Mat4.compose(tmpM, 0.15f, 1.0f, 0f, 0f, 0f, 0f, 3.1f + 0.3f * k, 1.45f + 0.1f * k, 1.4f + 0.1f * k)
+                Mat4.mul(tmpM2, vw.pose.root, tmpM)
+                sc.apply(State.ADD)
+                val p = kit.bubbleProg; val c = vw.look.wake
+                p.use(); p.m4("uViewProj", f.viewProj); p.m4("uModel", tmpM2); p.f3("uCam", f.cam[0], f.cam[1], f.cam[2]); p.f1("uTime", time)
+                p.f4("uColor", c.r, c.g, c.b, 0.75f * k)
+                kit.bubble.draw()
             }
             if (vw.shield) {
                 Mat4.compose(tmpM, 0f, 1.2f, 0f, 0f, vw.shieldRot, 0f, 1f, 1f, 1f)

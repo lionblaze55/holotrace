@@ -20,13 +20,13 @@ menus, so you see every change as you make it.
 | Cycle | Top speed | Accel | Handling | Armor | Boost | Recharge | What it is |
 |---|---|---|---|---|---|---|---|
 | Dart | 5 | 5 | 5 | 5 | 5 | 5 | The all-rounder: even in everything. |
-| Razor | 3 | 7 | 7 | 3 | 5 | 5 | Small and light, with a tail that kicks up over the rear wheel. Quick off the line and turns inside anything, but slow flat out and loses rams. |
-| Glaive | 7 | 3 | 5 | 5 | 7 | 3 | Long and low on big wheels, with a blade along each side. The fastest at the top end with a huge capacitor, but slow to get going and slow to recharge. |
+| Razor | 4 | 7 | 7 | 3 | 5 | 5 | Small and light, with a tail that kicks up over the rear wheel. Quick off the line and turns inside anything, but a touch slower flat out and loses rams. |
+| Glaive | 6 | 3 | 5 | 5 | 7 | 3 | Long and low on big wheels, with a blade along each side. A touch faster flat out with a huge capacitor, but slow to get going and slow to recharge. |
 | Bastion | 5 | 5 | 3 | 7 | 3 | 7 | The trike. Two front wheels set wide, with the body sweeping out over each; heavy and hard to kill, recharges fast, but turns wide. It stays flat in turns instead of leaning. |
 
-The stats come in pairs that always add up to 10: top speed and acceleration, handling and armor,
-boost and recharge. Each stat is 7 on one cycle, 3 on another and 5 on the other two, so every
-cycle is best at one thing and worst at another. Under the cycles, the garage shows what the
+Top speed only differs a little between cycles (about 1.4 km/h a step), or races would always go
+to the fastest. Each of the other stats is 7 on one cycle, 3 on another and 5 on the other two, so
+every cycle is best at one thing and worst at another. Under the cycles, the garage shows what the
 selected one's stats mean on the track.
 
 ## Locked items

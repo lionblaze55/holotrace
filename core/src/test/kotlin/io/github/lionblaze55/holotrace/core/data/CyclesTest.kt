@@ -1,4 +1,4 @@
-/* The four cycles are balanced by their stat bars: every cycle is best at something and worst at something else. */
+/* The four cycles are balanced by their stat bars: every cycle but the even Dart is best at something and worst at something else. */
 package io.github.lionblaze55.holotrace.core.data
 
 import org.junit.Assert.assertEquals
@@ -6,12 +6,17 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CyclesTest {
-    @Test fun everyPairAddsUpToTen() {
-        for (c in Cycles.ALL) for ((a, b) in listOf("top" to "accel", "handling" to "armor", "boost" to "recharge")) assertEquals(c.name, 10, c[a] + c[b])
+    @Test fun eachStatIsSevenOnOneCycleAndThreeOnAnother() {
+        // top speed apart: it only differs a little, so its bars do too
+        for (st in Cycles.STATS.filter { it.id != "top" }) assertEquals(st.id, listOf(3, 5, 5, 7), Cycles.ALL.map { it[st.id] }.sorted())
+        assertEquals(listOf(4, 5, 5, 6), Cycles.ALL.map { it["top"] }.sorted())
     }
 
-    @Test fun eachStatIsSevenOnOneCycleAndThreeOnAnother() {
-        for (st in Cycles.STATS) assertEquals(st.id, listOf(3, 5, 5, 7), Cycles.ALL.map { it[st.id] }.sorted())
+    @Test fun everyCycleIsBestAtSomethingAndWorstAtSomethingElse() {
+        for (c in Cycles.ALL.filter { it.id != "dart" }) {
+            assertTrue(c.name, Cycles.STATS.any { st -> Cycles.ALL.all { it[st.id] <= c[st.id] } })
+            assertTrue(c.name, Cycles.STATS.any { st -> Cycles.ALL.all { it[st.id] >= c[st.id] } })
+        }
     }
 
     @Test fun barsTurnIntoDrivingNumbers() {

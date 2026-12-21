@@ -5,10 +5,9 @@
 package io.github.lionblaze55.holotrace.core.data
 
 /**
- * A cycle chassis and its six stats, each a bar from 0 to 10 (see [Cycles.STATS]). The stats come
- * in three pairs (top speed and acceleration, handling and armor, boost and recharge), and each
- * pair adds up to 10. Across the four chassis every stat is 7 on one, 3 on another and 5 on the
- * other two, so every cycle is best at something and worst at something else.
+ * A cycle chassis and its six stats, each a bar from 0 to 10 (see [Cycles.STATS]). Every cycle is
+ * best at something and worst at something else. A bar is scaled so its length shows how much the
+ * stat really differs on the track (see [Rules.computeStats]).
  * @property wheels 2 or 3.
  */
 data class Chassis(
@@ -36,16 +35,19 @@ object Cycles {
     /**
      * Every chassis. The two-wheel Dart is the default.
      *
-     *            Top  Accel | Handling  Armor | Boost  Recharge
-     *   Dart      5     5   |    5        5   |   5       5
-     *   Razor     3     7   |    7        3   |   5       5
-     *   Glaive    7     3   |    5        5   |   7       3
-     *   Bastion   5     5   |    3        7   |   3       7
+     *            Top  Accel  Handling  Armor  Boost  Recharge
+     *   Dart      5     5       5        5      5       5
+     *   Razor     4     7       7        3      5       5
+     *   Glaive    6     3       5        5      7       3
+     *   Bastion   5     5       3        7      3       7
+     *
+     * Top speed only differs a little (races would otherwise always go to the fastest), so its
+     * bars do too; the other stats are 7 on one cycle, 3 on another and 5 on the other two.
      */
     val ALL: List<Chassis> = listOf(
         Chassis("dart", "Dart", 2, "The all-rounder: even in everything.", 5, 5, 5, 5, 5, 5),
-        Chassis("skiff", "Razor", 2, "Featherweight. Quick off the line and turns inside anything, but slow flat out and folds in a ram.", 3, 7, 7, 3, 5, 5),
-        Chassis("glaive", "Glaive", 2, "Long blade frame: the fastest at the top end with a huge capacitor, but slow to get going and slow to recharge.", 7, 3, 5, 5, 7, 3),
+        Chassis("skiff", "Razor", 2, "Featherweight. Quick off the line and turns inside anything, but a touch slower flat out and folds in a ram.", 4, 7, 7, 3, 5, 5),
+        Chassis("glaive", "Glaive", 2, "Long blade frame: a touch faster flat out with a huge capacitor, but slow to get going and slow to recharge.", 6, 3, 5, 5, 7, 3),
         Chassis("trike", "Bastion", 3, "Two wheels up front and heavy plating. Shrugs off walls it would kill others on and recharges fast, but turns wide.", 5, 5, 3, 7, 3, 7),
     )
 
@@ -100,7 +102,7 @@ object Rules {
         fun off(id: String) = (c[id] - 5).toDouble()
         return Stats(
             armor = c.armor,
-            vmax = (46 + off("top") * 0.2) * mul,
+            vmax = (46 + off("top") * 0.4) * mul,
             accel = (29.8 + off("accel") * 2.5) * mul,
             // faster classes turn a little quicker too, or nobody could make the corners
             turn = (2.37 + off("handling") * 0.09) * (1 + (mul - 1) * 0.45),

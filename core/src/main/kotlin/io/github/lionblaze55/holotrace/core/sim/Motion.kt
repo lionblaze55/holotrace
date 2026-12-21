@@ -65,6 +65,28 @@ object Physics {
     /** How much faster a cycle right in another's slipstream goes. */
     const val SLIP = 0.12
 
+    /** How far behind another rider a slipstream reaches, in metres. */
+    const val SLIP_RANGE = 30.0
+
+    /**
+     * How deep [c] is in the slipstream of any of [all]: 1 right behind another rider, falling to 0
+     * at [SLIP_RANGE] metres back or 4.5 metres to the side. Nothing in the air or across levels.
+     * The simulation uses it for speed and the renderer for the slipstream bubble.
+     */
+    fun slipDepth(c: Cycle, all: List<Cycle>): Double {
+        if (!c.alive || c.air) return 0.0
+        val fx = kotlin.math.cos(c.h); val fz = kotlin.math.sin(c.h)
+        var d = 0.0
+        for (o in all) {
+            if (o === c || !o.alive || abs(o.y - c.y) > 3) continue
+            val dx = o.x - c.x; val dz = o.z - c.z
+            val ahead = dx * fx + dz * fz; val side = abs(dx * fz - dz * fx)
+            if (ahead < 4 || ahead > SLIP_RANGE || side > 4.5) continue
+            d = maxOf(d, 1 - (ahead - 4) / (SLIP_RANGE - 4))
+        }
+        return d
+    }
+
     /** How much of the turn rate races take away at the middle top speed (see [turnRate]). */
     const val RACE_HEAVY = 0.65
 

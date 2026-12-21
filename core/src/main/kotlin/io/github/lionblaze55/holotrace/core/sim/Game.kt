@@ -318,23 +318,7 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
      * (but clear of their short wake, or just beside it) pulls you along faster, so a leader can't
      * simply ride away from the pack.
      */
-    private fun slipstreams() {
-        for (c in cycles) {
-            c.draft = 0.0
-            if (!c.alive || c.air) continue
-            val fx = cos(c.h); val fz = sin(c.h)
-            for (o in cycles) {
-                if (o === c || !o.alive || abs(o.y - c.y) > 3) continue
-                val dx = o.x - c.x; val dz = o.z - c.z
-                val ahead = dx * fx + dz * fz; val side = abs(dx * fz - dz * fx)
-                if (ahead < 4 || ahead > SLIP_RANGE || side > 4.5) continue
-                c.draft = max(c.draft, 1 - (ahead - 4) / (SLIP_RANGE - 4))
-            }
-        }
-    }
-
-    /** How far behind another rider a slipstream reaches, in metres. */
-    private val SLIP_RANGE = 30.0
+    private fun slipstreams() { for (c in cycles) c.draft = Physics.slipDepth(c, cycles) }
 
     /** Distance covered in a race, counting laps. */
     fun progress(c: Cycle): Double = c.lap * track!!.len + c.dist

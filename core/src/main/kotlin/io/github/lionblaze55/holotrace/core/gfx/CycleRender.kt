@@ -136,6 +136,9 @@ class CycleKit(private val gl: Gl) {
     val flame = mesh(Prims.cone(0.11f, 1.7f, 6, 1, openEnded = true).rotateZ((PI / 2).toFloat()).translate(-0.85f, 0f, 0f))
     /** The shield: a geodesic sphere drawn as lines. */
     val shield = GpuMesh(gl, listOf(Attr.POS to 3, Attr.NRM to 3), icoLines(2.8f), null)
+    /** The slipstream bubble: a unit sphere, stretched round the cycle when drawn. */
+    val bubble = mesh(Prims.sphere(1f, 28, 14))
+    val bubbleProg = Program(gl, "bubble", BUBBLE_VS, BUBBLE_FS)
     /** Pickup crystal and its ring. */
     val crystal = mesh(Prims.octahedron(0.9f).flatten())
     val pickupRing = mesh(Prims.torus(1.5f, 0.06f, 4, 24))
@@ -233,6 +236,28 @@ void main() {
   vec3 c = uColor.rgb;
   if (uLit > 0.5) { vec3 n = normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0); c = toon(c, n) + uEmissive; }
   fragColor = vec4(fog(c, length(uCam - vW)), uColor.a);
+}"""
+        /** The slipstream bubble. Passes the sphere's own position on, for the streams of air. */
+        const val BUBBLE_VS = """
+layout(location = 0) in vec3 aPos;
+layout(location = 1) in vec3 aNrm;
+uniform mat4 uModel, uViewProj;
+out vec3 vW; out vec3 vN; out vec3 vL;
+void main() { vec4 w = uModel * vec4(aPos, 1.0); vW = w.xyz; vN = mat3(uModel) * aNrm; vL = aPos; gl_Position = uViewProj * w; }"""
+        /**
+         * A see-through halo: bright at its edges, faint across its face, with streams of air sliding
+         * back over it. Brightest at the nose. Drawn added on top.
+         */
+        const val BUBBLE_FS = Shaders.LIGHT + """
+in vec3 vW; in vec3 vN; in vec3 vL;
+uniform vec4 uColor; uniform vec3 uCam; uniform float uTime;
+void main() {
+  vec3 v = normalize(uCam - vW); vec3 n = normalize(vN);
+  float rim = pow(1.0 - abs(dot(n, v)), 2.2);
+  float flow = smoothstep(0.55, 1.0, 0.5 + 0.5 * sin(vL.x * 7.0 + uTime * 16.0 + sin(atan(vL.z, vL.y) * 5.0) * 0.8));
+  float nose = 0.5 + 0.5 * smoothstep(-1.0, 1.0, vL.x);
+  float e = (rim * 1.1 + 0.05 + flow * 0.35 * (0.3 + rim)) * nose;
+  fragColor = vec4(fog(uColor.rgb * e, length(uCam - vW)), uColor.a);
 }"""
         /** A soft dark oval under a cycle. */
         const val SHADOW_VS = """
