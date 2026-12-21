@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.7.3
+
+- **New icon** to match the new wheels: looking into a holo wheel, with a dark tyre, the bright
+  near rim, the far rim inside it and the glow lining the tyre between them. The website's icon
+  and favicon match. `tools/icon.py` draws them all.
+
 ## 2.7.2
 
 - **New wheel glow.** The two flat discs inside each holo wheel are gone. The inside of the tyre
