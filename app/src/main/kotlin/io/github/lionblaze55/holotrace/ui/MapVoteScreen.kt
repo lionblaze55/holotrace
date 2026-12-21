@@ -36,12 +36,12 @@ fun MapVoteScreen(app: AppModel, s: Session, v: MapVote) {
             val hops = TieSpin.hops(v.tied.size, v.tied.indexOf(w))
             hops.forEachIndexed { i, (k, ms) ->
                 lit = v.cands.indexOf(v.tied[k])
-                app.audio.synth.hop(i.toFloat() / hops.size)
+                app.audio.synth.sfx.hop(i.toFloat() / hops.size)
                 if (i < hops.lastIndex) delay(ms)
             }
         }
         lit = v.cands.indexOf(w); stage = VoteStage.LANDED
-        app.audio.synth.beep(true); app.haptics.buzz(30)
+        app.audio.synth.sfx.beep(true); app.haptics.buzz(30)
     }
 
     // the clock, counted down on this phone
@@ -51,5 +51,5 @@ fun MapVoteScreen(app: AppModel, s: Session, v: MapVote) {
     MapVoteView(
         v, maps, previews, s.lobby.players.associate { it.id to it.name }, s.myId,
         Maps.poolLabel(s.lobby.mapPool), (s.voteEndsAt - now).coerceAtLeast(0), stage, lit,
-    ) { id -> app.audio.synth.click(); s.castVote(id) }
+    ) { id -> app.audio.synth.sfx.click(); s.castVote(id) }
 }

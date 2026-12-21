@@ -114,7 +114,7 @@ class Engine(private val audio: AudioOut, private val haptics: Haptics, private 
         stopMatch()
         local = Local(g, me, host, champ); remoteInputs.clear()
         renderer?.setVenue(g)
-        beginCommon(g.race)
+        beginCommon(g.race, g.cfg.map)
     }
 
     /** Starts mirroring a match hosted elsewhere. */
@@ -122,13 +122,14 @@ class Engine(private val audio: AudioOut, private val haptics: Haptics, private 
         stopMatch()
         remote = Remote(w, link); snapshots.clear()
         renderer?.setVenue(w)
-        beginCommon(w.race)
+        beginCommon(w.race, w.cfg.map)
     }
 
-    private fun beginCommon(race: Boolean) {
+    private fun beginCommon(race: Boolean, map: String) {
         paused = false; slowT = 0.0; acc = 0.0; centre = null; feed.clear(); flash = null
         renderer?.exitShowroom()
-        audio.synth.music(if (race) "race" else "arena")
+        // two pieces for each kind of match: which one a map gets is fixed by its name
+        audio.synth.music((if (race) "race" else "arena") + if (Math.floorMod(map.hashCode(), 2) == 1) "2" else "")
         if (settings.control == "tilt") controls.calibrateTilt()
     }
 
@@ -180,6 +181,7 @@ class Engine(private val audio: AudioOut, private val haptics: Haptics, private 
 
     /** True while the current intro's rez-in sound has already been played. */
     private var rezSounded = false
+    private var wasBoosting = false
 
     override fun onSurfaceChanged(unused: GL10?, width: Int, height: Int) { w = width; h = height }
 
@@ -198,11 +200,15 @@ class Engine(private val audio: AudioOut, private val haptics: Haptics, private 
         val me = st?.cycles?.firstOrNull { it.id == localId }
         // The rez-in sound starts once, as the flyover hands over to the riders materialising.
         val inRez = st != null && st.phase == Phase.INTRO && st.phaseT <= MatchConfig.REZ_SECONDS
-        if (inRez && !rezSounded) audio.synth.rezIn()
+        if (inRez && !rezSounded) audio.synth.sfx.rezIn()
         rezSounded = inRez || (rezSounded && st?.phase == Phase.INTRO)
         if (st != null && me != null) {
             audio.synth.motor(me.alive && st.phase != Phase.MATCH_END && !paused, (me.v / me.stats.vmax).toFloat(), me.boosting || me.surgeT > 0)
-        } else audio.synth.motor(false, 0f, false)
+            // the kick of the boost, once, as it comes on
+            val boosting = me.alive && me.boosting
+            if (boosting && !wasBoosting) audio.synth.sfx.boost()
+            wasBoosting = boosting
+        } else { audio.synth.motor(false, 0f, false); wasBoosting = false }
         publishHud(st, dt)
         if (settings.showFps) { fpsN++; fpsT += dtRaw; if (fpsT >= 0.5) { fpsText = "${(fpsN / fpsT).roundToInt()} fps · ${(gov.scale * 100).roundToInt()}% res"; fpsN = 0; fpsT = 0.0 } } else fpsText = null
         if (st != null && gov.tick(dtRaw.toFloat())) { val s = gov.scale; main.post { onScale(s) } }
@@ -277,11 +283,11 @@ class Engine(private val audio: AudioOut, private val haptics: Haptics, private 
         val me = s.cycles.firstOrNull { it.id == lid }
         fun cyc(id: String?) = s.cycles.firstOrNull { it.id == id }
         fun near(x: Double, z: Double): Float = if (me == null) 0.6f else max(0.15, 1 - hypot(x - me.x, z - me.z) / 120).toFloat()
-        val sy = audio.synth
+        val sy = audio.synth.sfx
         val dm = (s as? Game)?.dm ?: (s as? ClientWorld)?.dm ?: false
         when (e) {
             is GameEvent.Countdown -> { centreMsg(e.n.toString()); sy.beep(false) }
-            GameEvent.Go -> { centreMsg("GO", seconds = 0.8); sy.go(); haptics.buzz(30) }
+            GameEvent.Go -> { centreMsg("GO", seconds = 0.8); sy.go(); audio.synth.drop(); haptics.buzz(30) }
             is GameEvent.TimeLeft -> { centreMsg("${e.secondsLeft}s", "TIME LEFT", 1.4); sy.beep(false) }
             is GameEvent.Respawn -> if (e.id == lid) { centreMsg(""); sy.respawn() }
             is GameEvent.Round -> if (dm) centreMsg("DEATHMATCH", "Most shatters wins", 1.8) else if (!s.race) centreMsg("ROUND ${e.r}", if ((local?.champ) != null) "Championship" else null, 1.4)

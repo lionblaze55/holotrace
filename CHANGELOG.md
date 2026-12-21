@@ -2,6 +2,15 @@
 
 ## 2.7.0
 
+- **A new soundtrack.** Five original pieces in a French-house and electro style: one for the
+  menus, two for the arena and two for races. Filtered intros open into pumping drops, with
+  robot-voice and wide saw leads. In a match the music builds under the countdown and drops on GO.
+- **Every sound effect redone**, and tuned to the key of the music so nothing clashes. Menu clicks
+  and other constant sounds are softer; shatters, wins and GO are bigger. New sounds for boosting,
+  buying, going back and locked items.
+- **Stereo sound**, with an echo in time with the music.
+- **The main menu fits the screen** without scrolling.
+
 - **The Bastion is one piece.** Its front wheels sit wide beside the nose, and the body sweeps out
   and up over the back of each tyre the way the bikes' shells wrap their wheels. It stays flat in
   turns and its wheels no longer steer on their own, so the suspension arms are gone.

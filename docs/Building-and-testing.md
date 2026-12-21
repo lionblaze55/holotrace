@@ -47,7 +47,8 @@ runs the tests in `core/src/test/`. They need no phone and take about a minute:
   what the host sees.
 - **MapVoteTest** checks map sizes, pools, vote counting, ties, and that the tie spin lands on the
   winner.
-- **SynthTest** renders every sound and checks it's audible, doesn't clip, and renders faster than
+- **SynthTest** renders every sound and piece of music and checks it's audible, doesn't clip, that
+  each piece's patterns are whole bars, and that it renders faster than
   real time.
 - **DesignTest** checks designs survive being shared as JSON.
 

@@ -193,7 +193,7 @@ fun CampaignScreen(app: AppModel) {
     val c = Campaign.forMode(if (mode == "cast") "arena" else mode)
     var open by remember { mutableStateOf<Pair<Int, CampaignEvent>?>(null) }
     ScreenFrame("Campaign", { app.go(Screen.MAIN) }, right = { Credits(app.save.credits) }) {
-        Tabs(listOf("arena" to Campaign.ARENA.name, "race" to Campaign.RACE.name, "cast" to "Cast"), mode) { app.campaignMode = it; app.audio.synth.click() }
+        Tabs(listOf("arena" to Campaign.ARENA.name, "race" to Campaign.RACE.name, "cast" to "Cast"), mode) { app.campaignMode = it; app.audio.synth.sfx.click() }
         Gap(h = 12.dp)
         if (mode == "cast") { Column(Modifier.verticalScroll(rememberScrollState())) { CastList(app.save) }; return@ScreenFrame }
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -205,7 +205,7 @@ fun CampaignScreen(app: AppModel) {
                         val unl = unlocked(app.save, mode, e.id); val done = app.save.cleared(mode, e.id)
                         val map = if (mode == "arena") Arenas.byId(e.map).name else Tracks.byId(e.map).name
                         Column(Modifier.width(200.dp).background(if (done) Color(0xD60E2A2A) else Holo.panel2).border(1.dp, if (e.rival != null) Holo.orange.copy(alpha = 0.6f) else Holo.line2)
-                            .clickable { if (unl) { app.audio.synth.click(); open = ti to e } else app.say("Finish the previous event first") }.padding(12.dp)) {
+                            .clickable { if (unl) { app.audio.synth.sfx.click(); open = ti to e } else { app.say("Finish the previous event first"); app.audio.synth.sfx.deny() } }.padding(12.dp)) {
                             Text((if (unl) "" else "🔒 ") + e.title.uppercase() + if (done) "  ✓" else "", style = Holo.heading.copy(fontSize = 14.sp, color = if (unl) Holo.text else Holo.dim))
                             Text("$map · ${e.bots + 1} riders" + if (e.rival != null) " · Rival" else "", style = Holo.hint)
                             Text(goalText(mode, e), style = Holo.hint)

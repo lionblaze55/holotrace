@@ -1,5 +1,5 @@
 /*
- * Plays the synthesiser (core/.../audio/Synth.kt) through an AudioTrack on its own thread.
+ * Plays the synthesiser (core/.../audio/Synth.kt) through a stereo AudioTrack on its own thread.
  */
 package io.github.lionblaze55.holotrace.audio
 
@@ -35,21 +35,23 @@ class AudioOut(ctx: Context) {
 
     private fun loop() {
         Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
-        val min = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_FLOAT)
+        val min = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_FLOAT)
         val track = AudioTrack.Builder()
             .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
-            .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_FLOAT).setSampleRate(rate).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
-            .setBufferSizeInBytes(maxOf(min, 4096 * 4))
+            .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_FLOAT).setSampleRate(rate).setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).build())
+            .setBufferSizeInBytes(maxOf(min, 4096 * 8))
             .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
             .setTransferMode(AudioTrack.MODE_STREAM)
             .build()
-        val block = FloatArray(256)
+        // 256 frames at a time: left and right alternate, so the block holds twice that
+        val frames = 256
+        val block = FloatArray(frames * 2)
         track.play()
         try {
             while (running) {
                 if (paused) { if (track.playState == AudioTrack.PLAYSTATE_PLAYING) track.pause(); Thread.sleep(50); continue }
                 if (track.playState != AudioTrack.PLAYSTATE_PLAYING) track.play()
-                synth.render(block, block.size)
+                synth.render(block, frames)
                 track.write(block, 0, block.size, AudioTrack.WRITE_BLOCKING)
             }
         } catch (e: InterruptedException) {

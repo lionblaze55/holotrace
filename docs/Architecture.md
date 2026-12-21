@@ -24,7 +24,8 @@ core/src/main/kotlin/io/github/lionblaze55/holotrace/core/
   match/     Lobby and Setup (lobby → match config), Teams, Results and Rewards, Save, MapVote
   net/       Protocol (JSON messages), ClientWorld (a joined rider's copy of the match)
   gfx/       Renderer and everything it draws; gfx/world (decks, skyways, sky), gfx/model (cycles, riders)
-  audio/     Dsp (oscillators, filters, reverb) and Synth (every sound and the music)
+  audio/     Synth (voices, motor, mixer), Sfx (every effect), Music and Songs (the soundtrack),
+             Dsp (oscillators, filters, echo, reverb)
 app/src/main/kotlin/io/github/lionblaze55/holotrace/
   MainActivity.kt   the three layers: game view, Compose UI, touch controls
   game/      Engine (the game loop on the GL thread), ControlsView, Hud, Tilt, Haptics
@@ -128,6 +129,29 @@ the others use; `openOut` scales it up for its size. Then give it a size in `Are
 
 **A skyway** is a `TrackDef` in `Tracks.ALL`: control points the road runs through, a width, a lap
 count, and optional boost strips, gaps and tunnels. Its size comes from its lap length.
+
+## Sound
+
+All sound is synthesised in `core/.../audio`; nothing is a recording.
+
+- `Synth.kt` has the voices (a note is a few oscillators or noise, a filter and an envelope), the
+  motor, and the stereo mixer: an echo in time with the music, a reverb, a compressor.
+- `Sfx.kt` has every sound effect, each a few layers of `tone`, `noise` and `fm`. Pitched parts
+  come from `note()`, which returns notes in the key of the music that's playing.
+- `Songs.kt` is the soundtrack as data: chords, one-bar patterns for drums, bass, chord stabs and
+  arpeggio, melodies, and a form (which layers play in which section, and how the sweep filter
+  moves). The top of the file explains the notation. `Music.kt` is the sequencer that plays it
+  and its instruments.
+- The kick ducks the bass and chords (the "pump"), and a low-pass filter over them opens through
+  a build-up. `Synth.drop()` jumps a piece to its first drop; the game calls it on GO.
+
+To hear a change without a phone, run the tests with a folder to write to:
+
+```sh
+./gradlew :core:test --tests '*SynthTest*' -Pholotrace.audio=/tmp/audio
+```
+
+Every piece of music and every effect lands there as a WAV file.
 
 ## Cycle models
 

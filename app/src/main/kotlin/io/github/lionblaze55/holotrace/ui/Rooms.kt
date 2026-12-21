@@ -111,7 +111,7 @@ fun LobbyScreen(app: AppModel) {
                 Panel {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("RIDERS (${L.size}/${L.maxPlayers})", style = Holo.label, modifier = Modifier.weight(1f))
-                        if (host) HoloButton("+ Add bot", small = true, enabled = L.hasRoom) { s.addBot(); app.audio.synth.click() }
+                        if (host) HoloButton("+ Add bot", small = true, enabled = L.hasRoom) { s.addBot(); app.audio.synth.sfx.click() }
                     }
                     @Composable fun Seat(id: String, name: String, design: io.github.lionblaze55.holotrace.core.data.Design, team: Int, sub: String, right: @Composable () -> Unit) =
                         Row(Modifier.fillMaxWidth().background(Holo.panel2).padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

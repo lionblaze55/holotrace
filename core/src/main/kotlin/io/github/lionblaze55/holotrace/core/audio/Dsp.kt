@@ -1,8 +1,8 @@
 /*
  * Building blocks for the synthesiser: envelopes, oscillators, filters, and the shared effects.
- * They follow the Web Audio API the web version was written for, so the sounds came across as
- * they were: exponential ramps, RBJ biquads (with Web Audio's Q in dB for low- and high-pass),
- * band-limited saw and square waves.
+ * Envelopes and biquads follow the Web Audio API the first version was written for: exponential
+ * ramps, RBJ biquads (with Web Audio's Q in dB for low- and high-pass), band-limited saw and
+ * square waves. The sweepable filter ([Svf]) is the one the music's build-ups ride on.
  */
 package io.github.lionblaze55.holotrace.core.audio
 
@@ -15,6 +15,7 @@ import kotlin.math.max
 import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlin.math.tan
 import kotlin.random.Random
 
 /**
@@ -65,8 +66,11 @@ class Curve(start: Float) {
 /** Waveforms. */
 enum class Wave { SINE, SQUARE, SAW, TRIANGLE }
 
-/** One oscillator with a pitch [freq] curve, detuned by [cents]. Saw and square are band-limited (PolyBLEP). */
-class Osc(val wave: Wave, val freq: Curve, cents: Float = 0f) {
+/**
+ * One oscillator with a pitch [freq] curve, detuned by [cents], at loudness [level] next to the
+ * others in its voice. Saw and square are band-limited (PolyBLEP).
+ */
+class Osc(val wave: Wave, val freq: Curve, cents: Float = 0f, val level: Float = 1f) {
     private val detune = 2.0.pow(cents / 1200.0).toFloat()
     private var phase = 0f
 
@@ -79,7 +83,7 @@ class Osc(val wave: Wave, val freq: Curve, cents: Float = 0f) {
         val dt = abs(f) / rate
         val p = phase
         val out = when (wave) {
-            Wave.SINE -> sin(p * 2 * PI.toFloat())
+            Wave.SINE -> Sine.at(p)
             Wave.SAW -> 2 * p - 1 - blep(p, dt)
             Wave.SQUARE -> (if (p < 0.5f) 1f else -1f) + blep(p, dt) - blep((p + 0.5f) % 1f, dt)
             Wave.TRIANGLE -> if (p < 0.5f) 4 * p - 1 else 3 - 4 * p
@@ -96,6 +100,14 @@ class Osc(val wave: Wave, val freq: Curve, cents: Float = 0f) {
         else -> 0f
     }
 
+}
+
+/** A sine wave read from a table (much cheaper than working one out for every sample). */
+object Sine {
+    private const val N = 2048
+    private val table = FloatArray(N + 1) { sin(it * 2 * PI / N).toFloat() }
+    /** The sine at [phase], 0..1 for one turn. */
+    fun at(phase: Float): Float { val x = phase * N; val i = x.toInt().coerceIn(0, N - 1); return table[i] + (table[i + 1] - table[i]) * (x - i) }
 }
 
 /** Biquad filter kinds. */
@@ -136,23 +148,54 @@ class Biquad(val type: FilterType, val q: Float, val freq: Curve) {
     }
 }
 
+/**
+ * A state-variable filter whose cutoff can be swept smoothly while sound runs through it (a
+ * biquad clicks and can blow up when moved fast). Call [set] now and then as the cutoff moves,
+ * then [low] or [high] for each sample.
+ */
+class Svf {
+    private var ic1 = 0f; private var ic2 = 0f
+    private var k = 1f; private var a1 = 0f; private var a2 = 0f; private var a3 = 0f
+    /** Sets the cutoff to [fc] Hz with resonance [q] (0.7 is flat, higher rings). */
+    fun set(fc: Float, q: Float, rate: Float) {
+        val g = tan(PI * (fc.coerceIn(15f, rate * 0.45f) / rate)).toFloat()
+        k = 1f / q; a1 = 1f / (1f + g * (g + k)); a2 = g * a1; a3 = g * a2
+    }
+    /** Copies [o]'s settings (for the second channel of a stereo pair). */
+    fun like(o: Svf) { k = o.k; a1 = o.a1; a2 = o.a2; a3 = o.a3 }
+    private var hp = 0f
+    /** The low-passed sample. */
+    fun low(x: Float): Float {
+        val v3 = x - ic2; val v1 = a1 * ic1 + a2 * v3; val v2 = ic2 + a2 * ic1 + a3 * v3
+        ic1 = 2 * v1 - ic1; ic2 = 2 * v2 - ic2
+        if (abs(ic1) < 1e-20f) ic1 = 0f; if (abs(ic2) < 1e-20f) ic2 = 0f
+        hp = x - k * v1 - v2
+        return v2
+    }
+    /** The high-passed sample. */
+    fun high(x: Float): Float { low(x); return hp }
+}
+
 /** A plain delay line of up to [maxSamples]. */
 class DelayLine(maxSamples: Int) {
     private val buf = FloatArray(maxSamples)
+    /** The longest delay it can hold, in samples. */
+    val size: Int get() = buf.size
     private var w = 0
     fun read(delay: Int): Float = buf[(w - delay + buf.size) % buf.size]
     fun write(x: Float) { buf[w] = x; w = (w + 1) % buf.size }
 }
 
 /**
- * A small room: four damped comb filters and two all-passes (Freeverb's layout, mono). It
- * replaces the web version's one-second noise convolution, which is far too costly for a phone.
+ * A small room: four damped comb filters and two all-passes (Freeverb's layout). One of these is
+ * mono; the synthesiser runs two, the second with every delay [spread] samples longer, so the
+ * reverb is wide in stereo.
  */
-class Room(rate: Int) {
-    private val combLen = intArrayOf(1116, 1188, 1277, 1356).map { (it * rate / 44100f).toInt() }
+class Room(rate: Int, spread: Int = 0) {
+    private val combLen = intArrayOf(1116, 1188, 1277, 1356).map { ((it + spread) * rate / 44100f).toInt() }
     private val combs = combLen.map { DelayLine(it + 1) }
     private val damp = FloatArray(4)
-    private val apLen = intArrayOf(556, 441).map { (it * rate / 44100f).toInt() }
+    private val apLen = intArrayOf(556, 441).map { ((it + spread) * rate / 44100f).toInt() }
     private val aps = apLen.map { DelayLine(it + 1) }
     private val fb = 0.8f
 
@@ -177,17 +220,27 @@ class Compressor(rate: Int) {
     private val att = exp(-1.0 / (0.004 * rate)).toFloat()
     private val rel = exp(-1.0 / (0.16 * rate)).toFloat()
     private var env = 0f
-    fun process(x: Float): Float {
-        val a = abs(x)
-        env = if (a > env) att * env + (1 - att) * a else rel * env + (1 - rel) * a
-        val db = 20 * log10(max(env, 1e-6f))
-        val over = db + 16f
-        val red = when {
-            over <= -6f -> 0f
-            over >= 6f -> over * (1 - 1f / 5)
-            else -> { val t = over + 6f; (1 - 1f / 5) * t * t / 24f }
+    private var g = 1f
+    private var n = 0
+    /** One channel through the compressor. */
+    fun process(x: Float): Float = x * gain(abs(x))
+    /**
+     * The gain to apply when the loudest channel is at [level] (0..1). Both channels of a stereo
+     * pair are multiplied by it, so the picture doesn't shift when one side is louder.
+     */
+    fun gain(level: Float): Float {
+        env = if (level > env) att * env + (1 - att) * level else rel * env + (1 - rel) * level
+        // the gain moves slowly next to the signal, so it's worked out every fourth sample
+        if (n++ and 3 == 0) {
+            val over = 20 * log10(max(env, 1e-6f)) + 16f
+            val red = when {
+                over <= -6f -> 0f
+                over >= 6f -> over * (1 - 1f / 5)
+                else -> { val t = over + 6f; (1 - 1f / 5) * t * t / 24f }
+            }
+            g = 10f.pow(-red / 20f)
         }
-        return x * 10f.pow(-red / 20f)
+        return g
     }
 }
 

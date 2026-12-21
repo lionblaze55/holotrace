@@ -47,7 +47,7 @@ class AppModel(val ctx: Context, val store: SaveStore, val engine: Engine, val a
 
     /** Goes to screen [s] (menus use the garage pedestal and the menu music as a backdrop). */
     fun go(s: Screen) {
-        audio.synth.click()
+        if (s == Screen.MAIN) audio.synth.sfx.back() else audio.synth.sfx.click()
         if (s == Screen.MAIN) endSession()
         screen = s
         if (s != Screen.PLAY) {

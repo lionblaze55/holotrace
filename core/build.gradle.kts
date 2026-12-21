@@ -21,4 +21,6 @@ dependencies {
 tasks.test {
     // The simulation tests play whole matches at full speed; show what they print.
     testLogging { showStandardStreams = true; events("passed", "failed") }
+    // -Pholotrace.audio=<folder> makes SynthTest write every piece of music and effect there as WAV files
+    (findProperty("holotrace.audio") as String?)?.let { systemProperty("holotrace.audio", it); outputs.upToDateWhen { false } }
 }

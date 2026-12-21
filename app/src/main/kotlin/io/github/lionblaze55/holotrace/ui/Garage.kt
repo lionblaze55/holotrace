@@ -100,17 +100,17 @@ fun GarageScreen(app: AppModel) {
     fun set(k: String, v: Any?) { trying = null; app.designChanged(d.with(k, v)) }
     /** Puts a locked item on the stand to see it, with a way to buy it if it's for sale. */
     fun tryOn(k: String, v: Any?, label: String, price: Int, reward: String?, unlock: (SaveData) -> SaveData) {
-        trying = TryOn((trying?.design ?: d).with(k, v), label, price, reward, unlock); app.audio.synth.click()
+        trying = TryOn((trying?.design ?: d).with(k, v), label, price, reward, unlock); app.audio.synth.sfx.click()
     }
     fun buy(label: String, price: Int, then: (SaveData) -> SaveData) {
-        if (save.credits < price) { app.say("Not enough credits for $label"); return }
-        buying = Triple(label, price) { app.store.update { then(it).copy(credits = it.credits - price) }; app.audio.synth.pickup(); app.designChanged(app.save.design) }
+        if (save.credits < price) { app.say("Not enough credits for $label"); app.audio.synth.sfx.deny(); return }
+        buying = Triple(label, price) { app.store.update { then(it).copy(credits = it.credits - price) }; app.audio.synth.sfx.buy(); app.designChanged(app.save.design) }
     }
     ScreenFrame("Garage", { app.back() }, right = { Credits(save.credits) }) {
         Row(Modifier.fillMaxHeight()) {
             Spacer(Modifier.weight(0.9f))
             Panel(Modifier.weight(1.3f).fillMaxHeight()) {
-                Tabs(listOf("cycle" to "Cycle", "body" to "Body", "paint" to "Paint", "rider" to "Rider", "tuning" to "Tuning", "designs" to "Designs"), tab) { tab = it; garageTab = it; app.audio.synth.click() }
+                Tabs(listOf("cycle" to "Cycle", "body" to "Body", "paint" to "Paint", "rider" to "Rider", "tuning" to "Tuning", "designs" to "Designs"), tab) { tab = it; garageTab = it; app.audio.synth.sfx.click() }
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     when (tab) {
                         "cycle" -> {
@@ -119,7 +119,7 @@ fun GarageScreen(app: AppModel) {
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     for (c in Cycles.ALL.filter { it.wheels == wheels }) {
                                         Column(Modifier.width(180.dp).background(Holo.panel2).border(if (d.chassis == c.id) 2.dp else 1.dp, if (d.chassis == c.id) Holo.cyan else Holo.line2)
-                                            .clickable { set("chassis", c.id); app.audio.synth.click() }.padding(12.dp)) {
+                                            .clickable { set("chassis", c.id); app.audio.synth.sfx.click() }.padding(12.dp)) {
                                             Text(c.name.uppercase(), style = Holo.heading.copy(fontSize = 15.sp))
                                             Text(c.desc, style = Holo.hint)
                                             for ((l, v) in listOf("Speed" to c.speed, "Dexterity" to c.dex, "Armor" to c.armor)) {
@@ -134,7 +134,7 @@ fun GarageScreen(app: AppModel) {
                         }
                         "body" -> {
                             Text("Body parts are cosmetic and free. They fit every cycle.", style = Holo.hint)
-                            for (g in DesignSchema.BODY_PARTS) Choice(g.label, g.options.map { it.id to it.name }, d.part(g.key)) { v -> set(g.key, v); app.audio.synth.click() }
+                            for (g in DesignSchema.BODY_PARTS) Choice(g.label, g.options.map { it.id to it.name }, d.part(g.key)) { v -> set(g.key, v); app.audio.synth.sfx.click() }
                             Text("PROPORTIONS", style = Holo.label)
                             for (sl in DesignSchema.BODY_SLIDERS) LabeledSlider(sl.label, d.slider(sl.key).toFloat(), sl.min.toFloat()..sl.max.toFloat(), "%.2f".format(d.slider(sl.key))) { v -> set(sl.key, v.toDouble()) }
                             HoloButton("Reset body to stock", small = true) { app.designChanged(d.with((DesignSchema.BODY_PARTS.map { it.key } + DesignSchema.BODY_SLIDERS.map { it.key }).associateWith { null })) }
@@ -144,7 +144,7 @@ fun GarageScreen(app: AppModel) {
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 HoloButton("Shuffle colours", small = true) {
                                     shuffleUndo += SHUFFLE_KEYS.associateWith { d[it] }; if (shuffleUndo.size > 30) shuffleUndo.removeAt(0)
-                                    app.designChanged(d.with(randomColours())); app.audio.synth.click()
+                                    app.designChanged(d.with(randomColours())); app.audio.synth.sfx.click()
                                 }
                                 HoloButton("Undo", small = true, enabled = shuffleUndo.isNotEmpty()) { shuffleUndo.removeLastOrNull()?.let { app.designChanged(d.with(it)) } }
                             }
@@ -173,7 +173,7 @@ fun GarageScreen(app: AppModel) {
                                     }
                                 }
                             }
-                            for (g in DesignSchema.RIDER_PARTS) Choice(g.label, g.options.map { it.id to it.name }, d.part(g.key)) { v -> set(g.key, v); app.audio.synth.click() }
+                            for (g in DesignSchema.RIDER_PARTS) Choice(g.label, g.options.map { it.id to it.name }, d.part(g.key)) { v -> set(g.key, v); app.audio.synth.sfx.click() }
                             Text("BUILD", style = Holo.label)
                             for (sl in DesignSchema.RIDER_SLIDERS) LabeledSlider(sl.label, d.slider(sl.key).toFloat(), sl.min.toFloat()..sl.max.toFloat(), "%.2f".format(d.slider(sl.key))) { v -> set(sl.key, v.toDouble()) }
                             Text("EMBLEM", style = Holo.label)
@@ -186,7 +186,7 @@ fun GarageScreen(app: AppModel) {
                                 Column(Modifier.fillMaxWidth().background(Holo.panel2).padding(horizontal = 12.dp, vertical = 8.dp)) {
                                     LabeledSlider(part.name, lv.toFloat(), Tune.MIN.toFloat()..Tune.MAX.toFloat(), if (lv == 0) "Balanced" else if (lv > 0) "+$lv" else "$lv", steps = Tune.MAX - Tune.MIN - 1) { v ->
                                         val n = v.roundToInt()
-                                        if (n != lv) { app.store.update { it.copy(tune = it.tune.with(part.id, n)) }; app.audio.synth.click(); app.session?.myDesignChanged() }
+                                        if (n != lv) { app.store.update { it.copy(tune = it.tune.with(part.id, n)) }; app.audio.synth.sfx.click(); app.session?.myDesignChanged() }
                                     }
                                     Row { Text("◂ " + part.low, style = Holo.hint, modifier = Modifier.weight(1f)); Text(part.high + " ▸", style = Holo.hint) }
                                 }
@@ -211,7 +211,7 @@ fun GarageScreen(app: AppModel) {
                     HoloButton("Take it off", Modifier.weight(1f), small = true) { trying = null }
                     if (t.reward == null && t.price > 0) HoloButton("Buy ◈ ${t.price}", Modifier.weight(1f), small = true, primary = true, enabled = save.credits >= t.price) {
                         app.store.update { t.unlock(it).copy(credits = it.credits - t.price, design = t.design) }
-                        app.audio.synth.pickup(); trying = null; app.designChanged(app.save.design)
+                        app.audio.synth.sfx.buy(); trying = null; app.designChanged(app.save.design)
                     }
                 }
             }
@@ -245,7 +245,7 @@ private fun PaintRow(
         for (p in list) {
             val owned = save.ownsColour(p.id)
             Swatch(rgb(Paints.rgb(p.id)), cur == p.id, locked = !owned) {
-                if (owned) { set(key, p.id); app.audio.synth.click() }
+                if (owned) { set(key, p.id); app.audio.synth.sfx.click() }
                 else tryOn(key, p.id, "${p.name} paint", p.price, p.reward) { s -> s.copy(owned = s.owned.copy(colours = s.owned.colours + p.id)) }
             }
         }
