@@ -52,19 +52,17 @@ object Physics {
     }
 
     /**
-     * How fast a cycle with [st] turns at full lock at speed [v], in radians per second. It drops
-     * as speed rises. In a race it's also held under the cycle's cornering limit ([Stats.corner]
-     * divided by speed), so how tight a corner you can take depends on your speed and handling,
-     * not on your top speed: every cycle meets a corner at about the same speed, and the fastest
-     * has to brake hardest for it.
+     * How fast a cycle with [st] turns at full lock at speed [v], in radians per second: quickest
+     * at low speed, and measured against the middle top speed, so going faster than the field
+     * means wider turns. The same in arenas and races.
      */
-    fun turnRate(st: Stats, v: Double, race: Boolean = false): Double {
-        val base = st.turn * (1.15 - 0.35 * min(1.3, v / st.ref))
-        return if (race) min(base, st.corner / maxOf(v, 1.0)) else base
-    }
+    fun turnRate(st: Stats, v: Double): Double = st.turn * (1.15 - 0.35 * min(1.3, v / st.ref))
 
-    /** Races: the fastest a cycle with [st] can take a corner of curvature [curv] (radians per metre). */
-    fun cornerSpeed(st: Stats, curv: Double): Double = sqrt(st.corner / maxOf(abs(curv), 1e-4))
+    /**
+     * The fastest a cycle with [st] can take a bend of curvature [curv] (radians per metre)
+     * without a snap turn: where its turn rate divided by its speed just matches the bend.
+     */
+    fun cornerSpeed(st: Stats, curv: Double): Double = 1.15 * st.turn / (maxOf(abs(curv), 1e-4) + 0.35 * st.turn / st.ref)
 
     /**
      * Races: the share of full acceleration left at [r] of the speed you're heading for. Full pull
@@ -80,7 +78,7 @@ object Physics {
      * [BREAK_LOSS] of its speed.
      */
     const val BREAK_ARMOR = 7
-    const val BREAK_LOSS = 0.18
+    const val BREAK_LOSS = 0.75
 
     /** Races: how high your wheels must be over a wall of light across the road to clear it. */
     const val WALL_CLEAR = 1.2
@@ -189,7 +187,7 @@ fun stepMotion(c: Cycle, dt: Double, race: Boolean, host: MotionHost?, ground: (
     val air = c.air
     val sf = min(1.3, c.v / st.vmax)
     // turning is quickest at low speed; braking tightens it, and in the air you barely turn
-    var tr = Physics.turnRate(st, c.v, race)
+    var tr = Physics.turnRate(st, c.v)
     if (inp.brake) tr *= 1.35
     c.h = wrapAng(c.h + c.steer * tr * (if (air) 0.35 else 1.0) * dt)
 

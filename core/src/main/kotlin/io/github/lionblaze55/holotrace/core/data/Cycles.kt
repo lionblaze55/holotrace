@@ -70,11 +70,9 @@ data class TrailLength(val id: String, val name: String, val len: Double)
  * @property boostRefill how fast the boost bar refills, as a multiple of normal.
  * @property mass weight in a ram.
  * @property ref the middle top speed for the match's speed class (the Dart's). Turning is worked out
- *   from how fast a cycle goes compared with this.
- * @property corner races: the cornering limit, as sideways acceleration in m/s². A corner of radius
- *   r can be taken at up to sqrt(corner × r); handling raises it (see Physics.turnRate).
+ *   from how fast a cycle goes compared with this (see Physics.turnRate).
  */
-data class Stats(val armor: Int, val vmax: Double, val accel: Double, val turn: Double, val boostCap: Double, val boostRefill: Double, val mass: Double, val ref: Double = vmax, val corner: Double = 30.0)
+data class Stats(val armor: Int, val vmax: Double, val accel: Double, val turn: Double, val boostCap: Double, val boostRefill: Double, val mass: Double, val ref: Double = vmax)
 
 /** Stat formulas and other match options. */
 object Rules {
@@ -103,16 +101,14 @@ object Rules {
         fun off(id: String) = (c[id] - 5).toDouble()
         return Stats(
             armor = c.armor,
-            vmax = (46 + off("top") * 1.0) * mul,
+            vmax = (46 + off("top") * 0.8) * mul,
             accel = (29.8 + off("accel") * 6.0) * mul,
             // faster classes turn a little quicker too, or nobody could make the corners
-            turn = (2.37 + off("handling") * 0.13) * (1 + (mul - 1) * 0.45),
+            turn = (2.37 + off("handling") * 0.2) * (1 + (mul - 1) * 0.45),
             boostCap = 100 + off("boost") * 5,
             boostRefill = 1 + off("recharge") * 0.2,
             mass = 0.65 + c.armor * 0.1,
             ref = 46 * mul,
-            // faster speed classes corner harder too, so the same corners stay just as tight
-            corner = (36 + off("handling") * 2.0) * mul * mul,
         )
     }
 }

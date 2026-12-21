@@ -66,9 +66,9 @@ class Track(val def: TrackDef) {
     val pickupRows: List<Int>
     /** Stations with a wall of light right across the road. */
     val walls: List<Int>
-    /** Blocks on the road, and for each station the block within a couple of metres of it (or null). */
+    /** Blocks on the road, and for each station the blocks within a few metres of it. */
     val blocks: List<BlockAt>
-    val blockNear: Array<BlockAt?>
+    val blockNear: Array<List<BlockAt>>
 
     init {
         // 1. a dense smooth curve through the control points (40 samples between each pair)
@@ -163,13 +163,14 @@ class Track(val def: TrackDef) {
         walls = def.walls.map { place(it) }
         // blocks sit where they're put, unless that's on a gap, its ramp, a pad, the start or a wall
         blocks = def.blocks.mapNotNull { b ->
-            val i = at(b.at)
+            val i = (at(b.at) + (b.afterM / step).roundToInt()) % n
             fun far(j: Int, m: Int) = minOf((i - j + n) % n, (j - i + n) % n) > m
             val ok = far(0, 20) && (-15..15).none { k -> s[(i + k + n) % n].let { it.gap || it.noSpawn } } && pads.all { far(it.i, 10) } && walls.all { far(it, 12) }
             if (ok) BlockAt(i, b.off * s[i].hw, b.w) else null
         }
-        blockNear = arrayOfNulls(n)
-        for (b in blocks) for (k in -2..2) blockNear[(b.i + k + n) % n] = b
+        val near = Array(n) { ArrayList<BlockAt>() }
+        for (b in blocks) for (k in -2..2) near[(b.i + k + n) % n] += b
+        blockNear = Array(n) { near[it] }
     }
 
     /** The station nearest (x, z). With a [hint] (the last known station) it only searches nearby. */

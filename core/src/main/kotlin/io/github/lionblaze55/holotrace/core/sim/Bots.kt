@@ -27,7 +27,7 @@ internal class Probe(val t: Double, val h: Double, val x: Double, val z: Double,
 internal fun Game.probe(c: Cycle, steer: Double, horizon: Double, dtStep: Double, brake: Boolean, ext: Double): Probe {
     var x = c.x; var z = c.z; var h = c.h
     val v = max(c.v * (if (brake) 0.7 else 1.0), c.stats.vmax * 0.42)
-    val tr = Physics.turnRate(c.stats, v, track != null) * (if (brake) 1.35 else 1.0)
+    val tr = Physics.turnRate(c.stats, v) * (if (brake) 1.35 else 1.0)
     val total = horizon + ext
     var si = c.si; var penalty = 0.0; var yy = c.y
     var t = dtStep
@@ -47,10 +47,9 @@ internal fun Game.probe(c: Cycle, steer: Double, horizon: Double, dtStep: Double
             val trk = track!!
             si = trk.nearest(nx, nz, si)
             if (abs(trk.lat(nx, nz, si)) > trk.s[si].hw - 2.2) penalty += dtStep * 1.5
-            // blocks on the road count as walls, unless we're already in the air over them or
-            // heavy enough to smash straight through
-            val b = trk.blockNear[si]
-            if (b != null && !c.air && c.stats.armor < Physics.BREAK_ARMOR && abs(trk.lat(nx, nz, b.i) - b.lat) < b.w / 2 + 2.2) return Probe(t - dtStep, h, x, z, penalty)
+            // blocks on the road count as walls, unless we're already in the air over them
+            // (heavy cycles steer round them too: smashing through costs most of your speed)
+            if (!c.air) for (b in trk.blockNear[si]) if (abs(trk.lat(nx, nz, b.i) - b.lat) < b.w / 2 + 2.2) return Probe(t - dtStep, h, x, z, penalty)
         }
         if (c.phaseT <= dtStep * 2) {
             val x0 = x; val z0 = z
@@ -144,7 +143,7 @@ internal fun Game.botThink(c: Cycle, dt: Double) {
                 ai.brake = c.v > Physics.cornerSpeed(c.stats, tight) * (1.08 - 0.08 * sk) && botRng.nextDouble() < 0.5 + 0.5 * sk
             }
             // no clear way through what's ahead (a slalom, say): slow down to make the turns
-            if (bestFree < 0.55 && botRng.nextDouble() < 0.5 + 0.5 * sk) { ai.brake = true; ai.boost = false }
+            if (bestFree < 0.75 && botRng.nextDouble() < 0.5 + 0.5 * sk) { ai.brake = true; ai.boost = false }
             // never lift for a gap's ramp: too slow and the ramp won't launch you
             val trk = track!!
             if ((0 until 35).any { trk.s[(c.si + it) % trk.n].gap }) { ai.brake = false; if (c.v < c.stats.vmax * 0.8) ai.boost = true }
@@ -178,8 +177,7 @@ internal fun Game.gateJump(c: Cycle) {
     for (i in tr.walls) if (ahead(i) in 6.0..16.0) gate = i
     // a block dead ahead that steering won't get round in time: jump it
     // (only at the last moment: a jump lasts about 40 m, so jumping early in a slalom lands on the next block)
-    // (heavy cycles don't bother: they smash through)
-    if (c.stats.armor < Physics.BREAK_ARMOR) for (b in tr.blocks) if (ahead(b.i) in 5.0..8.0 && abs(tr.lat(c.x, c.z, b.i) - b.lat) < b.w / 2 + 0.8) gate = b.i
+    for (b in tr.blocks) if (ahead(b.i) in 5.0..8.0 && abs(tr.lat(c.x, c.z, b.i) - b.lat) < b.w / 2 + 0.8) gate = b.i
     // forget the last one once it's behind, so the same wall gets jumped again next lap
     if (gate < 0) { ai.gate = -1; return }
     if (gate == ai.gate) return
