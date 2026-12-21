@@ -98,11 +98,11 @@ class MainActivity : ComponentActivity() {
     }
 
     // lifecycle: the game view, sound and tilt sensor run only while the app is in front
-    override fun onResume() { super.onResume(); surface.onResume(); audio.start(); tilt.start() }
+    override fun onResume() { super.onResume(); surface.onResume(); audio.start(); tilt.start(); if (::app.isInitialized) app.controls.setResumed(true) }
     override fun onPause() {
         super.onPause()
         app.setPause(true)
-        surface.onPause(); audio.pause(); tilt.stop()
+        surface.onPause(); audio.pause(); tilt.stop(); if (::app.isInitialized) app.controls.setResumed(false)
     }
     override fun onDestroy() { super.onDestroy(); app.endSession(); audio.stop() }
 

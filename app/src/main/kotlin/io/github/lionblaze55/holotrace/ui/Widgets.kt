@@ -97,7 +97,7 @@ fun Panel(modifier: Modifier = Modifier, padding: Dp = 16.dp, content: @Composab
     )
 }
 
-/** A full screen with a title bar: back button, title, and something on the right (credits). */
+/** A full screen with a title bar: back button, title, and anything wanted on the right. */
 @Composable
 fun ScreenFrame(title: String, onBack: (() -> Unit)?, right: @Composable RowScope.() -> Unit = {}, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 22.dp, vertical = 14.dp)) {
@@ -111,12 +111,6 @@ fun ScreenFrame(title: String, onBack: (() -> Unit)?, right: @Composable RowScop
         Spacer(Modifier.height(12.dp))
         content()
     }
-}
-
-/** The player's credits, in gold. */
-@Composable
-fun Credits(n: Int) {
-    Text("◈ $n", style = Holo.heading.copy(color = Color(0xFFFFE45C), fontSize = 15.sp), modifier = Modifier.background(Holo.panel).border(1.dp, Holo.line).padding(horizontal = 14.dp, vertical = 6.dp))
 }
 
 /** A row of tabs; [selected] is lit. */
@@ -158,14 +152,13 @@ fun Choice(label: String, options: List<Pair<String, String>>, selected: String,
     }
 }
 
-/** A colour swatch: a cut square, outlined when [selected], hatched when [locked]. */
+/** A colour swatch: a cut square, outlined when [selected]. */
 @Composable
-fun Swatch(color: Color, selected: Boolean, locked: Boolean = false, size: Dp = 40.dp, label: String? = null, onClick: () -> Unit) {
+fun Swatch(color: Color, selected: Boolean, size: Dp = 40.dp, label: String? = null, onClick: () -> Unit) {
     Box(
         Modifier.size(size).background(color, cutShape(4.dp)).border(2.dp, if (selected) Color.White else Color(0x1FFFFFFF), cutShape(4.dp)).clickable { onClick() },
         contentAlignment = Alignment.Center,
     ) {
-        if (locked) Text("🔒", fontSize = 12.sp)
         if (label != null) Text(label, style = Holo.heading.copy(fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Clip)
     }
 }

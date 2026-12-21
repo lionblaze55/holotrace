@@ -67,7 +67,7 @@ class SynthTest {
         val dir = File(System.getProperty("holotrace.audio") ?: return).apply { mkdirs() }
         for (name in Songs.ALL.keys) { val s = Synth(48000); s.music(name); writeWav(File(dir, "music-$name.wav"), render(s, 150f), s.rate) }
         val effects: Map<String, (Sfx) -> Unit> = linkedMapOf(
-            "click" to { it.click() }, "back" to { it.back() }, "deny" to { it.deny() }, "buy" to { it.buy() }, "hop" to { it.hop(0.5f) },
+            "click" to { it.click() }, "back" to { it.back() }, "deny" to { it.deny() }, "hop" to { it.hop(0.5f) },
             "beep" to { it.beep(false) }, "beep-high" to { it.beep(true) }, "go" to { it.go() }, "lap" to { it.lap() }, "win" to { it.win() }, "lose" to { it.lose() },
             "snap" to { it.snap() }, "jump" to { it.jump() }, "land" to { it.land() }, "boost" to { it.boost() }, "pad" to { it.pad() }, "scrape" to { it.scrape() },
             "glance-soft" to { it.glance(0.2f) }, "glance-hard" to { it.glance(1f) }, "ram" to { it.ram(1f) }, "shield" to { it.shield() }, "pickup" to { it.pickup() },

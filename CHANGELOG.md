@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.8.2
+
+- **Everything is free and open.** No more credits: every paint, helmet and wake style is there
+  from the start, and every campaign event can be played in any order (ticks still show what you've
+  cleared). Old saves keep their progress, designs and stats.
+- **Shake to jump.** Turn it on in Settings and a quick shake of the phone jumps, whatever steering
+  or speed controls you use. It's off by default, needs a firm shake (more than a bump in the hand),
+  and one shake is one jump.
+
 ## 2.8.1
 
 - **Ramp sides throw you up.** Ride into the steep sloping side of a ramp and it launches you

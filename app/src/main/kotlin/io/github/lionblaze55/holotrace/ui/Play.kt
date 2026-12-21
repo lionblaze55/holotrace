@@ -250,7 +250,6 @@ private fun ResultsPanel(app: AppModel) {
                 champ.points.entries.sortedByDescending { it.value.pts }.forEachIndexed { i, (id, e) -> RowOf("${i + 1}", e.name, "${e.pts} pts", "", id == s.myId, rgb(Paints.rgb(e.trail))) }
             }
             s.reward?.let { rw ->
-                if (rw.credits > 0) Text("+ ◈ ${rw.credits} credits", style = Holo.heading.copy(color = Holo.gold, fontSize = 16.sp), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
                 rw.message?.let { Text(it, style = Holo.body.copy(color = Holo.good, fontWeight = FontWeight.ExtraBold), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }
                 // the story moves on the first time an event is cleared
                 if (camp != null && rw.firstClear) io.github.lionblaze55.holotrace.core.data.Story.AFTER[camp.first.id]?.let { Dialogue(it, app.save.name) }

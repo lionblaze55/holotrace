@@ -29,11 +29,9 @@ to the fastest. Each of the other stats is 7 on one cycle, 3 on another and 5 on
 every cycle is best at one thing and worst at another. Under the cycles, the garage shows what the
 selected one's stats mean on the track.
 
-## Locked items
+## Everything is free
 
-Only some paints, helmets and wake styles are locked; everything else is free. Tap a locked one
-(marked 🔒) to try it on: your cycle wears it on the stand, and a bar shows what it costs or which
-part of the campaign unlocks it. **Buy** keeps it; **Take it off** puts yours back.
+Every cycle, paint, helmet and wake style is there from the start. There's nothing to buy or unlock.
 
 ## Stats
 
@@ -48,12 +46,6 @@ Each stat is a bar from 0 to 10.
 - **Boost** is how much charge the boost bar holds.
 - **Recharge** is how fast the boost bar fills back up.
 
-## Credits
-
-You earn credits for every match: a little for finishing, more for each rider you shatter and for
-placing well. Campaign events pay more, the first time most of all. Credits buy locked paints,
-helmets and wake styles.
-
 ## Sharing designs
 
 A design is everything in the Cycle, Body, Paint and Rider tabs. On the Designs tab:
@@ -62,6 +54,3 @@ A design is everything in the Cycle, Body, Paint and Rider tabs. On the Designs 
 - **Share** sends it with any app on your phone.
 - **Paste and apply** loads a design someone sent you.
 - **Save** keeps the current design in your list, where **Use** switches back to it.
-
-A pasted design only uses things you own. For anything you haven't unlocked yet, you keep your
-current one, and the garage tells you which ones it skipped.

@@ -33,8 +33,8 @@ data class OptionGroup(val key: String, val label: String, val options: List<Opt
 /** A proportion slider: [min]..[max] around 1.0. */
 data class SliderDef(val key: String, val label: String, val min: Double, val max: Double)
 
-/** Something sold or unlocked in the garage: a helmet or a wake style. */
-data class Unlockable(val id: String, val name: String, val price: Int = 0, val reward: String? = null)
+/** A helmet or a wake style the garage offers. */
+data class Look(val id: String, val name: String)
 
 /** What can be customised, and how the garage labels it. */
 object DesignSchema {
@@ -85,16 +85,16 @@ object DesignSchema {
 
     /** Helmets. */
     val HELMETS = listOf(
-        Unlockable("dome", "Dome"), Unlockable("visor", "Fin Visor"), Unlockable("crest", "Crest", 300),
-        Unlockable("hood", "Hood", 300), Unlockable("horns", "Twin Spines", 500), Unlockable("halo", "Halo", reward = "arena2"),
-        Unlockable("blade", "Blade"), Unlockable("jaw", "Heavy Jaw"), Unlockable("wings", "Side Fins"),
-        Unlockable("aerial", "Aerial"), Unlockable("sensor", "Sensor"),
+        Look("dome", "Dome"), Look("visor", "Fin Visor"), Look("crest", "Crest"),
+        Look("hood", "Hood"), Look("horns", "Twin Spines"), Look("halo", "Halo"),
+        Look("blade", "Blade"), Look("jaw", "Heavy Jaw"), Look("wings", "Side Fins"),
+        Look("aerial", "Aerial"), Look("sensor", "Sensor"),
     )
 
     /** Wake styles. */
     val TRAIL_STYLES = listOf(
-        Unlockable("ribbon", "Ribbon"), Unlockable("twin", "Twin Strand", 350),
-        Unlockable("lattice", "Lattice", 500), Unlockable("ember", "Ember", reward = "race2"),
+        Look("ribbon", "Ribbon"), Look("twin", "Twin Strand"),
+        Look("lattice", "Lattice"), Look("ember", "Ember"),
     )
 
     /** Emblems shown beside a rider's name. */

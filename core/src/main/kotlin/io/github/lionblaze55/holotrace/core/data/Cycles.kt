@@ -1,6 +1,6 @@
 /*
- * Cycles: the four chassis and the numbers the simulation drives with. Every chassis is free from
- * the start; what's unlocked with credits or the campaign is cosmetic.
+ * Cycles: the four chassis and the numbers the simulation drives with. Everything is available from
+ * the start.
  */
 package io.github.lionblaze55.holotrace.core.data
 

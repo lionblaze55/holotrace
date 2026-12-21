@@ -1,7 +1,8 @@
 # Campaign
 
 There are two campaigns, the **Arena League** and the **Skyway Circuit**. Each has four tiers of
-events. Clear every event in a tier to unlock the next one and its reward.
+events, and every event is open from the start: play them in order for the story, or jump to any of
+them. A tick shows each event and tier you've cleared.
 
 ## The story
 
@@ -38,16 +39,8 @@ against you.
 | Marisol Vane | Prime Skyways |
 | Halide | The Apex Deck and the Apex Skyway |
 
-## Tiers and rewards
+## Events
 
-| Arena League | Reward | Skyway Circuit | Reward |
-|---|---|---|---|
-| Rookie Decks | 300 credits | Rookie Skyways | 300 credits |
-| Circuit Decks | Halo helmet | Circuit Skyways | Ember wake style |
-| Prime Decks | 600 credits | Prime Skyways | 600 credits |
-| Apex Deck | Prism wake colour and 1000 credits | Apex Skyway | Solar wake colour and 1000 credits |
-
-Every event also pays credits the first time you clear it, and about a third of that when you clear
-it again. Each event says what you need to do: win, finish in the top few, or beat a rival.
+Each event says what you need to do: win, finish in the top few, or beat a rival.
 
 **Pickups in campaign events** (Settings) turns pickups on or off for the campaign.

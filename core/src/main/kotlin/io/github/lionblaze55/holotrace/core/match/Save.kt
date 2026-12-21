@@ -29,10 +29,11 @@ import kotlin.random.Random
  * @property quality graphics: "low", "med" or "high".
  * @property camDist chase camera distance multiplier.
  * @property autoUpdate check GitHub for a new version at start (at most every few hours).
+ * @property shakeJump a quick shake of the phone jumps, whatever the controls.
  */
 data class Settings(
     val control: String = "drag", val speed: String = "auto", val steerSens: Double = 1.0, val btnScale: Double = 1.0, val mirror: Boolean = false,
-    val tiltSens: Double = 1.0, val tiltInvert: Boolean = false, val swipeTurn: Boolean = true, val campPickups: Boolean = true, val haptics: Boolean = true,
+    val tiltSens: Double = 1.0, val tiltInvert: Boolean = false, val swipeTurn: Boolean = true, val shakeJump: Boolean = false, val campPickups: Boolean = true, val haptics: Boolean = true,
     val music: Double = 0.5, val sfx: Double = 0.8, val engine: Double = 0.4, val quality: String = "med", val showFps: Boolean = false,
     val camDist: Double = 1.0, val nameTags: Boolean = true, val autoUpdate: Boolean = true,
     val turnUrl: String = "", val turnUser: String = "", val turnPass: String = "",
@@ -41,60 +42,35 @@ data class Settings(
 /** A design kept in the garage's list, under a name. */
 data class SavedDesign(val name: String, val design: Design)
 
-/** The cosmetics the player owns (every cycle is free, so cycles aren't listed). */
-data class Owned(val helmets: Set<String>, val styles: Set<String>, val colours: Set<String>)
-
 /** Lifetime numbers shown on the menu. */
 data class Stats(val matches: Int = 0, val wins: Int = 0, val shatters: Int = 0)
 
 /**
  * The whole save.
  * @property campaign best place in each cleared event, by mode ("arena"/"race") then event id.
- * @property rewards campaign tier rewards already given (see Campaign.REWARD_TEXT).
  */
 data class SaveData(
     val name: String,
     val design: Design,
-    val credits: Int = 300,
-    val owned: Owned = defaultOwned(),
     val designs: List<SavedDesign> = emptyList(),
     val campaign: Map<String, Map<String, Int>> = mapOf("arena" to emptyMap(), "race" to emptyMap()),
-    val rewards: Set<String> = emptySet(),
     val settings: Settings = Settings(),
     val stats: Stats = Stats(),
 ) {
-    /** True if [paint] can be used: free, bought, or unlocked by a campaign reward. */
-    fun ownsColour(paint: String): Boolean = Paints.isHex(paint) || paint in owned.colours || Paints.byId(paint).reward?.let { it in rewards } == true
-    fun ownsHelmet(id: String): Boolean = id in owned.helmets || DesignSchema.HELMETS.firstOrNull { it.id == id }?.reward?.let { it in rewards } == true
-    fun ownsStyle(id: String): Boolean = id in owned.styles || DesignSchema.TRAIL_STYLES.firstOrNull { it.id == id }?.reward?.let { it in rewards } == true
-
     /** Whether campaign event [id] in [mode] has been cleared. */
     fun cleared(mode: String, id: String): Boolean = campaign[mode]?.containsKey(id) == true
 
     fun toJson(): JsonObject = buildJsonObject {
-        put("v", 5)
+        put("v", 6)
         put("name", name)
         put("design", design.toJson())
-        put("credits", credits)
-        put("owned", buildJsonObject {
-            put("helmets", JsonArray(owned.helmets.map { JsonPrimitive(it) }))
-            put("styles", JsonArray(owned.styles.map { JsonPrimitive(it) })); put("colours", JsonArray(owned.colours.map { JsonPrimitive(it) }))
-        })
         put("designs", JsonArray(designs.map { buildJsonObject { put("name", it.name); put("design", it.design.toJson()) } }))
         put("campaign", JsonObject(campaign.mapValues { (_, m) -> JsonObject(m.mapValues { JsonPrimitive(it.value) }) }))
-        put("rewards", JsonArray(rewards.map { JsonPrimitive(it) }))
         put("settings", settingsJson(settings))
         put("stats", buildJsonObject { put("matches", stats.matches); put("wins", stats.wins); put("shatters", stats.shatters) })
     }
 
     companion object {
-        /** Everything with no price or reward is owned from the start. */
-        fun defaultOwned() = Owned(
-            helmets = DesignSchema.HELMETS.filter { it.price == 0 && it.reward == null }.map { it.id }.toSet(),
-            styles = DesignSchema.TRAIL_STYLES.filter { it.price == 0 && it.reward == null }.map { it.id }.toSet(),
-            colours = Paints.ALL.filter { it.price == 0 && it.reward == null }.map { it.id }.toSet(),
-        )
-
         /** A fresh save with a random rider name and the stock black Dart. */
         fun fresh(rnd: Random = Random.Default): SaveData = SaveData(
             name = "Rider" + rnd.nextInt(100, 1000),
@@ -110,7 +86,7 @@ data class SaveData(
 
         private fun settingsJson(s: Settings) = buildJsonObject {
             put("control", s.control); put("speed", s.speed); put("steerSens", s.steerSens); put("btnScale", s.btnScale); put("mirror", s.mirror)
-            put("tiltSens", s.tiltSens); put("tiltInvert", s.tiltInvert); put("swipeTurn", s.swipeTurn); put("campPickups", s.campPickups); put("haptics", s.haptics)
+            put("tiltSens", s.tiltSens); put("tiltInvert", s.tiltInvert); put("swipeTurn", s.swipeTurn); put("shakeJump", s.shakeJump); put("campPickups", s.campPickups); put("haptics", s.haptics)
             put("music", s.music); put("sfx", s.sfx); put("engine", s.engine); put("quality", s.quality); put("showFps", s.showFps)
             put("camDist", s.camDist); put("nameTags", s.nameTags); put("autoUpdate", s.autoUpdate)
             put("turnUrl", s.turnUrl); put("turnUser", s.turnUser); put("turnPass", s.turnPass)
@@ -122,7 +98,7 @@ data class SaveData(
             return Settings(
                 control = pick("control", listOf("drag", "stick", "tilt", "buttons"), d.control), speed = pick("speed", listOf("auto", "manual", "throttle"), d.speed),
                 steerSens = (o.dbl("steerSens") ?: d.steerSens).coerceIn(0.4, 2.0), btnScale = (o.dbl("btnScale") ?: d.btnScale).coerceIn(0.7, 1.4), mirror = o.bool("mirror") ?: d.mirror,
-                tiltSens = (o.dbl("tiltSens") ?: d.tiltSens).coerceIn(0.4, 2.5), tiltInvert = o.bool("tiltInvert") ?: d.tiltInvert, swipeTurn = o.bool("swipeTurn") ?: d.swipeTurn,
+                tiltSens = (o.dbl("tiltSens") ?: d.tiltSens).coerceIn(0.4, 2.5), tiltInvert = o.bool("tiltInvert") ?: d.tiltInvert, swipeTurn = o.bool("swipeTurn") ?: d.swipeTurn, shakeJump = o.bool("shakeJump") ?: d.shakeJump,
                 campPickups = o.bool("campPickups") ?: d.campPickups, haptics = o.bool("haptics") ?: d.haptics,
                 music = (o.dbl("music") ?: d.music).coerceIn(0.0, 1.0), sfx = (o.dbl("sfx") ?: d.sfx).coerceIn(0.0, 1.0), engine = (o.dbl("engine") ?: d.engine).coerceIn(0.0, 1.0),
                 quality = pick("quality", listOf("low", "med", "high"), d.quality), showFps = o.bool("showFps") ?: d.showFps,
@@ -131,21 +107,15 @@ data class SaveData(
             )
         }
 
-        /** Reads a save written by [toJson] (or anything close to it). Never throws. */
+        /** Reads a save written by [toJson] (or anything close to it; older saves' credits and unlocks are ignored). Never throws. */
         fun fromJson(text: String?): SaveData {
             val o = try { text?.let { Json.parseToJsonElement(it).jsonObject } } catch (e: Exception) { null } ?: return fresh()
             val f = fresh()
-            val ow = o["owned"] as? JsonObject
-            val base = defaultOwned()
             return SaveData(
                 name = o.str("name")?.take(16)?.ifBlank { null } ?: f.name,
                 design = (o["design"] as? JsonObject)?.let { Design.fromJson(it) } ?: f.design,
-                credits = (o.int("credits") ?: 300).coerceAtLeast(0),
-                owned = Owned(base.helmets + (ow?.strings("helmets") ?: emptySet()),
-                    base.styles + (ow?.strings("styles") ?: emptySet()), base.colours + (ow?.strings("colours") ?: emptySet())),
                 designs = (o["designs"] as? JsonArray)?.mapNotNull { e -> (e as? JsonObject)?.let { SavedDesign(it.str("name") ?: "Design", Design.fromJson(it["design"])) } } ?: emptyList(),
                 campaign = listOf("arena", "race").associateWith { m -> ((o["campaign"] as? JsonObject)?.get(m) as? JsonObject)?.mapNotNull { (k, v) -> (v as? JsonPrimitive)?.intOrNull?.let { k to it } }?.toMap() ?: emptyMap() },
-                rewards = o.strings("rewards"),
                 settings = settingsFrom(o["settings"] as? JsonObject),
                 stats = (o["stats"] as? JsonObject).let { s -> Stats(s?.int("matches") ?: 0, s?.int("wins") ?: 0, s?.int("shatters") ?: 0) },
             )

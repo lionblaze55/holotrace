@@ -63,22 +63,6 @@ import kotlin.random.Random
 
 private var garageTab = "cycle"
 
-/**
- * A locked item being tried on: the design with it on, shown on the stand without being saved.
- * @property price credits to buy it (0 if it can't be bought).
- * @property reward the campaign tier that unlocks it instead, if any.
- * @property unlock adds it to what you own.
- */
-private class TryOn(val design: Design, val label: String, val price: Int, val reward: String?, val unlock: (SaveData) -> SaveData)
-
-/** "Clear the Circuit Decks", for the campaign tier with reward [id]. */
-private fun rewardHint(id: String): String {
-    for (mode in listOf("arena", "race")) {
-        val c = io.github.lionblaze55.holotrace.core.data.Campaign.forMode(mode)
-        c.tiers.firstOrNull { it.reward == id }?.let { return "Clear the ${it.name} in the ${c.name} to unlock it." }
-    }
-    return "A campaign reward."
-}
 /** Colours before each shuffle, so Undo can step back. */
 private val shuffleUndo = ArrayList<Map<String, Any?>>()
 
@@ -86,26 +70,11 @@ private val shuffleUndo = ArrayList<Map<String, Any?>>()
 @Composable
 fun GarageScreen(app: AppModel) {
     var tab by remember { mutableStateOf(garageTab) }
-    var buying by remember { mutableStateOf<Triple<String, Int, () -> Unit>?>(null) }
     var picking by remember { mutableStateOf<String?>(null) }
-    var trying by remember { mutableStateOf<TryOn?>(null) }
     val save = app.save
     val d = save.design
-    /** What's on the stand: the design, or the one being tried on. */
-    val shown = trying?.design ?: d
-    // the stand shows what's being tried on; leaving the garage (or taking it off) puts yours back
-    LaunchedEffect(trying) { val t = trying; app.engine.post { showroom(t?.design ?: app.save.design) } }
-    DisposableEffect(Unit) { onDispose { app.engine.post { showroom(app.save.design) } } }
-    fun set(k: String, v: Any?) { trying = null; app.designChanged(d.with(k, v)) }
-    /** Puts a locked item on the stand to see it, with a way to buy it if it's for sale. */
-    fun tryOn(k: String, v: Any?, label: String, price: Int, reward: String?, unlock: (SaveData) -> SaveData) {
-        trying = TryOn((trying?.design ?: d).with(k, v), label, price, reward, unlock); app.audio.synth.sfx.click()
-    }
-    fun buy(label: String, price: Int, then: (SaveData) -> SaveData) {
-        if (save.credits < price) { app.say("Not enough credits for $label"); app.audio.synth.sfx.deny(); return }
-        buying = Triple(label, price) { app.store.update { then(it).copy(credits = it.credits - price) }; app.audio.synth.sfx.buy(); app.designChanged(app.save.design) }
-    }
-    ScreenFrame("Garage", { app.back() }, right = { Credits(save.credits) }) {
+    fun set(k: String, v: Any?) { app.designChanged(d.with(k, v)) }
+    ScreenFrame("Garage", { app.back() }) {
         Row(Modifier.fillMaxHeight()) {
             Spacer(Modifier.weight(0.9f))
             Panel(Modifier.weight(1.3f).fillMaxHeight()) {
@@ -148,15 +117,11 @@ fun GarageScreen(app: AppModel) {
                                 }
                                 HoloButton("Undo", small = true, enabled = shuffleUndo.isNotEmpty()) { shuffleUndo.removeLastOrNull()?.let { app.designChanged(d.with(it)) } }
                             }
-                            for ((key, label) in DesignSchema.COLOURS) PaintRow(app, shown, key, label, { k, v -> set(k, v) }, ::tryOn) { picking = key }
+                            for ((key, label) in DesignSchema.COLOURS) PaintRow(app, d, key, label, { k, v -> set(k, v) }) { picking = key }
                             Text("WAKE STYLE", style = Holo.label)
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 for (st in DesignSchema.TRAIL_STYLES) {
-                                    val owned = save.ownsStyle(st.id)
-                                    HoloButton(st.name + if (owned) "" else " 🔒", small = true, primary = shown.trailStyle == st.id) {
-                                        if (owned) set("trailStyle", st.id)
-                                        else tryOn("trailStyle", st.id, "${st.name} wake", st.price, st.reward) { s -> s.copy(owned = s.owned.copy(styles = s.owned.styles + st.id)) }
-                                    }
+                                    HoloButton(st.name, small = true, primary = d.trailStyle == st.id) { set("trailStyle", st.id) }
                                 }
                             }
                         }
@@ -166,11 +131,7 @@ fun GarageScreen(app: AppModel) {
                             Text("HELMET", style = Holo.label)
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 for (h in DesignSchema.HELMETS) {
-                                    val owned = save.ownsHelmet(h.id)
-                                    HoloButton(h.name + if (owned) "" else " 🔒", small = true, primary = shown.helmet == h.id) {
-                                        if (owned) set("helmet", h.id)
-                                        else tryOn("helmet", h.id, "${h.name} helmet", h.price, h.reward) { s -> s.copy(owned = s.owned.copy(helmets = s.owned.helmets + h.id)) }
-                                    }
+                                    HoloButton(h.name, small = true, primary = d.helmet == h.id) { set("helmet", h.id) }
                                 }
                             }
                             for (g in DesignSchema.RIDER_PARTS) Choice(g.label, g.options.map { it.id to it.name }, d.part(g.key)) { v -> set(g.key, v); app.audio.synth.sfx.click() }
@@ -185,29 +146,6 @@ fun GarageScreen(app: AppModel) {
             }
         }
     }
-    trying?.let { t ->
-        // a bar over the stand: what's on, how to get it, and taking it off again
-        Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp), contentAlignment = Alignment.BottomStart) {
-            Panel(Modifier.widthIn(max = 380.dp)) {
-                Text("TRYING ON", style = Holo.label)
-                Text(t.label.uppercase(), style = Holo.heading.copy(fontSize = 17.sp))
-                Text(if (t.reward != null) rewardHint(t.reward) else "◈ ${t.price} to keep it. You have ◈ ${save.credits}.", style = Holo.hint)
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    HoloButton("Take it off", Modifier.weight(1f), small = true) { trying = null }
-                    if (t.reward == null && t.price > 0) HoloButton("Buy ◈ ${t.price}", Modifier.weight(1f), small = true, primary = true, enabled = save.credits >= t.price) {
-                        app.store.update { t.unlock(it).copy(credits = it.credits - t.price, design = t.design) }
-                        app.audio.synth.sfx.buy(); trying = null; app.designChanged(app.save.design)
-                    }
-                }
-            }
-        }
-    }
-    buying?.let { (label, price, ok) ->
-        Modal({ buying = null }) {
-            Text("Buy $label for ◈ $price?", style = Holo.heading.copy(fontSize = 18.sp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { HoloButton("Cancel", Modifier.weight(1f)) { buying = null }; HoloButton("Buy", Modifier.weight(1f), primary = true) { ok(); buying = null } }
-        }
-    }
     picking?.let { key -> ColourPicker(d[key] as? String) { hex -> picking = null; if (hex != null) app.designChanged(d.with(key, hex)) } }
 }
 
@@ -217,21 +155,15 @@ private val SHUFFLE_KEYS = listOf("body", "body2", "trail")
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PaintRow(
-    app: AppModel, d: Design, key: String, label: String, set: (String, Any?) -> Unit,
-    tryOn: (String, Any?, String, Int, String?, (SaveData) -> SaveData) -> Unit, custom: () -> Unit,
+    app: AppModel, d: Design, key: String, label: String, set: (String, Any?) -> Unit, custom: () -> Unit,
 ) {
-    val save = app.save
     val cur = d[key] as? String
     Text(label.uppercase(), style = Holo.label)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (key !in DesignSchema.REQUIRED_COLOURS) Swatch(Holo.panel2, cur == null, label = "A") { set(key, null) }
         val list = Paints.ALL.filter { p -> if (key == "trail") !p.bodyOnly else p.special == null }
         for (p in list) {
-            val owned = save.ownsColour(p.id)
-            Swatch(rgb(Paints.rgb(p.id)), cur == p.id, locked = !owned) {
-                if (owned) { set(key, p.id); app.audio.synth.sfx.click() }
-                else tryOn(key, p.id, "${p.name} paint", p.price, p.reward) { s -> s.copy(owned = s.owned.copy(colours = s.owned.colours + p.id)) }
-            }
+            Swatch(rgb(Paints.rgb(p.id)), cur == p.id) { set(key, p.id); app.audio.synth.sfx.click() }
         }
         val isCustom = cur != null && Paints.isHex(cur)
         Swatch(if (isCustom) rgb(Paints.rgb(cur)) else Holo.panel2, isCustom, label = "+") { custom() }
@@ -278,19 +210,6 @@ private fun toHsv(rgb: Int) = FloatArray(3).also { android.graphics.Color.colorT
 /** A design as JSON for sharing. */
 private fun designJson(name: String, d: Design) = Json { prettyPrint = true }.encodeToString(JsonObject.serializer(), buildJsonObject { put("app", "holotrace"); put("kind", "design"); put("v", 1); put("name", name); put("design", d.toJson()) })
 
-/**
- * Applies an imported design, keeping your own choice wherever the import uses something you
- * don't own yet. Returns what was kept.
- */
-private fun applyDesign(app: AppModel, n: Design): List<String> {
-    val save = app.save; val cur = save.design; var d = n; val skipped = ArrayList<String>()
-    for (k in DesignSchema.COLOURS.keys) { val c = d[k] as? String ?: continue; if (!Paints.isHex(c) && !save.ownsColour(c)) { skipped += Paints.byId(c).name; d = d.with(k, cur[k]) } }
-    if (!save.ownsHelmet(d.helmet)) { skipped += DesignSchema.HELMETS.first { it.id == d.helmet }.name; d = d.with("helmet", cur.helmet) }
-    if (!save.ownsStyle(d.trailStyle)) { skipped += DesignSchema.TRAIL_STYLES.first { it.id == d.trailStyle }.name + " wake"; d = d.with("trailStyle", cur.trailStyle) }
-    app.designChanged(d)
-    return skipped.distinct()
-}
-
 /** Reads pasted JSON: one design, or a list of them. */
 private fun import(app: AppModel, text: String) {
     val o = runCatching { Json.parseToJsonElement(text) }.getOrNull() as? JsonObject ?: return app.say("That text isn't a design")
@@ -303,8 +222,8 @@ private fun import(app: AppModel, text: String) {
     }
     val d = if (looks(o["design"])) o["design"] else o
     if (!looks(d)) return app.say("No Holotrace design found in that text")
-    val sk = applyDesign(app, Design.fromJson(d))
-    app.say(if (sk.isEmpty()) "Design applied" else "Applied. Still locked, so yours were kept: " + sk.joinToString(", "), if (sk.isEmpty()) 2200 else 4500)
+    app.designChanged(Design.fromJson(d))
+    app.say("Design applied")
 }
 
 @Composable
@@ -328,7 +247,7 @@ private fun Designs(app: AppModel, d: Design, save: SaveData) {
         Row(Modifier.fillMaxWidth().background(Holo.panel2).padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Dot(rgb(Paints.rgb(sd.design.trail)))
             Column(Modifier.weight(1f)) { Text(sd.name, style = Holo.body.copy(fontWeight = FontWeight.Bold)); Text("${Cycles.byId(sd.design.chassis).name} · ${Paints.byId(sd.design.trail).name} wake", style = Holo.hint) }
-            HoloButton("Use", small = true) { val sk = applyDesign(app, sd.design); if (sk.isNotEmpty()) app.say("Still locked, so yours were kept: " + sk.joinToString(", "), 4000) }
+            HoloButton("Use", small = true) { app.designChanged(sd.design) }
             HoloButton("Copy", small = true) { clip.setPrimaryClip(ClipData.newPlainText("Holotrace design", designJson(sd.name, sd.design))); app.say("${sd.name} copied") }
             HoloButton("✕", small = true) { app.store.update { it.copy(designs = it.designs.filterIndexed { k, _ -> k != i }) } }
         }

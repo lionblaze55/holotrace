@@ -25,7 +25,8 @@ All of these are in **Settings**. Changes apply right away, even mid-match from 
 ## Buttons
 
 - **JUMP** hops over walls. You can jump again the moment you land. Your wake follows you through
-  the air, so a jump leaves an arch other riders can ride under.
+  the air, so a jump leaves an arch other riders can ride under. Turn on **Shake to jump** in
+  Settings and a quick shake of the phone jumps too, with any steering or speed mode.
 - **BOOST** burns the charge bar for a kick past top speed. It lets go by itself when the bar runs out.
 - **ITEM** uses the pickup you're holding. It only shows when you have one.
 - **Sharp turns:** swipe sideways with your other hand for an instant 90° turn that leaves a

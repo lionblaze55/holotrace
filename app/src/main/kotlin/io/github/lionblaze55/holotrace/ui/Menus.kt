@@ -92,7 +92,7 @@ fun HowTo(app: AppModel) {
                 append(".")
             }, style = Holo.body.copy(lineHeight = 20.sp))
             P("Sharp turns:", "swipe sideways with your right hand (or press Q / E, or a controller's bumpers) for an instant 90° turn that leaves a square corner in your wake.")
-            P("Touch:", "drag left or right anywhere on the left half to steer (like a wheel), or switch to tilt steering in Settings and hold the phone like a steering wheel. You ride at top speed by yourself. Hold a finger on the right side of the screen, or the BRAKE button, to slow down for a tight turn. JUMP sits under your thumb in the corner. Tap BOOST once to burn the charge bar for a kick past top speed; it lets go by itself. Settings has manual speed controls if you'd rather work the throttle yourself.")
+            P("Touch:", "drag left or right anywhere on the left half to steer (like a wheel), or switch to tilt steering in Settings and hold the phone like a steering wheel. You ride at top speed by yourself. Hold a finger on the right side of the screen, or the BRAKE button, to slow down for a tight turn. JUMP sits under your thumb in the corner (or turn on Shake to jump in Settings and give the phone a quick shake). Tap BOOST once to burn the charge bar for a kick past top speed; it lets go by itself. Settings has manual speed controls if you'd rather work the throttle yourself.")
             P("Keyboard and controllers:", "A/D or arrows steer, Q/E sharp turn, W/Shift boost, S brake, +/- throttle, Space jump, F item, Esc pause. Controllers work too.")
             P("Before each match", "the camera flies over the map and then settles behind your cycle. Offline, tap the screen to skip it.")
         }
@@ -106,7 +106,7 @@ fun HowTo(app: AppModel) {
 fun SettingsScreen(app: AppModel) {
     val s = app.save.settings
     var confirmReset by remember { mutableStateOf(false) }
-    ScreenFrame("Settings", { app.go(Screen.MAIN) }, right = { Credits(app.save.credits) }) {
+    ScreenFrame("Settings", { app.go(Screen.MAIN) }) {
         Panel(Modifier.widthIn(max = 720.dp).verticalScroll(rememberScrollState())) {
             Choice("Steering", listOf("drag" to "Touch wheel", "stick" to "Joystick", "tilt" to "Tilt", "buttons" to "Buttons"), s.control) { v -> app.setSettings { it.copy(control = v) }; if (v == "tilt") app.controls.calibrateTilt() }
             Text(when (s.control) { "drag" -> "Drag left and right anywhere on the left half."; "stick" -> "A joystick appears under your thumb: left/right steers, pull back to brake, push forward to accelerate."; "tilt" -> "Hold the phone like a steering wheel."; else -> "Left and right buttons, keyboard style." }, style = Holo.hint)
@@ -123,6 +123,7 @@ fun SettingsScreen(app: AppModel) {
             }
             LabeledSwitch("Invert tilt", s.tiltInvert) { v -> app.setSettings { it.copy(tiltInvert = v) } }
             LabeledSwitch("Swipe to turn", s.swipeTurn, "A quick sideways swipe with your right hand is an instant 90° turn") { v -> app.setSettings { it.copy(swipeTurn = v) } }
+            LabeledSwitch("Shake to jump", s.shakeJump, "Give the phone a quick shake to jump, whatever controls you use") { v -> app.setSettings { it.copy(shakeJump = v) } }
             LabeledSwitch("Pickups in campaign events", s.campPickups) { v -> app.setSettings { it.copy(campPickups = v) } }
             LabeledSwitch("Vibration", s.haptics) { v -> app.setSettings { it.copy(haptics = v) } }
             LabeledSwitch("Name tags over riders", s.nameTags) { v -> app.setSettings { it.copy(nameTags = v) } }
@@ -151,7 +152,7 @@ fun SettingsScreen(app: AppModel) {
             }
             if (!confirmReset) HoloButton("Reset all progress", small = true) { confirmReset = true }
             else FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Erase all credits, unlocks and campaign progress?", style = Holo.body.copy(color = Holo.bad), modifier = Modifier.align(Alignment.CenterVertically))
+                Text("Erase your campaign progress, stats and saved designs?", style = Holo.body.copy(color = Holo.bad), modifier = Modifier.align(Alignment.CenterVertically))
                 HoloButton("Erase", small = true) { app.store.update { SaveData.fresh().copy(settings = it.settings) }; confirmReset = false; app.say("Progress erased"); app.go(Screen.MAIN) }
                 HoloButton("Keep", small = true, primary = true) { confirmReset = false }
             }
@@ -179,40 +180,32 @@ fun goalText(mode: String, e: CampaignEvent): String = when {
     else -> if (e.target == 1) "Goal: win the match" else "Goal: finish top ${e.target}"
 }
 
-/** An event is open once the one before it is cleared. */
-private fun unlocked(save: SaveData, mode: String, id: String): Boolean {
-    val all = Campaign.forMode(mode).tiers.flatMap { it.events }
-    val i = all.indexOfFirst { it.id == id }
-    return i <= 0 || save.cleared(mode, all[i - 1].id)
-}
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CampaignScreen(app: AppModel) {
     val mode = app.campaignMode
     val c = Campaign.forMode(if (mode == "cast") "arena" else mode)
     var open by remember { mutableStateOf<Pair<Int, CampaignEvent>?>(null) }
-    ScreenFrame("Campaign", { app.go(Screen.MAIN) }, right = { Credits(app.save.credits) }) {
+    ScreenFrame("Campaign", { app.go(Screen.MAIN) }) {
         Tabs(listOf("arena" to Campaign.ARENA.name, "race" to Campaign.RACE.name, "cast" to "Cast"), mode) { app.campaignMode = it; app.audio.synth.sfx.click() }
         Gap(h = 12.dp)
         if (mode == "cast") { Column(Modifier.verticalScroll(rememberScrollState())) { CastList(app.save) }; return@ScreenFrame }
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             c.tiers.forEachIndexed { ti, t ->
-                Text(t.name.uppercase() + if (t.reward in app.save.rewards) "  ✓" else "", style = Holo.label)
-                Story.CHAPTERS[t.reward]?.let { Text(it, style = Holo.body.copy(color = Holo.dim, fontSize = 13.sp)) }
+                Text(t.name.uppercase() + if (t.cleared(app.save, mode)) "  ✓" else "", style = Holo.label)
+                Story.CHAPTERS[t.id]?.let { Text(it, style = Holo.body.copy(color = Holo.dim, fontSize = 13.sp)) }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (e in t.events) {
-                        val unl = unlocked(app.save, mode, e.id); val done = app.save.cleared(mode, e.id)
+                        val done = app.save.cleared(mode, e.id)
                         val map = if (mode == "arena") Arenas.byId(e.map).name else Tracks.byId(e.map).name
                         Column(Modifier.width(200.dp).background(if (done) Color(0xD60E2A2A) else Holo.panel2).border(1.dp, if (e.rival != null) Holo.orange.copy(alpha = 0.6f) else Holo.line2)
-                            .clickable { if (unl) { app.audio.synth.sfx.click(); open = ti to e } else { app.say("Finish the previous event first"); app.audio.synth.sfx.deny() } }.padding(12.dp)) {
-                            Text((if (unl) "" else "🔒 ") + e.title.uppercase() + if (done) "  ✓" else "", style = Holo.heading.copy(fontSize = 14.sp, color = if (unl) Holo.text else Holo.dim))
+                            .clickable { app.audio.synth.sfx.click(); open = ti to e }.padding(12.dp)) {
+                            Text(e.title.uppercase() + if (done) "  ✓" else "", style = Holo.heading.copy(fontSize = 14.sp, color = Holo.text))
                             Text("$map · ${e.bots + 1} riders" + if (e.rival != null) " · Rival" else "", style = Holo.hint)
                             Text(goalText(mode, e), style = Holo.hint)
                         }
                     }
                 }
-                Text("Tier reward: ${Campaign.REWARD_TEXT[t.reward]}", style = Holo.hint)
             }
         }
     }
@@ -222,7 +215,7 @@ fun CampaignScreen(app: AppModel) {
             Text(e.title.uppercase(), style = Holo.heading.copy(fontSize = 22.sp))
             val map = if (mode == "arena") Arenas.byId(e.map).name else Tracks.byId(e.map).name
             val replay = app.save.cleared(mode, e.id)
-            Text("$map · ${goalText(mode, e)} · ${listOf("Street", "Circuit", "Circuit", "Hyper").getOrElse(ti) { "Circuit" }} class · Reward ◈ ${if (replay) "${Math.round(e.credits * 0.3)} (replay)" else e.credits}", style = Holo.hint)
+            Text("$map · ${goalText(mode, e)} · ${listOf("Street", "Circuit", "Circuit", "Hyper").getOrElse(ti) { "Circuit" }} class", style = Holo.hint)
             Text(e.blurb, style = Holo.body)
             Story.BEFORE[e.id]?.let { Dialogue(it, app.save.name) }
             Story.ALLY_RIDES[e.id]?.let { a -> Story.character(a)?.let { Text("${it.name} rides with you in this one.", style = Holo.body.copy(color = Holo.good, fontWeight = FontWeight.Bold)) } }

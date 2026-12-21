@@ -56,5 +56,5 @@ Most people never need this.
 
 ## Reset all progress
 
-Erases your credits, unlocks, campaign progress, designs and stats, and starts again. It asks first,
+Erases your campaign progress, saved designs and stats, and starts again. It asks first,
 and it can't be undone.

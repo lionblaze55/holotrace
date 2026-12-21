@@ -44,7 +44,11 @@ import kotlin.math.sign
 @SuppressLint("ViewConstructor")
 class ControlsView(ctx: Context, private val tilt: Tilt, private val haptics: Haptics) : View(ctx) {
     private val dp = resources.displayMetrics.density
-    var settings = Settings(); set(v) { field = v; if (v.speed == "manual") boostLatch = false; invalidate() }
+    var settings = Settings(); set(v) { field = v; if (v.speed == "manual") boostLatch = false; shake.wanted = v.shakeJump; invalidate() }
+    /** Shake to jump (if it's on in Settings): a shake is a press of JUMP. */
+    private val shake = Shake(ctx) { post { jumps++; tap("jump") } }
+    /** Call when the app comes to the front or goes to the back, so the shake sensor only runs while playing is possible. */
+    fun setResumed(on: Boolean) { shake.resumed = on }
     /** Called when the pause button is pressed. */
     var onPause: () -> Unit = {}
 

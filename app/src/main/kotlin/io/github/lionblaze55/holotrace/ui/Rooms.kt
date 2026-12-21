@@ -53,7 +53,7 @@ fun MultiScreen(app: AppModel) {
     var looking by remember { mutableStateOf(false) }
     var stop by remember { mutableStateOf<(() -> Unit)?>(null) }
     DisposableEffect(Unit) { onDispose { stop?.invoke() } }
-    ScreenFrame("Multiplayer", { app.go(Screen.MAIN) }, right = { Credits(app.save.credits) }) {
+    ScreenFrame("Multiplayer", { app.go(Screen.MAIN) }) {
         Column(Modifier.widthIn(max = 720.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Panel {
                 Text("ONLINE", style = Holo.label)
@@ -100,7 +100,7 @@ fun LobbyScreen(app: AppModel) {
     // the session ended from outside (kicked, room closed, couldn't connect): back to the menu with the reason
     LaunchedEffect(s.ended) { s.ended?.let { app.say(it, 4000); app.endSession(); app.go(Screen.MULTI) } }
     val title = when (s.kind) { Kind.OFFLINE -> "Quick Play"; Kind.HOST -> "Your room"; Kind.CLIENT -> "Room" }
-    ScreenFrame(title, { app.back() }, right = { Credits(app.save.credits) }) {
+    ScreenFrame(title, { app.back() }) {
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (!offline) Panel {

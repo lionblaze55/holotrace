@@ -56,12 +56,6 @@ class Sfx internal constructor(private val s: Synth) {
     fun back() = q { s.tone(Wave.SINE, n(3), 0.07f, to = n(0), peak = 0.07f); s.noise(0.012f, 0.025f, 2400f, null, q = 1.2f) }
     /** Something locked or not allowed: two low, muted notes. Not a buzzer. */
     fun deny() = q { for (i in 0..1) s.tone(Wave.TRIANGLE, n(0), 0.09f, peak = 0.11f, whenS = i * 0.11f, cut = 1100f) }
-    /** Buying something in the garage: two bells and a sparkle. */
-    fun buy() = q {
-        bell(n(3, 1), 0.25f, 0.09f, echo = 0.25f); bell(n(5, 1), 0.5f, 0.1f, whenS = 0.09f, echo = 0.35f, room = 0.4f)
-        for (i in 0 until 4) bell(n(5 + i, 1), 0.12f, 0.025f, whenS = 0.2f + i * 0.04f, echo = 0.4f, pan = side * 0.5f)
-        thump(120f, 60f, 0.12f, 0.12f)
-    }
     /** One hop of the map vote's tie spinner; [k] 0..1 rises as the spin slows, so it winds down in pitch. It bounces side to side. */
     fun hop(k: Float) = q {
         val f = 1150f - 480f * k

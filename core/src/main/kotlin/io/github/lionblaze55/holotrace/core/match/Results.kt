@@ -72,10 +72,14 @@ data class Results(val race: Boolean, val dm: Boolean, val rows: List<ResultRow>
     }
 }
 
-/** What finishing a match gives the player. [firstClear] is true the first time a campaign event is cleared (the story moves on). */
-data class Reward(val credits: Int, val message: String?, val eventCleared: Boolean?, val firstClear: Boolean = false)
+/**
+ * How a match went for the player, for the results screen. [eventCleared] is null outside the
+ * campaign; [firstClear] is true the first time a campaign event is cleared (the story moves on);
+ * [message] says when a whole tier has just been cleared.
+ */
+data class Reward(val message: String?, val eventCleared: Boolean?, val firstClear: Boolean = false)
 
-/** Works out rewards and records them in the save. */
+/** Records a finished match in the save: stats and campaign progress. */
 object Rewards {
     /** Did [mine] meet campaign event [e]'s goal? */
     fun cleared(e: CampaignEvent, race: Boolean, mine: ResultRow, rows: List<ResultRow> = listOf(mine)): Boolean {
@@ -89,35 +93,28 @@ object Rewards {
 
     /**
      * Applies the end of a match for player [myId] to [save]. [campaign] is the event being played
-     * (with its mode and tier) or null for other matches. Returns the new save and what was earned.
+     * (with its mode and tier) or null for other matches. Returns the new save and how it went.
      */
     fun apply(save: SaveData, r: Results, myId: String, campaign: Triple<CampaignEvent, String, Int>?): Pair<SaveData, Reward> {
-        val mine = r.rows.firstOrNull { it.id == myId } ?: return save to Reward(0, null, null)
+        val mine = r.rows.firstOrNull { it.id == myId } ?: return save to Reward(null, null)
         var s = save.copy(stats = save.stats.copy(matches = save.stats.matches + 1, wins = save.stats.wins + if (mine.place == 1) 1 else 0, shatters = save.stats.shatters + mine.kills))
-        var credits: Int; var msg: String? = null; var ok: Boolean? = null; var firstClear = false
+        var msg: String? = null; var ok: Boolean? = null; var firstClear = false
         if (campaign != null) {
             val (e, mode, tier) = campaign
             ok = cleared(e, r.race, mine, r.rows)
-            credits = 0
             if (ok) {
                 val first = !s.cleared(mode, e.id)
                 firstClear = first
-                credits = if (first) e.credits else Math.round(e.credits * 0.3).toInt()
                 val camp = s.campaign.toMutableMap(); camp[mode] = (camp[mode] ?: emptyMap()) + (e.id to minOf(mine.place, camp[mode]?.get(e.id) ?: 99))
                 s = s.copy(campaign = camp)
                 val t = Campaign.forMode(mode).tiers[tier]
-                if (first && t.events.all { s.cleared(mode, it.id) } && t.reward !in s.rewards) {
-                    s = s.copy(rewards = s.rewards + t.reward); msg = Campaign.REWARD_TEXT[t.reward]
-                    credits += Campaign.REWARD_CREDITS[t.reward] ?: 0
-                }
+                if (first && t.events.all { s.cleared(mode, it.id) }) msg = "${t.name} cleared"
             }
         } else {
             // in a team match, your team winning counts as a win for you
-            val place = if (r.teamScores != null) (if (r.winningTeam == mine.team && mine.team != 0) 1 else 2) else mine.place
-            credits = 40 + mine.kills * 15 + when { place == 1 -> 60; place <= 3 -> 25; else -> 0 }
-            if (r.teamScores != null && place == 1 && mine.place != 1) s = s.copy(stats = s.stats.copy(wins = s.stats.wins + 1))
+            val won = if (r.teamScores != null) r.winningTeam == mine.team && mine.team != 0 else mine.place == 1
+            if (r.teamScores != null && won && mine.place != 1) s = s.copy(stats = s.stats.copy(wins = s.stats.wins + 1))
         }
-        s = s.copy(credits = s.credits + credits)
-        return s to Reward(credits, msg, ok, firstClear)
+        return s to Reward(msg, ok, firstClear)
     }
 }
