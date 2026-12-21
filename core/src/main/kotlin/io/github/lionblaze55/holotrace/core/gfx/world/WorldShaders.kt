@@ -55,7 +55,8 @@ void main() { vec3 c = vC.rgb; if (vC.a > 0.5) c = fog(c, length(uCam - vW)); fr
     const val FLOOR_FS = """
 in vec3 vW;
 uniform vec3 uTint, uHor, uCam; uniform float uTime, uR, uShrink, uOpaque;
-float ln(float u, float w) { float f = fract(u); return 1.0 - smoothstep(0.0, fwidth(u) * w, min(f, 1.0 - f)); }
+// a grid line w pixels wide; it fades out as its lines crowd together towards the horizon, before they can merge into a solid band
+float ln(float u, float w) { float fw = fwidth(u) * w; float f = fract(u); return (1.0 - smoothstep(0.0, fw, min(f, 1.0 - f))) * (1.0 - smoothstep(0.1, 0.3, fw)); }
 void main() {
   vec2 p = vW.xz; float dist = length(vW - uCam); float r = length(p);
   float fine = 0.0, major = 0.0;

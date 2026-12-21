@@ -124,7 +124,9 @@ jump onto has a ramp up to it, or a launch pad that throws you about 11 m into t
 any edge to drop back down.
 
 - **Ramps** are straight and steep (about 21°). Hit one at speed and you'll fly off the top onto the
-  deck. Their sides slope down too, so you can cut across the foot of one.
+  deck. Their sides slope down too, so you can cut across the foot of one, and ride into a side
+  higher up and it throws you up like a quarter-pipe: the steeper the bank and the more square-on
+  you hit it, the more you go up and the less you keep going forward.
 - **Diamonds** are four-sided jumps. Ride over one from any side and it throws you; ride across a
   face at an angle and you bank off it.
 - **Bridges** are decks you can ride under as well as over. Your wake stays on the level you laid it

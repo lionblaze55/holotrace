@@ -148,6 +148,31 @@ class Arena(
         return null
     }
 
+    /**
+     * If (x, z) is on a ramp's sloping side, for a rider at height [y] heading [heading]: how steep
+     * the ground is the way they're going (rise over run; negative going down or away from it).
+     * Not on a ramp's side: NaN.
+     */
+    fun bankSlope(x: Double, z: Double, y: Double, heading: Double): Double {
+        for (d in decks) {
+            if (d.kind != DeckKind.RAMP || !d.covers(x, z)) continue
+            if (d.layer > 0 && y < d.layer - REACH) continue
+            val across = if (d.alongX) z - d.z else x - d.x
+            val half = if (d.alongX) d.hz else d.hx
+            if (half - Math.abs(across) >= Deck.FLARE) continue
+            val len = if (d.alongX) d.hx else d.hz
+            val t = (((if (d.alongX) x - d.x else z - d.z) / len * d.dir) + 1) / 2
+            // how high the middle of the ramp is here, above where its side starts
+            val rise = (d.h - d.base) * d.profile(t)
+            // which way the rider is going: in across the side, and up along the ramp
+            val hx = Math.cos(heading); val hz = Math.sin(heading)
+            val inward = -Math.signum(across) * (if (d.alongX) hz else hx)
+            val up = d.dir * (if (d.alongX) hx else hz)
+            return rise / Deck.FLARE * inward + (d.h - d.base) / (2 * len) * up
+        }
+        return Double.NaN
+    }
+
     /** True if (x, z) is on a slope (a ramp or a diamond), where nobody should be put down. */
     fun onSlope(x: Double, z: Double): Boolean = decks.any { (it.kind == DeckKind.RAMP || it.kind == DeckKind.DIAMOND) && it.covers(x, z) }
 

@@ -177,6 +177,8 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
 
     /** The floor height under a cycle. */
     private val ground: (Cycle) -> Double = if (race) { c -> if (c.groundY.isNaN()) c.y else c.groundY } else { c -> arena!!.groundAt(c.x, c.z, c.y) }
+    /** In arenas, how steep a ramp's banked side is under a cycle the way it's heading (see stepMotion). */
+    private val bank: ((Cycle) -> Double)? = if (race) null else { c -> arena!!.bankSlope(c.x, c.z, c.y, c.h) }
 
     // ------------------------------------------------------------------ rounds
 
@@ -371,7 +373,7 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
             }
             c.px = c.x; c.pz = c.z; c.py = c.y; c.ph = c.h
             if (coast) { c.input.steer *= 0.3; c.input.boost = false; c.input.brake = false }
-            stepMotion(c, dt, race, this, ground)
+            stepMotion(c, dt, race, this, bank, ground)
             if (!race) underBridge(c)
             if (c.glanceT > 0) c.glanceT -= dt
             if (c.pushX != 0.0 || c.pushZ != 0.0) {

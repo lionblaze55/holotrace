@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.8.1
+
+- **Ramp sides throw you up.** Ride into the steep sloping side of a ramp and it launches you
+  upward at its angle, like a quarter-pipe, instead of crashing you. Hit a tall bank square-on and
+  most of your speed goes up (about 8 m high at most); a low bank or a glancing hit keeps more of
+  it going forward. Come down onto a bank from the air and you just land on it.
+- **Cleaner horizon.** The floor's grid lines fade out as they crowd together in the distance,
+  instead of stacking into a bright band that looked like a wake. Up close the floor is unchanged.
+
 ## 2.8.0
 
 - **Every arena redesigned** to be faster and more fun to ride:

@@ -7,6 +7,7 @@
 package io.github.lionblaze55.holotrace.core.sim
 
 import io.github.lionblaze55.holotrace.core.data.Arena
+import io.github.lionblaze55.holotrace.core.data.Deck
 import io.github.lionblaze55.holotrace.core.data.Arenas
 import io.github.lionblaze55.holotrace.core.data.DeckKind
 import io.github.lionblaze55.holotrace.core.data.Design
@@ -72,6 +73,47 @@ class LevelsTest {
                 assertTrue("${a.id} ramp $n at ${(frac * 100).toInt()}%: never got up to ${d.h} m (best ${"%.1f".format(top)})", top > d.h - 0.3)
             }
         }
+    }
+
+    @Test fun rampSidesThrowYouUp() {
+        val bad = ArrayList<String>()
+        for (a in Arenas.ALL) for ((n, d) in a.decks.withIndex()) {
+            if (d.kind != DeckKind.RAMP || d.lift > 0) continue
+            for (side in intArrayOf(-1, 1)) {
+                val (g, r) = game(a.id)
+                // two thirds of the way up, ride square into its side, flat out
+                val len = if (d.alongX) d.hx else d.hz; val half = if (d.alongX) d.hz else d.hx
+                val along = (2 * 0.66 - 1) * len * d.dir
+                val hereH = d.heightAt(if (d.alongX) d.x + along else d.x, if (d.alongX) d.z else d.z + along)
+                // a low side (under 2.5 m) you just ride up and over
+                if (hereH - d.base < 2.5) continue
+                val ang = if (d.alongX) (if (side > 0) -Math.PI / 2 else Math.PI / 2) else (if (side > 0) Math.PI else 0.0)
+                var run = 20.0
+                fun sp(q: Double) = if (d.alongX) (d.x + along) to (d.z + side * (half + q)) else (d.x + side * (half + q)) to (d.z + along)
+                fun clear(rr: Double) = (0..rr.toInt()).all { k -> val (x, z) = sp(rr - k); pointInPoly(x, z, a.boundary, 0.97) && Math.abs(a.groundAt(x, z, d.base + 0.1) - d.base) < 0.05 }
+                while (run > 6 && !clear(run)) run -= 1
+                if (!clear(run)) continue
+                val (sx, sz) = sp(run)
+                place(r, sx, sz, ang, d.base)
+                var maxY = 0.0; var launched = false; var vAfter = 99.0
+                // flat out until it leaves the ground, then let it fly and come down on its own
+                for (k in 0 until 200) {
+                    if (!launched) r.v = r.stats.vmax
+                    r.input.steer = 0.0; r.input.boost = false; r.input.brake = false
+                    g.step(); g.drainEvents(); if (!r.alive) break
+                    maxY = maxOf(maxY, r.y)
+                    if (r.air && !launched) { launched = true; vAfter = r.v }
+                    if (launched && !r.air) break
+                }
+                val what = "${a.id} ramp $n side $side (${"%.1f".format(hereH)} m up there)"
+                if (!r.alive) bad += "$what: crashed"
+                else if (!launched || maxY < hereH + 1.5) bad += "$what: wasn't thrown up (top ${"%.1f".format(maxY)})"
+                // the steeper the bank, the less forward speed you keep
+                else if (vAfter > r.stats.vmax * 1.02 * Math.cos(Math.atan((hereH - d.base) / Deck.FLARE)) + 1) bad += "$what: kept too much forward speed (${"%.0f".format(vAfter)})"
+            }
+        }
+        bad.forEach(::println)
+        assertTrue("${bad.size} ramp sides went wrong", bad.isEmpty())
     }
 
     @Test fun diamondsThrowYouFromEverySide() {

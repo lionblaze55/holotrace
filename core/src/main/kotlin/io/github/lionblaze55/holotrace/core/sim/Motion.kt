@@ -12,6 +12,7 @@ import io.github.lionblaze55.holotrace.core.util.clamp
 import io.github.lionblaze55.holotrace.core.util.wrapAng
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.atan
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.min
@@ -32,6 +33,10 @@ object Physics {
     const val RAMP_V = 19.7
     /** The tallest step a cycle rides up without crashing (arena decks). */
     const val STEP_UP = 0.6
+    /** The most upward speed a ramp's banked side gives you, m/s: about 8 m up. */
+    const val BANK_VY = 22.0
+    /** The least forward speed you keep going up a banked side, m/s. */
+    const val BANK_KEEP = 8.0
     /** A new wake segment is laid every this many metres. */
     const val SEG_LEN = 1.6
 
@@ -169,7 +174,24 @@ interface MotionHost {
  * @param host the match, for wake segments, events and items; null when predicting.
  * @param ground the floor height under the cycle.
  */
-fun stepMotion(c: Cycle, dt: Double, race: Boolean, host: MotionHost?, ground: (Cycle) -> Double) {
+/**
+ * Rode, or came down, into a ramp's steep sloping side, [slope] steep the way it's going: like a
+ * quarter-pipe it throws the cycle up at that angle. The steeper the bank and the more square-on
+ * the hit, the more of its speed goes upward and the less stays forward.
+ */
+private fun bankLaunch(c: Cycle, g: Double, slope: Double, host: MotionHost?, quiet: Boolean = false) {
+    val th = atan(slope)
+    c.y = g; c.air = true; c.airT = 0.0; c.gvy = 0.0
+    c.vy = maxOf(c.vy, min(c.v * sin(th), Physics.BANK_VY))
+    c.v = maxOf(c.v * cos(th), Physics.BANK_KEEP)
+    if (!quiet) host?.emit(GameEvent.Jump(c.id))
+}
+
+/**
+ * One tick of a cycle's riding. [ground] gives the floor height under it; [bank], in arenas, how
+ * steep a ramp's side is under it the way it's heading (NaN when it isn't on one).
+ */
+fun stepMotion(c: Cycle, dt: Double, race: Boolean, host: MotionHost?, bank: ((Cycle) -> Double)? = null, ground: (Cycle) -> Double) {
     val st = c.stats; val inp = c.input
     c.steer += (clamp(inp.steer, -1.0, 1.0) - c.steer) * min(1.0, dt * 11)
 
@@ -228,13 +250,23 @@ fun stepMotion(c: Cycle, dt: Double, race: Boolean, host: MotionHost?, ground: (
     if (c.air) {
         c.vy -= Physics.GRAV * dt; c.y += c.vy * dt; c.airT += dt
         if (c.y <= g) {
-            if (g - c.y > (if (race) 2.2 else 0.95)) c.ledge = true
-            c.y = g; c.air = false; c.vy = 0.0; c.gvy = 0.0
-            if (c.airT > 0.2) { host?.emit(GameEvent.Land(c.id)); if (race) c.v *= 1 - Physics.LAND_LOSS }
+            val s = bank?.invoke(c) ?: Double.NaN
+            // flying into a ramp's banked side, or still going up one, carries you on up it; coming
+            // down onto one, you land on it
+            if (s > 0.3 && (c.vy > 0 || g - c.y > 0.95)) bankLaunch(c, g, s, host, quiet = c.airT < 0.3)
+            // still going up (off the top of a bank, say): the ground lifts you and you fly on
+            else if (!race && c.vy > 0 && g - c.y < 0.95) c.y = g
+            else {
+                if (s.isNaN() && g - c.y > (if (race) 2.2 else 0.95)) c.ledge = true
+                c.y = g; c.air = false; c.vy = 0.0; c.gvy = 0.0
+                if (c.airT > 0.2) { host?.emit(GameEvent.Land(c.id)); if (race) c.v *= 1 - Physics.LAND_LOSS }
+            }
         }
     } else {
         val d = g - c.y
-        if (d > Physics.STEP_UP && !race) c.ledge = true
+        val s = if (d > Physics.STEP_UP && !race) bank?.invoke(c) ?: Double.NaN else Double.NaN
+        if (s > 0.3) bankLaunch(c, g, s, host)
+        else if (d > Physics.STEP_UP && !race) c.ledge = true
         else if (race) { if (d < -0.35) { c.air = true; c.vy = 0.0; c.airT = 0.0 } else c.y = g }
         else {
             // On a deck, the bike keeps the upward speed the ground was giving it: if the ground
