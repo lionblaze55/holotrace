@@ -18,7 +18,7 @@ and be the last one riding.
   that was never meant for them, with allies, rivals and a champion at the top.
 - **Multiplayer** for up to eight: room codes over the internet, or the same Wi-Fi with no internet
   at all. Fill the room with bots and set each one's difficulty. Play free-for-all or Red against Blue.
-- **Seventeen arenas and ten skyways**, small to large, many with levels to climb and drop from.
+- **Eighteen arenas and ten skyways**, small to large: bridges to ride over and under, steep ramps, diamond jumps and levels to drop from.
 - **Map vote:** pick small, medium or large maps (or all of them) and everyone votes before the match.
 - **Garage:** four cycles, bodies, paint and rider gear. Share designs as text.
 - **Made for budget phones:** a native OpenGL ES renderer that keeps a steady frame rate on phones

@@ -176,7 +176,7 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
     fun skipIntro() { if (phase == Phase.INTRO) phaseT = minOf(phaseT, MatchConfig.REZ_SECONDS) }
 
     /** The floor height under a cycle. */
-    private val ground: (Cycle) -> Double = if (race) { c -> if (c.groundY.isNaN()) c.y else c.groundY } else { c -> arena!!.groundAt(c.x, c.z) }
+    private val ground: (Cycle) -> Double = if (race) { c -> if (c.groundY.isNaN()) c.y else c.groundY } else { c -> arena!!.groundAt(c.x, c.z, c.y) }
 
     // ------------------------------------------------------------------ rounds
 
@@ -193,7 +193,7 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
             if (!race) {
                 // spread round a circle facing along it, pulled in if that lands outside the deck or on an obstacle
                 val a = arena!!
-                var ang = i.toDouble() / n * TAU + 0.3; val r = a.radius * 0.5
+                var ang = i.toDouble() / n * TAU + 0.3; val r = if (a.spawnR > 0) a.spawnR else a.radius * 0.5
                 var x = cos(ang) * r; var z = sin(ang) * r
                 // not on or right beside a raised deck (you'd ride straight into its side), not in a pad
                 fun clear(x: Double, z: Double) = (-1..1).all { u -> (-1..1).all { w -> a.groundAt(x + u * 8.0, z + w * 8.0) == 0.0 } } &&
@@ -344,6 +344,16 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
         onHit(c, "gate", ledge = false)
     }
 
+    /**
+     * Bridges: riding or flying into a bridge's side is like riding into any raised deck (see
+     * ledgeHit); jumping up into one from underneath, your head meets it and you drop back.
+     */
+    private fun underBridge(c: Cycle) {
+        val d = arena!!.slabAt(c.x, c.z, c.y) ?: return
+        if (!d.covers(c.px, c.pz)) c.ledge = true
+        else { c.y = d.bottom - Arena.CLEAR; if (c.vy > 0) c.vy = 0.0 }
+    }
+
     private fun slipstreams() { for (c in cycles) c.draft = Physics.slipDepth(c, cycles) }
 
     /** Distance covered in a race, counting laps. */
@@ -362,6 +372,7 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
             c.px = c.x; c.pz = c.z; c.py = c.y; c.ph = c.h
             if (coast) { c.input.steer *= 0.3; c.input.boost = false; c.input.brake = false }
             stepMotion(c, dt, race, this, ground)
+            if (!race) underBridge(c)
             if (c.glanceT > 0) c.glanceT -= dt
             if (c.pushX != 0.0 || c.pushZ != 0.0) {
                 val f = 1 - exp(-dt / 0.1)
@@ -436,7 +447,7 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
         val a = arena!!; var bx = 0.0; var bz = 0.0; var best = -1.0
         for (k in 0 until 40) {
             val ang = rng.next() * TAU; val r = sqrt(rng.next()) * a.radius * 0.8; val x = cos(ang) * r; val z = sin(ang) * r
-            if (!pointInPoly(x, z, a.boundary, 0.85) || a.obstacles.any { it.contains(x, z, 7.0) }) continue
+            if (!pointInPoly(x, z, a.boundary, 0.85) || a.obstacles.any { it.contains(x, z, 7.0) } || a.onSlope(x, z)) continue
             if (grid.query(x - 9, z - 9, x + 9, z + 9) { true }) continue
             var d = 1e9
             for (o in cycles) if (o !== c && o.alive) d = min(d, (o.x - x) * (o.x - x) + (o.z - z) * (o.z - z))

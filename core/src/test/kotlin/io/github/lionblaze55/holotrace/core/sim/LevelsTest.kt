@@ -1,9 +1,12 @@
 /*
- * Getting around multi-level decks: the Oval's diamond throws you into the air at speed, launch
- * pads throw you high enough to reach the tallest decks, and every raised deck can be reached.
+ * Getting around multi-level decks: every ramp can be ridden up onto its deck, every diamond
+ * throws you from all four sides, every bridge can be ridden under and its jumps don't reach its
+ * underside, launch pads throw you high enough to reach the tallest decks, and every raised deck
+ * can be reached.
  */
 package io.github.lionblaze55.holotrace.core.sim
 
+import io.github.lionblaze55.holotrace.core.data.Arena
 import io.github.lionblaze55.holotrace.core.data.Arenas
 import io.github.lionblaze55.holotrace.core.data.DeckKind
 import io.github.lionblaze55.holotrace.core.data.Design
@@ -40,6 +43,85 @@ class LevelsTest {
         println("over the diamond: top ${"%.2f".format(maxY)} m, ${airborne} ticks in the air; alive ${r.alive}")
         assertTrue(r.alive)
         assertTrue("it should throw you into the air", airborne > 10 && maxY > d.h + 0.3)
+    }
+
+    /** Rides [r] straight on at [frac] of top speed for [ticks], with nothing else steering it. */
+    private fun ride(g: Game, r: Cycle, frac: Double, ticks: Int, each: () -> Unit = {}) {
+        repeat(ticks) { r.v = r.stats.vmax * frac; r.input.steer = 0.0; r.input.boost = false; r.input.brake = false; g.step(); g.drainEvents(); if (!r.alive) return; each() }
+    }
+
+    @Test fun everyRampTakesYouUp() {
+        for (a in Arenas.ALL) for ((n, d) in a.decks.withIndex()) {
+            if (d.kind != DeckKind.RAMP || d.kick) continue
+            for (frac in doubleArrayOf(0.6, 1.0)) {
+                val (g, r) = game(a.id)
+                // start up to 25 m short of its foot (on the level it starts from), heading up it along its middle
+                val h = if (d.alongX) (if (d.dir > 0) 0.0 else Math.PI) else (if (d.dir > 0) Math.PI / 2 else -Math.PI / 2)
+                val len = if (d.alongX) d.hx else d.hz
+                var run = 25.0
+                fun sx() = if (d.alongX) d.x - d.dir * (len + run) else d.x
+                fun sz() = if (d.alongX) d.z else d.z - d.dir * (len + run)
+                while (run > 3 && Math.abs(a.groundAt(sx(), sz(), d.base + 0.1) - d.base) > 0.05) run -= 1
+                val fx = sx(); val fz = sz()
+                place(r, fx, fz, h, a.groundAt(fx, fz, d.base + 0.1))
+                // until it's well past the top
+                val ticks = ((len * 2 + 40) / (r.stats.vmax * frac) * 60).toInt()
+                var top = 0.0
+                ride(g, r, frac, ticks) { if (!r.air) top = maxOf(top, r.y) }
+                assertTrue("${a.id} ramp $n at ${(frac * 100).toInt()}%: crashed riding up it", r.alive)
+                assertTrue("${a.id} ramp $n at ${(frac * 100).toInt()}%: never got up to ${d.h} m (best ${"%.1f".format(top)})", top > d.h - 0.3)
+            }
+        }
+    }
+
+    @Test fun diamondsThrowYouFromEverySide() {
+        val bad = ArrayList<String>()
+        for (a in Arenas.ALL) for ((n, d) in a.decks.withIndex()) {
+            if (d.kind != DeckKind.DIAMOND) continue
+            for (side in 0 until 4) {
+                val (g, r) = game(a.id)
+                val ang = side * Math.PI / 2
+                // up to 22 m of run-up on the level it sits on
+                var reach = (if (side % 2 == 0) d.hx else d.hz) + 22
+                val foot = if (side % 2 == 0) d.hx else d.hz
+                fun clear(rr: Double) = (0..(rr - foot).toInt()).all { k -> val q = rr - k; val x = d.x - cos(ang) * q; val z = d.z - sin(ang) * q
+                    pointInPoly(x, z, a.boundary, 0.97) && Math.abs(a.groundAt(x, z, d.base + 0.1) - d.base) < 0.05 }
+                while (reach > foot + 6 && !clear(reach)) reach -= 1
+                val sx = d.x - cos(ang) * reach; val sz = d.z - sin(ang) * reach
+                place(r, sx, sz, ang, a.groundAt(sx, sz, d.base + 0.1))
+                var air = 0; var maxY = 0.0
+                ride(g, r, 1.0, ((reach * 2) / r.stats.vmax * 60).toInt()) { if (r.air) air++; maxY = maxOf(maxY, r.y) }
+                if (!r.alive) bad += "${a.id} diamond $n (${"%.0f".format(d.x)}, ${"%.0f".format(d.z)}) from side $side: crashed at (${"%.0f".format(r.x)}, ${"%.0f".format(r.z)}) ${"%.1f".format(r.y)} m up" +
+                    (if (!pointInPoly(r.x, r.z, a.boundary)) ", off the edge" else "")
+                else if (air <= 15 || maxY <= d.h + 1) bad += "${a.id} diamond $n side $side: no air (${air} ticks, top ${"%.1f".format(maxY)})"
+            }
+        }
+        bad.forEach(::println)
+        assertTrue("${bad.size} diamond runs went wrong", bad.isEmpty())
+    }
+
+    @Test fun bridgesCanBeRiddenUnderAndJumpsBelowClearThem() {
+        for (a in Arenas.ALL) for ((n, d) in a.decks.withIndex()) {
+            if (d.slab <= 0) continue
+            // straight across beneath it the short way, through its middle, flat out
+            val (g, r) = game(a.id)
+            val across = d.hx > d.hz
+            val reach = (if (across) d.hz else d.hx) + 20
+            val sx = if (across) d.x else d.x - reach; val sz = if (across) d.z - reach else d.z
+            // pick a line clear of the jumps under it
+            var off = 0.0
+            while (a.decks.any { it.kind == DeckKind.DIAMOND && it.covers(if (across) sx + off else sx, if (across) d.z else d.z + off) } && off < 200) off += 7
+            place(r, if (across) sx + off else sx, if (across) sz else sz + off, if (across) Math.PI / 2 else 0.0, 0.0)
+            var maxY = 0.0
+            ride(g, r, 1.0, ((reach * 2) / r.stats.vmax * 60).toInt()) { maxY = maxOf(maxY, r.y) }
+            assertTrue("${a.id} bridge $n: crashed riding under it", r.alive)
+            assertTrue("${a.id} bridge $n: got lifted onto it", maxY < 1)
+            // the highest anyone can be thrown off a jump under it stays clear of its underside
+            for (j in a.decks) if (j.kind == DeckKind.DIAMOND && j.layer == 0.0 && d.covers(j.x, j.z)) {
+                val apex = j.h + 20.0 * 20.0 / (2 * Physics.GRAV)
+                assertTrue("${a.id}: a jump under bridge $n throws you into it (${"%.1f".format(apex)} m against ${d.bottom})", apex + Arena.CLEAR < d.bottom)
+            }
+        }
     }
 
     @Test fun padsReachTheSpireTop() {

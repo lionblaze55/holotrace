@@ -165,7 +165,7 @@ class Renderer(private val gl: Gl, var quality: Quality) {
         when (e) {
             is GameEvent.Shatter -> {
                 val x = e.x.toFloat(); val z = e.z.toFloat(); val y = e.y.toFloat(); val c = viewColour(e.id)
-                val gy = s.arena?.groundAt(e.x, e.z)?.toFloat() ?: y
+                val gy = s.arena?.groundAt(e.x, e.z, e.y)?.toFloat() ?: y
                 views[e.id]?.let { derez(it, e, min(gy, y), c) }
                 val hx = cos(e.h).toFloat(); val hz = sin(e.h).toFloat()
                 fx.burst(x, y + 0.6f, z, Col(1f, 1f, 1f), 22, 22f, 0.45f, 0f, 0f, 0.5f)
@@ -246,6 +246,9 @@ class Renderer(private val gl: Gl, var quality: Quality) {
         return Triple(pts.toFloatArray(), cols.toFloatArray(), lights.toBooleanArray())
     }
 
+    /** Holds the camera still at (x, y, z) looking at the last three, for screenshots of a whole venue. */
+    var fixedCamera: FloatArray? = null
+
     /** Shakes the camera. */
     fun shake(a: Float) = camera.shake(a)
 
@@ -275,6 +278,7 @@ class Renderer(private val gl: Gl, var quality: Quality) {
         }
         fx.update(dt, glows)
         camera.update(s, localId, dt, cameraOpts, v.venue.bounds, fx = fx)
+        fixedCamera?.let { fc -> for (i in 0..2) { camera.pos[i] = fc[i]; camera.look[i] = fc[i + 3] }; camera.fov = 55f }
         camera.apply(f, w, h)
         collectTags(s, localId)
         drawScene(s, w, h)
@@ -332,7 +336,7 @@ class Renderer(private val gl: Gl, var quality: Quality) {
                 }
                 vw.anim.step(c.steer.toFloat(), c.v.toFloat(), c.jumpT > 0, c.vy.toFloat(), bst, dt, time)
                 vw.pose.set(x, y, z, hd, vw.scale, vw.stretch, vw.anim, vw.gpu.model)
-                val gy = if (s.race) (if (c.groundY.isNaN()) y else c.groundY.toFloat()) else (s.arena?.groundAt(c.rx, c.rz)?.toFloat() ?: 0f)
+                val gy = if (s.race) (if (c.groundY.isNaN()) y else c.groundY.toFloat()) else (s.arena?.groundAt(c.rx, c.rz, c.ry)?.toFloat() ?: 0f)
                 vw.shadowY = 0.04f - (y - gy); vw.shadowAlpha = if (c.jumpT > 0) 0.3f else 0.75f; vw.shadowScale = if (c.jumpT > 0) 1.3f else 1f
                 vw.shield = c.shield; if (c.shield) vw.shieldRot += dt * 1.5f
                 // the slipstream bubble, worked out here so it shows on every phone in a room too

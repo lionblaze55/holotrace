@@ -39,7 +39,7 @@ internal fun Game.probe(c: Cycle, steer: Double, horizon: Double, dtStep: Double
             if (!pointInPoly(nx, nz, a.boundary, shrink * 0.985)) return Probe(t - dtStep, h, x, z, penalty)
             for (o in a.obstacles) if (o.contains(nx, nz, 2.5)) return Probe(t - dtStep, h, x, z, penalty)
             if (a.decks.isNotEmpty()) {
-                val g = a.groundAt(nx, nz)
+                val g = a.groundAt(nx, nz, yy)
                 if (g - yy > Physics.STEP_UP && !c.air) return Probe(t - dtStep, h, x, z, penalty)
                 if (!c.air) yy = g
             }

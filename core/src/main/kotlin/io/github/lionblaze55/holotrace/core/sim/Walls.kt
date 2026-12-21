@@ -126,10 +126,15 @@ internal fun Game.obstacleHit(c: Cycle, o: io.github.lionblaze55.holotrace.core.
 internal fun Game.ledgeHit(c: Cycle): Hit? {
     val a = arena ?: return null
     for (d in a.decks) {
-        val h = d.heightAt(c.x, c.z)
-        if (h < 0 || h - c.py <= Physics.STEP_UP || d.heightAt(c.px, c.pz) >= 0) continue
+        if (!d.covers(c.x, c.z) || d.covers(c.px, c.pz)) continue
+        // a bridge's side if you were level with its slab; otherwise any deck too tall to step up onto
+        val into = if (d.slab > 0) c.py < d.h - Arena.REACH && c.py + Arena.CLEAR > d.bottom
+        else (d.layer == 0.0 || c.py >= d.layer - Arena.REACH) && d.heightAt(c.x, c.z) - c.py > Physics.STEP_UP
+        if (!into) continue
         if (d.kind == io.github.lionblaze55.holotrace.core.data.DeckKind.CIRCLE) {
             var nx = c.px - d.x; var nz = c.pz - d.z; val l = hypot(nx, nz).coerceAtLeast(1e-6); nx /= l; nz /= l
+            // a ring's inner edge faces the middle
+            if (d.rIn > 0 && l < d.rIn) return Hit("wall", -nx, -nz, d.x + nx * d.rIn, d.z + nz * d.rIn)
             return Hit("wall", nx, nz, d.x + nx * d.r, d.z + nz * d.r)
         }
         val dx = c.px - d.x; val dz = c.pz - d.z
@@ -177,7 +182,7 @@ internal fun Game.glance(c: Cycle, hit: Hit): Boolean {
     else { c.x = hit.px + hit.nx * 0.45; c.z = hit.pz + hit.nz * 0.45 }
     if (c.x.isNaN() || c.z.isNaN()) { c.x = c.px; c.z = c.pz }
     // on its old level again (riding into a raised deck had lifted it onto it)
-    if (!race && !c.air) { c.y = arena!!.groundAt(c.x, c.z); c.gy = c.y }
+    if (!race && !c.air) { c.y = arena!!.groundAt(c.x, c.z, c.py); c.gy = c.y }
     bounce(c, hit.nx, hit.nz, hit.by, hit.px, hit.pz, sev, (c.v * 0.12).coerceIn(2.5, 8.0))
     return true
 }

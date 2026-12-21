@@ -52,6 +52,8 @@ fun main(args: Array<String>) {
                 }
                 "glance" -> glance(r, parts.getOrElse(1) { "8" }.toDouble(), parts.getOrElse(2) { "0.9" }.toDouble(), w, h)
                 "arena", "race", "intro" -> match(r, parts[0], parts.getOrElse(1) { "" }, parts.getOrElse(2) { "6" }.toDouble(), w, h)
+                // view:<arena>:<bearing deg>:<elevation deg>:<distance, x the arena's size>[:<seconds of play>]
+                "view" -> view(r, parts[1], parts.getOrElse(2) { "35" }.toDouble(), parts.getOrElse(3) { "35" }.toDouble(), parts.getOrElse(4) { "1.1" }.toDouble(), parts.getOrElse(5) { "6" }.toDouble(), w, h)
                 "slip" -> slip(r, parts.getOrElse(1) { "sunfall" }, parts.getOrElse(2) { "0" }.toInt(), w, h)
                 else -> error("unknown shot $shot")
             }
@@ -88,6 +90,22 @@ private fun match(r: Renderer, kind: String, map: String, seconds: Double, w: In
     }
     g.interpolate(1.0)
     r.frame(g, "b0", 1 / 60f, w, h)
+}
+
+/** An arena from a fixed point, [bearing] degrees round and [elev] up, [dist] times its radius away, after [seconds] of bots riding it. */
+private fun view(r: Renderer, map: String, bearing: Double, elev: Double, dist: Double, seconds: Double, w: Int, h: Int) {
+    val g = Game(MatchConfig(Mode.ARENA, map, riders(6), introSeconds = 0.0, dm = true))
+    r.setVenue(g)
+    val a = g.arena!!; val R = a.radius * dist
+    val b = Math.toRadians(bearing); val e = Math.toRadians(elev)
+    r.fixedCamera = floatArrayOf((kotlin.math.cos(b) * kotlin.math.cos(e) * R).toFloat(), (kotlin.math.sin(e) * R).toFloat(), (kotlin.math.sin(b) * kotlin.math.cos(e) * R).toFloat(), 0f, 0f, 0f)
+    val ticks = (seconds * 60).toInt()
+    for (i in 0 until ticks) {
+        g.step()
+        for (ev in g.drainEvents()) r.onEvent(ev, g)
+        if (i % 6 == 0 || i > ticks - 4) { g.interpolate(1.0); r.frame(g, "b0", if (i > ticks - 4) 1 / 60f else 6 / 60f, w, h) }
+    }
+    r.fixedCamera = null
 }
 
 /**

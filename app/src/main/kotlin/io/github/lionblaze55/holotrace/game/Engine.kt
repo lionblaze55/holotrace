@@ -17,8 +17,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import io.github.lionblaze55.holotrace.audio.AudioOut
-import io.github.lionblaze55.holotrace.core.data.Arenas
-import io.github.lionblaze55.holotrace.core.data.DeckKind
+import io.github.lionblaze55.holotrace.core.data.mapShapes
 import io.github.lionblaze55.holotrace.core.data.Design
 import io.github.lionblaze55.holotrace.core.data.Paints
 import io.github.lionblaze55.holotrace.core.data.Pickups
@@ -423,16 +422,7 @@ class Engine(private val audio: AudioOut, private val haptics: Haptics, private 
         val b = if (a != null) {
             val r = a.radius * 1.08; val k = 0.5 / r; val sh = s.shrink
             val outline = FloatArray(a.boundary.size * 2) { i -> val p = a.boundary[i / 2]; ((if (i % 2 == 0) p.x * sh else p.z * sh) * k + 0.5).toFloat() }
-            val shapes = ArrayList<Float>()
-            fun put(kind: Int, x: Double, z: Double, w: Double, h: Double) { shapes += kind.toFloat(); shapes += (x * k + 0.5).toFloat(); shapes += (z * k + 0.5).toFloat(); shapes += (w * k).toFloat(); shapes += (h * k).toFloat() }
-            for (d in Arenas.byId(a.id).decks) when (d.kind) {
-                DeckKind.CIRCLE -> put(1, d.x, d.z, d.r * 2, d.r * 2)
-                DeckKind.RAMP -> put(2, d.x, d.z, d.hx * 2, d.hz * 2)
-                DeckKind.BOX -> put(3, d.x, d.z, d.hx * 2, d.hz * 2)
-                DeckKind.DIAMOND -> put(6, d.x, d.z, d.hx * 2, d.hz * 2)
-            }
-            for (o in a.obstacles) if (o.circle) put(5, o.x, o.z, o.r * 2, o.r * 2) else put(4, o.x, o.z, o.hx * 2, o.hz * 2)
-            MapBase(key, outline, shapes.toFloatArray(), 0.0, 0.0, k)
+            MapBase(key, outline, a.mapShapes(k), 0.0, 0.0, k)
         } else {
             val t = tr!!
             var minx = 1e9; var maxx = -1e9; var minz = 1e9; var maxz = -1e9

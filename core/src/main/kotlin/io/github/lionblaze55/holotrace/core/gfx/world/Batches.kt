@@ -13,6 +13,8 @@ class FloatList(cap: Int = 1024) {
     var size = 0; private set
     fun add(v: Float) { if (size == a.size) a = a.copyOf(a.size * 2); a[size++] = v }
     fun add(x: Float, y: Float, z: Float) { add(x); add(y); add(z) }
+    /** Adds a point given as (x, y, z). */
+    fun addP(p: FloatArray) { add(p[0], p[1], p[2]) }
     fun toArray(): FloatArray = a.copyOf(size)
     fun clear() { size = 0 }
 }

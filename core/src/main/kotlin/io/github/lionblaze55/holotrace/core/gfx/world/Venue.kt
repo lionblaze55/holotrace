@@ -8,6 +8,7 @@
 package io.github.lionblaze55.holotrace.core.gfx.world
 
 import io.github.lionblaze55.holotrace.core.data.Arena
+import io.github.lionblaze55.holotrace.core.data.Deck
 import io.github.lionblaze55.holotrace.core.data.DeckKind
 import io.github.lionblaze55.holotrace.core.gfx.Blend
 import io.github.lionblaze55.holotrace.core.gfx.Cull
@@ -27,6 +28,7 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /** Which shader draws a [Part]. */
 enum class PartKind { LIT, FLAT, LINES, FLOOR, BARRIER, STADIUM, BEAM, LAUNCH, BOOST, ROAD, CITY }
@@ -81,13 +83,14 @@ object VenueBuilder {
     }
 
     /** A vertical band along a closed outline, from height [y0] to [y1]; u is distance along it, v 0 at the foot and 1 on top. */
-    private fun ribbon(poly: List<Pair<Float, Float>>, y0: Float, y1: Float, into: UvBatch, scale: Float = 1f) {
+    private fun ribbon(poly: List<Pair<Float, Float>>, y0: Float, y1: Float, into: UvBatch, scale: Float = 1f, lift: ((Float, Float) -> Float)? = null) {
         var acc = 0f
         for (i in poly.indices) {
             val (ax0, az0) = poly[i]; val (bx0, bz0) = poly[(i + 1) % poly.size]
             val ax = ax0 * scale; val az = az0 * scale; val bx = bx0 * scale; val bz = bz0 * scale
             val l = hypot(bx - ax, bz - az)
-            into.quad(v(ax, y0, az), v(bx, y0, bz), v(bx, y1, bz), v(ax, y1, az), floatArrayOf(acc, 0f), floatArrayOf(acc + l, 0f), floatArrayOf(acc + l, 1f), floatArrayOf(acc, 1f))
+            val la = lift?.invoke(ax, az) ?: 0f; val lb = lift?.invoke(bx, bz) ?: 0f
+            into.quad(v(ax, y0 + la, az), v(bx, y0 + lb, bz), v(bx, y1 + lb, bz), v(ax, y1 + la, az), floatArrayOf(acc, 0f), floatArrayOf(acc + l, 0f), floatArrayOf(acc + l, 1f), floatArrayOf(acc, 1f))
             acc += l
         }
     }
@@ -136,7 +139,8 @@ object VenueBuilder {
         k.glow(0f, -30f, 0f, R * 3f, tint, 0.2f)
 
         // the energy barrier round the edge (closes in when the arena shrinks)
-        val wall = UvBatch(); ribbon(poly, 0f, 5f, wall)
+        // it stands on whatever deck runs along the edge (a raised rim lifts it)
+        val wall = UvBatch(); ribbon(poly, 0f, 5f, wall) { x, z -> a.groundAt(x * 0.995, z * 0.995).toFloat() }
         k.parts += Part(PartKind.BARRIER, wall.v.toArray(), State(Blend.ADD, depthWrite = false), order = 2, transparent = true, tint = tint, shrinks = true)
 
         // obstacles: dark glass monoliths with lit edges. A pillar's base is drawn with enough sides
@@ -151,43 +155,34 @@ object VenueBuilder {
             k.lines.addPositions(edges(g), tint * 1.6f)
         }
 
-        // raised decks and ramps; their tops share the floor's look
+        // raised decks, bridges, ramps and diamonds; their tops share the floor's look
         val deckC = Col.hex(0x0c1a34); val deckE = tint * 0.05f
         for (d in a.decks) {
             val dx = d.x.toFloat(); val dz = d.z.toFloat(); val h = d.h.toFloat()
-            if (d.kind == DeckKind.DIAMOND) {
-                // a low mound: a flat diamond top joined to the diamond outline on the floor by four slopes
-                val hx = d.hx.toFloat(); val hz = d.hz.toFloat(); val f = d.base.toFloat()
-                val o = listOf(v(dx + hx, 0.02f, dz), v(dx, 0.02f, dz + hz), v(dx - hx, 0.02f, dz), v(dx, 0.02f, dz - hz))
-                val t = listOf(v(dx + hx * f, h, dz), v(dx, h, dz + hz * f), v(dx - hx * f, h, dz), v(dx, h, dz - hz * f))
-                val tris = FloatList()
-                fun tri(a: FloatArray, b: FloatArray, c: FloatArray) { tris.add(a[0], a[1], a[2]); tris.add(b[0], b[1], b[2]); tris.add(c[0], c[1], c[2]) }
-                tri(t[0], t[2], t[1]); tri(t[0], t[3], t[2])
-                for (i in 0 until 4) { val j = (i + 1) % 4; tri(o[i], t[i], t[j]); tri(o[i], t[j], o[j]) }   // wound to face up, like the deck tops
-                floorParts += tris.toArray()
-                // lit edges along the top and down the four ridges
-                for (i in 0 until 4) { val j = (i + 1) % 4; k.lines.addPositions(floatArrayOf(*t[i], *t[j], *o[i], *t[i]), tint * 1.6f) }
-                continue
-            }
-            if (d.kind == DeckKind.CIRCLE) {
-                val r = d.r.toFloat()
-                val g = Prims.cylinder(r, r, h, 40).translate(dx, h / 2, dz).flatten()
-                k.lit().add(g, deckC, deckE); k.lines.addPositions(edges(g, 20f), tint * 1.5f)
-                val top = Prims.circle(r, 40).rotateX((-PI / 2).toFloat()).translate(dx, h + 0.03f, dz)
-                floorParts += top.pos
-            } else {
-                val hx = d.hx.toFloat(); val hz = d.hz.toFloat(); val base = d.base.toFloat()
-                fun hAt(x: Float, z: Float): Float = if (d.kind == DeckKind.RAMP) base + (h - base) * ((((if (d.alongX) x / hx else z / hz) * d.dir) + 1) / 2) else h
-                val g = Prims.box(hx * 2, 1f, hz * 2)
-                for (i in 0 until g.count) { val y = g.pos[i * 3 + 1]; g.pos[i * 3 + 1] = if (y > 0) hAt(g.pos[i * 3], g.pos[i * 3 + 2]) else 0f }
-                g.translate(dx, 0f, dz).flatten()
-                k.lit().add(g, deckC, deckE); k.lines.addPositions(edges(g, 20f), tint * 1.5f)
-                val c = listOf(-hx to -hz, hx to -hz, hx to hz, -hx to hz).map { (x, z) -> v(dx + x, hAt(x, z) + 0.03f, dz + z) }
-                floorParts += floatArrayOf(*c[0], *c[2], *c[1], *c[0], *c[3], *c[2])
-                if (d.kind == DeckKind.RAMP) for (t in floatArrayOf(0.25f, 0.5f, 0.75f)) {       // chevron stripes show which way is up
-                    val u = (t * 2 - 1) * d.dir; val x = if (d.alongX) u * hx else 0f; val z = if (d.alongX) 0f else u * hz
-                    val st = Prims.box(if (d.alongX) 0.35f else hx * 1.5f, 0.05f, if (d.alongX) hz * 1.5f else 0.35f).translate(dx + x, hAt(x, z) + 0.06f, dz + z)
-                    k.flat().add(st, ORANGE * 1.2f)
+            when (d.kind) {
+                DeckKind.DIAMOND -> diamond(d, floorParts, k, deckC, tint)
+                DeckKind.RAMP -> ramp(d, floorParts, k, deckC, deckE, tint)
+                DeckKind.CIRCLE -> if (d.rIn > 0) ring(d, floorParts, k, deckC, deckE, tint) else {
+                    val r = d.r.toFloat()
+                    val g = Prims.cylinder(r, r, h, 40).translate(dx, h / 2, dz).flatten()
+                    k.lit().add(g, deckC, deckE); k.lines.addPositions(edges(g, 20f), tint * 1.5f)
+                    val top = Prims.circle(r, 40).rotateX((-PI / 2).toFloat()).translate(dx, h + 0.03f, dz)
+                    floorParts += top.pos
+                    rim(k, dx, dz, r, h, 64, tint * EDGE_GLOW)
+                }
+                DeckKind.BOX -> {
+                    // solid to the floor, or for a bridge a slab you can ride under
+                    val hx = d.hx.toFloat(); val hz = d.hz.toFloat(); val b = d.bottom.toFloat()
+                    val g = Prims.box(hx * 2, h - b, hz * 2).translate(dx, (h + b) / 2, dz).flatten()
+                    k.lit().add(g, deckC, if (d.slab > 0) tint * 0.12f else deckE); k.lines.addPositions(edges(g, 20f), tint * 1.5f)
+                    floorParts += upQuad(dx - hx, dz - hz, dx + hx, dz + hz) { _, _ -> h + 0.03f }
+                    // a glowing band round its top edge, and round a bridge's underside too
+                    val cs = listOf(dx - hx to dz - hz, dx + hx to dz - hz, dx + hx to dz + hz, dx - hx to dz + hz)
+                    for (i in 0 until 4) {
+                        val (ax, az) = cs[i]; val (bx, bz) = cs[(i + 1) % 4]
+                        band(k, v(ax, h, az), v(bx, h, bz), minOf(0.45f, h - b), tint * EDGE_GLOW)
+                        if (d.slab > 0) band(k, v(ax, b, az), v(bx, b, bz), -0.35f, tint * EDGE_GLOW)
+                    }
                 }
             }
         }
@@ -339,6 +334,170 @@ object VenueBuilder {
         val bounds = Bounds(minx - 20, maxx + 20, minz - 20, maxz + 20)
         decorate(t, k, bounds)
         return Venue(false, k.finish(), k.glows.toArray(), bounds, CYAN, 0f, t.len.toFloat())
+    }
+
+    // ------------------------------------------------------------------ decks
+
+    /** Adds triangle (a, b, c) to [out], wound so it faces [ox], [oy], [oz] (roughly), with its normal to [n]. */
+    private fun face(out: FloatList, n: FloatList, a: FloatArray, b: FloatArray, c: FloatArray, ox: Float, oy: Float, oz: Float) {
+        val ux = b[0] - a[0]; val uy = b[1] - a[1]; val uz = b[2] - a[2]; val vx = c[0] - a[0]; val vy = c[1] - a[1]; val vz = c[2] - a[2]
+        var nx = uy * vz - uz * vy; var ny = uz * vx - ux * vz; var nz = ux * vy - uy * vx
+        val flip = nx * ox + ny * oy + nz * oz < 0
+        if (flip) { nx = -nx; ny = -ny; nz = -nz }
+        val l = sqrt(nx * nx + ny * ny + nz * nz); if (l < 1e-9f) return
+        nx /= l; ny /= l; nz /= l
+        val q = if (flip) arrayOf(a, c, b) else arrayOf(a, b, c)
+        for (p in q) { out.add(p[0], p[1], p[2]); n.add(nx, ny, nz) }
+    }
+
+    /** The colour of the thick outlines along anything you can hit, against the arena's tint: the same as its edge lines. */
+    private const val EDGE_GLOW = 1.5f
+
+    /** A thick line: a band hanging [hgt] down from the edge a to b (a negative [hgt] stands up from it), along a face you can hit. */
+    private fun band(k: Kit, a: FloatArray, b: FloatArray, hgt: Float, c: Col) {
+        k.flat().addPositions(floatArrayOf(a[0], a[1], a[2], b[0], b[1], b[2], b[0], b[1] - hgt, b[2], a[0], a[1], a[2], b[0], b[1] - hgt, b[2], a[0], a[1] - hgt, a[2]), c)
+    }
+
+    /** A thick line: a strip [w] wide lying along a to b, just above the surface, outlining a ramp or a jump. */
+    private fun strip(k: Kit, a: FloatArray, b: FloatArray, w: Float, c: Col) {
+        val dx = b[0] - a[0]; val dz = b[2] - a[2]; val l = sqrt(dx * dx + dz * dz); if (l < 1e-4f) return
+        val nx = -dz / l * w / 2; val nz = dx / l * w / 2; val ya = a[1] + 0.06f; val yb = b[1] + 0.06f
+        k.flat().addPositions(floatArrayOf(a[0] - nx, ya, a[2] - nz, b[0] - nx, yb, b[2] - nz, b[0] + nx, yb, b[2] + nz, a[0] - nx, ya, a[2] - nz, b[0] + nx, yb, b[2] + nz, a[0] + nx, ya, a[2] + nz), c)
+    }
+
+    /** A floor-look quad from (x0, z0) to (x1, z1), its height from [y], wound to face up. */
+    private fun upQuad(x0: Float, z0: Float, x1: Float, z1: Float, y: (Float, Float) -> Float): FloatArray {
+        fun p(x: Float, z: Float) = floatArrayOf(x, y(x, z), z)
+        val a = p(x0, z0); val b = p(x1, z0); val c = p(x1, z1); val d = p(x0, z1)
+        return floatArrayOf(*a, *c, *b, *a, *d, *c)
+    }
+
+    /** Up-facing triangles for the floor batch, wound like [upQuad]. */
+    private fun upTri(out: FloatList, a: FloatArray, b: FloatArray, c: FloatArray) {
+        val nx = (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1])
+        val ny = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2])
+        if (ny > 0 || (ny == 0f && nx == 0f)) { out.add(a[0], a[1], a[2]); out.add(b[0], b[1], b[2]); out.add(c[0], c[1], c[2]) }
+        else { out.add(a[0], a[1], a[2]); out.add(c[0], c[1], c[2]); out.add(b[0], b[1], b[2]) }
+    }
+
+    /**
+     * A ramp as the game shapes it (Deck.heightAt): its straight top and its sloping sides, with the floor's look; solid below. One on a bridge is a slab under its
+     * surface; a kicker's lip is lit orange.
+     */
+    private fun ramp(d: Deck, floorParts: ArrayList<FloatArray>, k: Kit, c: Col, e: Col, tint: Col) {
+        val n = 2; val L = (if (d.alongX) d.hx else d.hz).toFloat(); val W = (if (d.alongX) d.hz else d.hx).toFloat()
+        val dir = d.dir.toFloat(); val base = d.base.toFloat(); val h = d.h.toFloat(); val F = minOf(Deck.FLARE.toFloat(), W * 0.45f)
+        // a point at (along, across) in world space, the along axis pointing up the ramp
+        fun w(a: Float, b: Float, y: Float): FloatArray = if (d.alongX) floatArrayOf(d.x.toFloat() + a * dir, y, d.z.toFloat() + b) else floatArrayOf(d.x.toFloat() + b, y, d.z.toFloat() + a * dir)
+        fun yAt(t: Float, b: Float) = base + (h - base) * d.profile(t.toDouble()).toFloat() * d.flare(((W - abs(b)) / Deck.FLARE).toDouble()).toFloat()
+        fun bot(t: Float) = if (d.lift > 0) base + (h - base) * d.profile(t.toDouble()).toFloat() - 1.4f else 0f
+        // across: the left side, a few steps up its flare, the middle, and down the right flare
+        val bs = floatArrayOf(-W, -W + F, W - F, W)
+        val top = FloatList(); val tris = FloatList(); val nrm = FloatList()
+        val ux = if (d.alongX) dir else 0f; val uz = if (d.alongX) 0f else dir
+        for (i in 0 until n) {
+            val t0 = i / n.toFloat(); val t1 = (i + 1) / n.toFloat(); val a0 = -L + 2 * L * t0; val a1 = -L + 2 * L * t1
+            for (j in 0 until bs.size - 1) {
+                val b0 = bs[j]; val b1 = bs[j + 1]
+                upTri(top, w(a0, b0, yAt(t0, b0) + 0.03f), w(a1, b0, yAt(t1, b0) + 0.03f), w(a1, b1, yAt(t1, b1) + 0.03f))
+                upTri(top, w(a0, b0, yAt(t0, b0) + 0.03f), w(a1, b1, yAt(t1, b1) + 0.03f), w(a0, b1, yAt(t0, b1) + 0.03f))
+            }
+            // the sides, from the level it starts on down to what's under it
+            for (sd in floatArrayOf(-W, W)) {
+                val ox = if (d.alongX) 0f else sd; val oz = if (d.alongX) sd else 0f
+                val q0 = w(a0, sd, yAt(t0, sd)); val q1 = w(a1, sd, yAt(t1, sd)); val b0 = w(a0, sd, bot(t0)); val b1 = w(a1, sd, bot(t1))
+                if (q0[1] - b0[1] > 0.02f || q1[1] - b1[1] > 0.02f) { face(tris, nrm, b0, q0, q1, ox, 0f, oz); face(tris, nrm, b0, q1, b1, ox, 0f, oz) }
+            }
+            // underneath, for a ramp on a bridge
+            if (d.lift > 0) { val b00 = w(a0, -W, bot(t0)); val b01 = w(a0, W, bot(t0)); val b10 = w(a1, -W, bot(t1)); val b11 = w(a1, W, bot(t1)); face(tris, nrm, b00, b10, b11, 0f, -1f, 0f); face(tris, nrm, b00, b11, b01, 0f, -1f, 0f) }
+        }
+        // the high end (a kicker's drop, or hidden against the deck it climbs to) and the low end, following the flared top
+        for ((t, sgn) in listOf(1f to 1f, 0f to -1f)) {
+            val a = -L + 2 * L * t
+            for (j in 0 until bs.size - 1) {
+                val p0 = w(a, bs[j], bot(t)); val p1 = w(a, bs[j + 1], bot(t)); val p2 = w(a, bs[j + 1], yAt(t, bs[j + 1])); val p3 = w(a, bs[j], yAt(t, bs[j]))
+                if (p2[1] - p1[1] < 0.05f && p3[1] - p0[1] < 0.05f) continue
+                face(tris, nrm, p0, p1, p2, ux * sgn, 0f, uz * sgn); face(tris, nrm, p0, p2, p3, ux * sgn, 0f, uz * sgn)
+            }
+        }
+        floorParts += top.toArray()
+        if (tris.size > 0) k.lit().add(Geo(tris.toArray(), nrm.toArray()), c, e)
+        // a glowing outline: round its foot, along both sides, and where the sloping sides meet the middle
+        val glow = tint * EDGE_GLOW
+        for (sd in floatArrayOf(-W, -W + F, W - F, W)) strip(k, w(-L, sd, yAt(0f, sd)), w(L, sd, yAt(1f, sd)), if (abs(sd) == W) 0.5f else 0.3f, glow)
+        strip(k, w(-L, -W, yAt(0f, -W)), w(-L, W, yAt(0f, W)), 0.5f, glow)
+        // the top edge: a kicker's lip is a drop, lit orange with a band down its face
+        if (d.kick) { strip(k, w(L, -W + F, h), w(L, W - F, h), 0.5f, ORANGE * 1.6f); band(k, w(L, -W + F, h), w(L, W - F, h), minOf(0.5f, h - bot(1f)), ORANGE * 1.6f) }
+        // where a side stands up as a wall (a ramp on a deck or a bridge), a band along its top
+        if (base > bot(0f) + 0.3f || d.lift > 0) for (sd in floatArrayOf(-W, W)) band(k, w(-L, sd, yAt(0f, sd)), w(L, sd, yAt(1f, sd)), 0.35f, glow)
+        // chevrons show which way is up
+        for (t in floatArrayOf(0.25f, 0.5f, 0.75f)) {
+            val a = -L + 2 * L * t
+            val st = Prims.box(if (d.alongX) 0.35f else (W - F) * 1.6f, 0.05f, if (d.alongX) (W - F) * 1.6f else 0.35f)
+            val p = w(a, 0f, yAt(t, 0f) + 0.08f)
+            k.flat().add(st.translate(p[0], p[1], p[2]), ORANGE * 1.2f)
+        }
+    }
+
+    /** A diamond jump: four faces curving up (Deck.heightAt) to a flat top, with lit ridges. */
+    private fun diamond(d: Deck, floorParts: ArrayList<FloatArray>, k: Kit, c: Col, tint: Col) {
+        val cx = d.x.toFloat(); val cz = d.z.toFloat(); val hx = d.hx.toFloat(); val hz = d.hz.toFloat()
+        val base = d.base.toFloat(); val h = d.h.toFloat(); val top = d.top.toFloat()
+        val m = 8
+        // the four points, then rings in from the outline to the top
+        val spokes = arrayOf(floatArrayOf(hx, 0f), floatArrayOf(0f, hz), floatArrayOf(-hx, 0f), floatArrayOf(0f, -hz))
+        fun at(i: Int, j: Int, lift: Float = 0.03f): FloatArray {
+            val u = j / m.toFloat(); val s = 1 - u * (1 - top)
+            return floatArrayOf(cx + spokes[i][0] * s, base + (h - base) * u * (0.5f + 0.5f * u) + lift, cz + spokes[i][1] * s)
+        }
+        val tris = FloatList(); val solid = FloatList(); val nrm = FloatList()
+        for (i in 0 until 4) {
+            val i2 = (i + 1) % 4
+            for (j in 0 until m) {
+                upTri(tris, at(i, j), at(i2, j), at(i2, j + 1)); upTri(tris, at(i, j), at(i2, j + 1), at(i, j + 1))
+                // a solid, lit face just under the floor-look one, so the jump reads as a shape
+                face(solid, nrm, at(i, j, 0f), at(i2, j, 0f), at(i2, j + 1, 0f), 0f, 1f, 0f); face(solid, nrm, at(i, j, 0f), at(i2, j + 1, 0f), at(i, j + 1, 0f), 0f, 1f, 0f)
+            }
+        }
+        upTri(tris, at(0, m), at(1, m), at(2, m)); upTri(tris, at(0, m), at(2, m), at(3, m))
+        face(solid, nrm, at(0, m, 0f), at(1, m, 0f), at(2, m, 0f), 0f, 1f, 0f); face(solid, nrm, at(0, m, 0f), at(2, m, 0f), at(3, m, 0f), 0f, 1f, 0f)
+        floorParts += tris.toArray()
+        k.lit().add(Geo(solid.toArray(), nrm.toArray()), c * 1.4f, tint * 0.12f)
+        // a glowing outline up each ridge, round the flat top and round its foot
+        val glow = tint * EDGE_GLOW
+        for (i in 0 until 4) {
+            val i2 = (i + 1) % 4
+            for (j in 0 until m) strip(k, at(i, j), at(i, j + 1), 0.35f, glow)
+            strip(k, at(i, m), at(i2, m), 0.35f, glow)
+            strip(k, at(i, 0), at(i2, 0), 0.5f, glow)
+        }
+    }
+
+    /** A glowing band round the top edge of a round deck of radius [r], [h] high. */
+    private fun rim(k: Kit, cx: Float, cz: Float, r: Float, h: Float, n: Int, c: Col) {
+        for (i in 0 until n) {
+            val a0 = i * 2 * PI.toFloat() / n; val a1 = (i + 1) * 2 * PI.toFloat() / n
+            band(k, v(cx + cos(a0) * r, h, cz + sin(a0) * r), v(cx + cos(a1) * r, h, cz + sin(a1) * r), minOf(0.45f, h), c)
+        }
+    }
+
+    /** A ring-shaped deck: outer and inner walls and a flat top. */
+    private fun ring(d: Deck, floorParts: ArrayList<FloatArray>, k: Kit, c: Col, e: Col, tint: Col) {
+        val n = 96; val r = d.r.toFloat(); val ri = d.rIn.toFloat(); val h = d.h.toFloat(); val cx = d.x.toFloat(); val cz = d.z.toFloat()
+        val tris = FloatList(); val nrm = FloatList(); val top = FloatList(); val ln = FloatList()
+        for (i in 0 until n) {
+            val a0 = i * 2 * PI.toFloat() / n; val a1 = (i + 1) * 2 * PI.toFloat() / n
+            val c0 = cos(a0); val s0 = sin(a0); val c1 = cos(a1); val s1 = sin(a1)
+            fun p(rr: Float, cc: Float, ss: Float, y: Float) = floatArrayOf(cx + cc * rr, y, cz + ss * rr)
+            face(tris, nrm, p(r, c0, s0, 0f), p(r, c1, s1, 0f), p(r, c1, s1, h), (c0 + c1), 0f, (s0 + s1)); face(tris, nrm, p(r, c0, s0, 0f), p(r, c1, s1, h), p(r, c0, s0, h), (c0 + c1), 0f, (s0 + s1))
+            face(tris, nrm, p(ri, c0, s0, 0f), p(ri, c1, s1, 0f), p(ri, c1, s1, h), -(c0 + c1), 0f, -(s0 + s1)); face(tris, nrm, p(ri, c0, s0, 0f), p(ri, c1, s1, h), p(ri, c0, s0, h), -(c0 + c1), 0f, -(s0 + s1))
+            upTri(top, p(ri, c0, s0, h + 0.03f), p(r, c0, s0, h + 0.03f), p(r, c1, s1, h + 0.03f)); upTri(top, p(ri, c0, s0, h + 0.03f), p(r, c1, s1, h + 0.03f), p(ri, c1, s1, h + 0.03f))
+            for (rr in floatArrayOf(r, ri)) { ln.addP(p(rr, c0, s0, h + 0.04f)); ln.addP(p(rr, c1, s1, h + 0.04f)) }
+        }
+        k.lit().add(Geo(tris.toArray(), nrm.toArray()), c, e)
+        floorParts += top.toArray()
+        k.lines.addPositions(ln.toArray(), tint * 1.5f)
+        rim(k, cx, cz, r, h, n, tint * EDGE_GLOW); rim(k, cx, cz, ri, h, n, tint * EDGE_GLOW)
     }
 
     /** A jump ramp: a right-triangle profile ([len] long, rising to [h]) extruded [depth] along +z, like three.js ExtrudeGeometry. */

@@ -344,6 +344,8 @@ private fun DrawScope.drawDeck(p: MapPreview, side: Float, px: (Float) -> Float,
                 drawPath(dm, Color(0xFF0E2A48)); drawPath(dm, line.copy(alpha = 0.7f), style = Stroke(1.2f))
             }
             5 -> drawCircle(Color(0xFFBFE9FF), maxOf(w / 2, 1.5f), Offset(cx, cy))
+            7 -> { drawCircle(Color(0xFF0E2A48), (w + h) / 4, Offset(cx, cy), style = Stroke((w - h) / 2)); drawCircle(line.copy(alpha = 0.7f), w / 2, Offset(cx, cy), style = Stroke(1.2f)); drawCircle(line.copy(alpha = 0.7f), h / 2, Offset(cx, cy), style = Stroke(1.2f)) }
+            8 -> { drawRect(Color(0xFF163A60), tl, Size(w, h)); drawRect(line, tl, Size(w, h), style = Stroke(1.6f)) }
         }
     }
     // the deck edge, with a soft glow

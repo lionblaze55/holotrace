@@ -251,7 +251,10 @@ class ClientWorld(val cfg: MatchConfig, val localId: String) : SceneState {
         ppx = p.x; ppz = p.z; ppy = p.y; pph = p.h
         p.input.set(inp); p.input.item = p.lastItem    // items are the host's business
         val a = arena; val tr = track
-        stepMotion(p, dt, race, null) { q -> if (a != null) a.groundAt(q.x, q.z) else if (q.groundY.isNaN()) q.y else q.groundY }
+        val py = p.y
+        stepMotion(p, dt, race, null) { q -> if (a != null) a.groundAt(q.x, q.z, q.y) else if (q.groundY.isNaN()) q.y else q.groundY }
+        // under a bridge your head stops at its underside (the host decides what riding into its side does)
+        if (a != null) a.slabAt(p.x, p.z, p.y)?.let { d -> if (d.covers(ppx, ppz) && py < d.bottom) { p.y = d.bottom - io.github.lionblaze55.holotrace.core.data.Arena.CLEAR; if (p.vy > 0) p.vy = 0.0 } }
         p.ledge = false
         if (tr != null) keepOnRoad(p, tr)
         stopAtWakes(p)

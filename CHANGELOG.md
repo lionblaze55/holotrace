@@ -1,5 +1,25 @@
 # Changelog
 
+## 2.8.0
+
+- **Every arena redesigned** to be faster and more fun to ride:
+  - **Real levels.** Low decks are about 4.5 m up, then 8 m, then 12 to 15 m, instead of 2 to 4 m.
+  - **Steep, straight ramps** (about 21°) that you can fly off the top of. Their sides slope down,
+    so cutting across the foot of one no longer kills you.
+  - **Diamond jumps everywhere:** four-sided, so they throw you from any side, and you can bank off
+    their faces.
+  - **Bridges you can ride under.** Overpass and Causeway now have proper bridges with riders
+    above and below, and wakes on different levels don't touch.
+  - **Bigger large maps** (2.3 times the base plan instead of 1.8), with more open space.
+  - **Thick outlines** along every edge you can crash into: deck tops, bridge edges, ramp sides,
+    jumps.
+- **New large arena: Undercroft.** A high square rim round a sunken bowl, crossed by a great
+  bridge. Diamonds and ramps down in the bowl and under the bridge, kickers on the rim that throw
+  you out over it, and launch pads on its corners.
+- Glass Basin stays a wide open disc with launch pads.
+- `LevelsTest` rides up every ramp, over every diamond from all four sides and under every bridge.
+  The desktop preview has a `view` shot for seeing a whole arena.
+
 ## 2.7.4
 
 - **Tuning is gone.** Each cycle rides as it is, so every rider on the same cycle is equal. The

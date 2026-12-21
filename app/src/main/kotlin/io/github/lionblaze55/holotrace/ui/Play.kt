@@ -167,6 +167,10 @@ private fun MiniMapView(m: MiniMap) {
                 when (k) {
                     1, 5 -> drawCircle(col, sw / 2, c)
                     6 -> drawPath(Path().apply { moveTo(c.x - sw / 2, c.y); lineTo(c.x, c.y - sh / 2); lineTo(c.x + sw / 2, c.y); lineTo(c.x, c.y + sh / 2); close() }, Color(0x3331D8FF))
+                    // a ring: outer and inner diameters
+                    7 -> drawCircle(Color(0x3331D8FF), (sw + sh) / 4, c, style = Stroke((sw - sh) / 2))
+                    // a bridge: lighter, with its edges drawn, so you can see it passes over things
+                    8 -> { drawRect(Color(0x4D7FD4FF), Offset(c.x - sw / 2, c.y - sh / 2), Size(sw, sh)); drawRect(Color(0x997FD4FF), Offset(c.x - sw / 2, c.y - sh / 2), Size(sw, sh), style = Stroke(1.5f)) }
                     else -> drawRect(col, Offset(c.x - sw / 2, c.y - sh / 2), Size(sw, sh))
                 }
             }

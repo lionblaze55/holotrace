@@ -100,8 +100,12 @@ weight times speed (`headOn`).
 
 ## Raised decks and jumping
 
-Arenas are flat floors with raised decks on them: boxes, discs, ramps and diamond mounds
-(`data/Arenas.kt`). The floor height anywhere is the tallest deck there. On a deck, a cycle keeps
+Arenas are flat floors with raised decks on them: boxes, discs, rings, ramps, diamond jumps and
+bridges (`data/Arenas.kt`). Floors are layered: `Arena.groundAt(x, z, y)` is the tallest surface
+under a cycle that it can be on from its height, so a bridge (a deck with a `slab` thickness) and
+anything sitting on one (`lift`) only count for cycles up at that level, and cycles below ride
+underneath. `Arena.slabAt` finds a cycle inside a bridge's slab: coming from outside it's a hit on
+its side (`ledgeHit`), from below it bumps its head (`Game.underBridge`). On a deck, a cycle keeps
 the upward speed the ground gave it, so riding over a crest or off a ramp top at speed throws it
 into the air. Launch pads throw it about 11 m up.
 
@@ -117,13 +121,19 @@ the winner. `ui/MapVote.kt` draws it; `ui/MapVoteScreen.kt` connects it to the s
 **An arena** is one entry in `Arenas.build()` (`core/.../data/Arenas.kt`): an id, a name, a line
 of description, the edge as a polygon (`circle`, `rect`, `capsule`, `hex`, `star`, `ellipse`), a
 rough radius, a light colour, and any raised decks and launch pads. Lay it out at the compact size
-the others use; `openOut` scales it up for its size. Then give it a size in `Arenas.SIZES`.
+the others use; `openOut` scales positions and deck sizes up for its size, but keeps ramps,
+kickers and diamonds their real size so they're as steep everywhere. Then give it a size in
+`Arenas.SIZES`.
 
-- Raised decks: `deckBox`, `deckCircle`, `diamond`, and `ramp` to get onto them. A ramp's top edge
-  should meet the deck it climbs to; a ramp between two raised decks sets `base` to the lower one.
+- Raised decks: `deckBox`, `deckCircle`, `ring`, `bridge`, `diamond`, `kicker`, and `up` for a
+  ramp onto a deck. `up` takes the middle of the ramp's top edge (where it meets the deck) and works
+  out its length from the height; a ramp between two levels sets `base` to the lower one, and one
+  on a bridge sets `lift` too.
 - Anything taller than a jump (about 2.6 m) needs a ramp up to it, or a launch pad that clears it.
-  `LevelsTest` checks this, and that no arena has a solid obstacle.
-- Check it with `./gradlew :desktop:run --args="intro:<id>:1@high"` (from above) and
+  Jumps under a bridge must throw nobody into its underside, and no jump should throw riders off
+  the edge. `LevelsTest` checks all of this: it rides up every ramp, over every diamond from all
+  four sides, and under every bridge.
+- Check it with `./gradlew :desktop:run --args="view:<id>:50:34:0.95@high"` (from above) and
   `./gradlew :shots:run --args="cards:<id>"` (its vote card), then run the tests: `MatchTest`
   plays bot matches on every arena.
 

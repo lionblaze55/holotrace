@@ -32,7 +32,7 @@ class MatchTest {
             val g = Game(MatchConfig(Mode.ARENA, a.id, bots(6, skill), seed = 5, target = 2, introSeconds = 0.0))
             val ev = play(g, 900.0)
             val rounds = ev.count { it is GameEvent.RoundEnd }
-            println("arena ${a.id} skill $skill: rounds $rounds, ${"%.0f".format(g.t)} s, shatters ${ev.count { it is GameEvent.Shatter }}")
+            println("arena ${a.id} skill $skill: rounds $rounds, ${"%.0f".format(g.t)} s, shatters ${ev.count { it is GameEvent.Shatter }} (into walls, ledges or the edge ${ev.count { it is GameEvent.Shatter && it.by == "wall" }})")
             assertEquals("arena ${a.id} at skill $skill never ended", Phase.MATCH_END, g.phase)
             assertTrue("arena ${a.id}: rounds were too short", g.t / rounds > 4)
         }

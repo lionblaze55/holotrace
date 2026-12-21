@@ -23,7 +23,7 @@ import kotlin.math.min
 enum class MapSize(val label: String, val suffix: String, val scale: Double) {
     SMALL("Small", "@s", 1.2),
     MEDIUM("Medium", "@m", 1.5),
-    LARGE("Large", "@l", 1.8);
+    LARGE("Large", "@l", 2.3);
 
     companion object {
         /** The size named [s] ("small", "medium", "large"), or null. */
@@ -98,18 +98,10 @@ object Maps {
         val k = 0.5 / (a.radius * 1.02)
         fun x(v: Double) = (v * k + 0.5).toFloat()
         val outline = FloatArray(a.boundary.size * 2) { i -> val p = a.boundary[i / 2]; x(if (i % 2 == 0) p.x else p.z) }
-        val shapes = ArrayList<Float>()
-        fun put(kind: Int, cx: Double, cz: Double, w: Double, h: Double) { shapes += kind.toFloat(); shapes += x(cx); shapes += x(cz); shapes += (w * k).toFloat(); shapes += (h * k).toFloat() }
-        for (d in a.decks) when (d.kind) {
-            DeckKind.CIRCLE -> put(1, d.x, d.z, d.r * 2, d.r * 2)
-            DeckKind.RAMP -> put(2, d.x, d.z, d.hx * 2, d.hz * 2)
-            DeckKind.BOX -> put(3, d.x, d.z, d.hx * 2, d.hz * 2)
-            DeckKind.DIAMOND -> put(6, d.x, d.z, d.hx * 2, d.hz * 2)
-        }
-        for (o in a.obstacles) if (o.circle) put(5, o.x, o.z, o.r * 2, o.r * 2) else put(4, o.x, o.z, o.hx * 2, o.hz * 2)
+        val shapes = a.mapShapes(k)
         val pads = ArrayList<Float>()
         for (p in a.pads) { pads += x(p.x); pads += x(p.z); pads += (p.r * k).toFloat(); pads += 0f }
-        return MapPreview(outline, 0f, shapes.toFloatArray(), pads.toFloatArray(), (24 * k).toFloat())
+        return MapPreview(outline, 0f, shapes, pads.toFloatArray(), (24 * k).toFloat())
     }
 
     private fun trackPreview(def: TrackDef): MapPreview {

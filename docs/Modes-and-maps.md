@@ -96,32 +96,43 @@ Every map has a size. In a room the leader can pick one map or a pool of maps to
 
 | Deck | Size | |
 |---|---|---|
-| Fourfold | Small | Square deck with four raised blocks. Ride up their ramps, or launch from the middle. |
-| Twin Lens | Small | Long capsule with a low dais at each end. |
-| The Narrows | Small | Three lanes split by low rails; jump the rails to switch lanes. |
-| Steps | Small | A ridge of terraces up the middle: climb the ramps, drop off the edges. |
+| Fourfold | Small | Square deck with four high blocks, each with a steep ramp from the middle, and a diamond between them. |
+| Twin Lens | Small | Long capsule for duels, with three diamond jumps down the middle. |
+| The Narrows | Small | Three lanes split by low rails; jump the rails to switch lanes. Diamonds in every lane. |
+| Steps | Small | A ridge of terraces up the middle: climb the steep ramps, drop off the edges. |
 | Glass Basin (small) | Small | The Basin, pulled in tight. |
-| Halo | Medium | A ring round a raised plateau; launch pads throw you up onto it. |
-| Hive | Medium | Hexagonal deck scattered with low platforms to hop across. |
-| Starfall | Medium | Star-shaped deck. The points are traps. |
-| Terraces | Medium | A raised centre deck with a ramp on every side. |
-| The Oval | Medium | A plain flat oval with a low diamond in the middle to jump off. |
-| Overpass | Medium | Two raised bridges joined by a higher crossing; ramps, pads and drops. |
-| Glass Basin | Large | A wide open disc with four launch pads. |
-| Causeway | Large | A high road across the middle. |
-| Ziggurat | Large | Two stacked tiers with ramps between them. |
-| Citadel | Large | A raised walkway round a sunken yard, and a keep in the middle. |
+| Halo | Medium | A ring round a high plateau with a diamond on top; pads and two ramps take you up. |
+| Hive | Medium | A hexagonal deck covered in diamond jumps. |
+| Starfall | Medium | Star-shaped deck. Diamonds throw you out into the points, which are traps. |
+| Terraces | Medium | A high centre deck with a steep ramp on every side and a diamond on top. |
+| The Oval | Medium | A flat oval with three diamonds down the middle. |
+| Overpass | Medium | Two bridges you can ride over or under, joined by a higher crossing. |
+| Glass Basin | Large | A huge open disc with four launch pads. |
+| Causeway | Large | A high road on a bridge, with jumps underneath and low decks either side. |
+| Ziggurat | Large | Two stacked tiers with steep ramps and a diamond on the very top. |
+| Citadel | Large | A high walkway round a sunken yard full of jumps, and a tall keep in the middle. |
 | Spire | Large | A wide mid tier and a tall spire top you reach from the launch pads. |
+| Undercroft | Large | A high square rim round a sunken bowl, crossed by a great bridge, with jumps under it and all over the bowl. |
 | Halo (large) | Large | The ring, opened right out. |
 
 Most decks come at one size. Glass Basin and Halo also have a second version at another size.
 
 ### Getting up and down
 
-Nothing on a deck is a wall you can't get over. Low platforms and rails you can jump onto. Higher
-levels have ramps up to them, and launch pads throw you about 11 m into the air, high enough to
-land on the tallest of them. Ride off any edge to drop back down. Riding up a ramp or over the
-Oval's diamond at speed throws you into the air at the top.
+There are three heights: low decks about 4.5 m up, then 8 m, then 12 to 15 m. Anything you can't
+jump onto has a ramp up to it, or a launch pad that throws you about 11 m into the air. Ride off
+any edge to drop back down.
+
+- **Ramps** are straight and steep (about 21°). Hit one at speed and you'll fly off the top onto the
+  deck. Their sides slope down too, so you can cut across the foot of one.
+- **Diamonds** are four-sided jumps. Ride over one from any side and it throws you; ride across a
+  face at an angle and you bank off it.
+- **Bridges** are decks you can ride under as well as over. Your wake stays on the level you laid it
+  on, so riders up top and riders underneath don't touch. Jump into one from below and you just
+  bounce off its underside.
+- **Kickers** on the rim of Undercroft are short steep ramps that end in a drop: they throw you out
+  over the bowl.
+- Anything you can crash into has a thick outline along its edge.
 
 ### Skyways (races)
 
