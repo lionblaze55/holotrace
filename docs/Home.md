@@ -11,7 +11,7 @@ internet or on the same Wi-Fi.
 - [Controls](Controls.md): touch, tilt, keyboard and controllers.
 - [Modes and maps](Modes-and-maps.md): arena, deathmatch, race, pickups and every map.
 - [Campaign](Campaign.md): the two leagues, the story and the people in it.
-- [Garage](Garage.md): cycles, bodies, paint, tuning and sharing designs.
+- [Garage](Garage.md): cycles, bodies, paint and sharing designs.
 - [Multiplayer](Multiplayer.md): room codes, LAN, bots, teams.
 - [Settings and performance](Settings-and-performance.md): graphics quality, frame rate, updates.
 - [Troubleshooting](Troubleshooting.md)
