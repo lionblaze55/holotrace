@@ -6,6 +6,8 @@
  */
 package io.github.lionblaze55.holotrace.core.sim
 
+import io.github.lionblaze55.holotrace.core.data.Stats
+
 import io.github.lionblaze55.holotrace.core.util.clamp
 import io.github.lionblaze55.holotrace.core.util.wrapAng
 import kotlin.math.PI
@@ -47,6 +49,24 @@ object Physics {
         val deg = curve(fe) * (1 + a * GLANCE_ARMOR_ANGLE)
         return Math.toRadians(deg.coerceAtMost(GLANCE_MAX_DEG))
     }
+
+    /**
+     * How fast a cycle with [st] turns at full lock at speed [v], in radians per second. It drops
+     * as speed rises, measured against the middle top speed rather than the cycle's own, so going
+     * faster than the field means wider turns: a fast cycle has to slow for hairpins.
+     */
+    fun turnRate(st: Stats, v: Double, race: Boolean = false): Double {
+        val sf = min(1.3, v / st.ref)
+        // races: steering gets heavy at speed, so the track's corners make you lift and handling counts
+        val heavy = if (race) 1 - RACE_HEAVY * ((sf - 0.5) / 0.5).coerceIn(0.0, 1.0) else 1.0
+        return st.turn * (1.15 - 0.35 * sf) * heavy
+    }
+
+    /** How much faster a cycle right in another's slipstream goes. */
+    const val SLIP = 0.12
+
+    /** How much of the turn rate races take away at the middle top speed (see [turnRate]). */
+    const val RACE_HEAVY = 0.65
 
     /** The angle in degrees for speed [f] at average armor, read off GLANCE_DEG. */
     private fun curve(f: Double): Double {
@@ -123,7 +143,7 @@ fun stepMotion(c: Cycle, dt: Double, race: Boolean, host: MotionHost?, ground: (
     val air = c.air
     val sf = min(1.3, c.v / st.vmax)
     // turning is quickest at low speed; braking tightens it, and in the air you barely turn
-    var tr = st.turn * (1.15 - 0.35 * min(1.0, sf))
+    var tr = Physics.turnRate(st, c.v, race)
     if (inp.brake) tr *= 1.35
     c.h = wrapAng(c.h + c.steer * tr * (if (air) 0.35 else 1.0) * dt)
 
@@ -139,6 +159,8 @@ fun stepMotion(c: Cycle, dt: Double, race: Boolean, host: MotionHost?, ground: (
     }
     if (!inp.boost || inp.brake) c.boost = min(st.boostCap, c.boost + (if (race) 7 else 9) * st.boostRefill * dt)
     if (c.surgeT > 0) { target *= 1.18; c.surgeT -= dt }
+    // a slipstream pulls you along (races only; see Game.slipstreams)
+    if (race && c.draft > 0) target *= 1 + Physics.SLIP * c.draft
     target *= 1 - 0.1 * abs(c.steer) * sf
     if (!air) { val acc = if (target > c.v) st.accel else st.accel * 1.5; c.v += clamp(target - c.v, -acc * dt, acc * dt) }
     val kd = exp(-4.5 * dt); c.kx *= kd; c.kz *= kd

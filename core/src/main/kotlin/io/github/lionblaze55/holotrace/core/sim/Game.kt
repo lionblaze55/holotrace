@@ -313,12 +313,36 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
         }
     }
 
+    /**
+     * Races: each cycle's slipstream, from the rider ahead of it. Riding close behind another rider
+     * (but clear of their short wake, or just beside it) pulls you along faster, so a leader can't
+     * simply ride away from the pack.
+     */
+    private fun slipstreams() {
+        for (c in cycles) {
+            c.draft = 0.0
+            if (!c.alive || c.air) continue
+            val fx = cos(c.h); val fz = sin(c.h)
+            for (o in cycles) {
+                if (o === c || !o.alive || abs(o.y - c.y) > 3) continue
+                val dx = o.x - c.x; val dz = o.z - c.z
+                val ahead = dx * fx + dz * fz; val side = abs(dx * fz - dz * fx)
+                if (ahead < 4 || ahead > SLIP_RANGE || side > 4.5) continue
+                c.draft = max(c.draft, 1 - (ahead - 4) / (SLIP_RANGE - 4))
+            }
+        }
+    }
+
+    /** How far behind another rider a slipstream reaches, in metres. */
+    private val SLIP_RANGE = 30.0
+
     /** Distance covered in a race, counting laps. */
     fun progress(c: Cycle): Double = c.lap * track!!.len + c.dist
 
     // ------------------------------------------------------------------ movement and collisions
 
     private fun moveAll(dt: Double, coast: Boolean) {
+        if (race) slipstreams()
         for (c in cycles) {
             if (!c.alive) {
                 if (c.dissolve) dissolveStep(c, dt)
@@ -521,7 +545,7 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
         }
     }
 
-    /** Two rows of three pickups across the road. */
+    /** Rows of three pickups across the road (see Track.pickupRows). */
     private fun spawnRacePickups() {
         val tr = track!!
         for (row in tr.pickupRows) for (k in -1..1) {
@@ -530,12 +554,20 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
         }
     }
 
+    /** How long a race surge lasts for [c]: 2 s for the leader, up to 4.5 s for last place. */
+    private fun surgeFor(c: Cycle): Double {
+        val order = standings(); val n = order.size
+        val r = order.indexOf(c)
+        return if (n < 2) 2.6 else 2.0 + 2.5 * r / (n - 1)
+    }
+
     override fun useItem(c: Cycle) {
         val it = c.item ?: return
         if (!c.alive) return
         c.item = null
         when (it) {
-            "surge" -> { c.boost = c.stats.boostCap; c.surgeT = 2.6 }
+            // in a race, a surge lasts longer the further back you are
+            "surge" -> { c.boost = c.stats.boostCap; c.surgeT = if (race) surgeFor(c) else 2.6 }
             "phase" -> c.phaseT = 3.0
             "aegis" -> c.shield = true
             "longwake" -> c.longT = 10.0

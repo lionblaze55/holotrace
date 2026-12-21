@@ -12,6 +12,15 @@ seconds the edge of the deck starts closing in, so rounds can't drag on.
 a moment later. Bump rivals into the barriers, ride the blue chevrons for a burst of speed and the
 orange ramps for big air. In a race your wake is short, so it's about racing lines, not boxing in.
 
+Races are built to stay close, whatever cycle you ride:
+
+- **Slipstream.** Ride close behind another rider, clear of their wake or just beside it, and you
+  get pulled along faster (up to 12% in their tow). A leader can't simply ride away.
+- **Steering gets heavy at speed.** Flat out, you can't make the tight corners; lift or brake for
+  them. Handling decides how much you have to slow, and acceleration how fast you get back.
+- **Catch-up surges.** A Surge lasts 2 seconds for the leader and up to 4.5 seconds for last place.
+- **Pickups** sit in four rows each lap.
+
 Any mode can be played in **teams**, Red against Blue (see [Multiplayer](Multiplayer.md#teams)).
 
 ## Glancing off walls
@@ -64,7 +73,7 @@ Pickups float over the deck (and sit in rows on skyways) when the lobby has them
 
 | Pickup | Does |
 |---|---|
-| Surge | Full boost and a burst of speed |
+| Surge | Full boost and a burst of speed (in races, longer the further back you are) |
 | Phase | Pass through walls of light for 3 seconds |
 | Aegis | Absorbs one hit |
 | Collapse | Shatters every wake near you |

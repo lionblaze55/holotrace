@@ -25,4 +25,6 @@ tasks.test {
     (findProperty("holotrace.audio") as String?)?.let { systemProperty("holotrace.audio", it); outputs.upToDateWhen { false } }
     // -Pholotrace.balance=<matches> makes BalanceTest play that many bot matches per mode and print how each cycle does
     (findProperty("holotrace.balance") as String?)?.let { systemProperty("holotrace.balance", it); outputs.upToDateWhen { false } }
+    // -Pholotrace.balance.races=1 skips the arena matches
+    (findProperty("holotrace.balance.races") as String?)?.let { systemProperty("holotrace.balance.races", it) }
 }

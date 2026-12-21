@@ -27,7 +27,7 @@ internal class Probe(val t: Double, val h: Double, val x: Double, val z: Double,
 internal fun Game.probe(c: Cycle, steer: Double, horizon: Double, dtStep: Double, brake: Boolean, ext: Double): Probe {
     var x = c.x; var z = c.z; var h = c.h
     val v = max(c.v * (if (brake) 0.7 else 1.0), c.stats.vmax * 0.42)
-    val tr = c.stats.turn * (1.15 - 0.35 * min(1.0, v / c.stats.vmax)) * (if (brake) 1.35 else 1.0)
+    val tr = Physics.turnRate(c.stats, v, track != null) * (if (brake) 1.35 else 1.0)
     val total = horizon + ext
     var si = c.si; var penalty = 0.0; var yy = c.y
     var t = dtStep
@@ -132,6 +132,9 @@ internal fun Game.botThink(c: Cycle, dt: Double) {
         if (race) {
             ai.boost = bestFree > 0.7 && ai.curv < 0.028 + 0.012 * sk && botRng.nextDouble() < 0.6 + 0.4 * sk
             ai.brake = ai.curv > 0.05 - 0.01 * sk && c.v > c.stats.vmax * 0.78 && botRng.nextDouble() < 0.4 + 0.5 * sk
+            // never lift for a gap's ramp: too slow and the ramp won't launch you
+            val trk = track!!
+            if ((0 until 35).any { trk.s[(c.si + it) % trk.n].gap }) { ai.brake = false; if (c.v < c.stats.vmax * 0.8) ai.boost = true }
         } else {
             ai.boost = bestFree > 0.8 && (ai.hunting || botRng.nextDouble() < 0.3 + 0.4 * sk)
             ai.brake = bestBrake || (bestFree < 0.4 && botRng.nextDouble() < sk)

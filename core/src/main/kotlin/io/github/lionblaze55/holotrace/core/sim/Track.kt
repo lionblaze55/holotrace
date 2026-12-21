@@ -141,7 +141,7 @@ class Track(val def: TrackDef) {
         }
         pads = padList
         tunnels = def.tunnels.map { TunnelAt(at(it.at), (it.len / step).roundToInt()) }
-        pickupRows = listOf(0.28, 0.7).map { f -> var i = (f * n).toInt(); while (s[i].gap || s[i].noSpawn) i = (i + 1) % n; i }
+        pickupRows = listOf(0.15, 0.4, 0.65, 0.9).map { f -> var i = (f * n).toInt(); while (s[i].gap || s[i].noSpawn) i = (i + 1) % n; i }
     }
 
     /** The station nearest (x, z). With a [hint] (the last known station) it only searches nearby. */

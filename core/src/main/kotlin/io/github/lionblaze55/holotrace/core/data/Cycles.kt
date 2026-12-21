@@ -68,8 +68,10 @@ data class TrailLength(val id: String, val name: String, val len: Double)
  * @property boostCap how much charge the capacitor holds (the boost bar).
  * @property boostRefill how fast the boost bar refills, as a multiple of normal.
  * @property mass weight in a ram.
+ * @property ref the middle top speed for the match's speed class (the Dart's). Turning is worked out
+ *   from how fast a cycle goes compared with this, so a faster cycle has to slow more for a hairpin.
  */
-data class Stats(val armor: Int, val vmax: Double, val accel: Double, val turn: Double, val boostCap: Double, val boostRefill: Double, val mass: Double)
+data class Stats(val armor: Int, val vmax: Double, val accel: Double, val turn: Double, val boostCap: Double, val boostRefill: Double, val mass: Double, val ref: Double = vmax)
 
 /** Stat formulas and other match options. */
 object Rules {
@@ -98,13 +100,14 @@ object Rules {
         fun off(id: String) = (c[id] - 5).toDouble()
         return Stats(
             armor = c.armor,
-            vmax = (46 + off("top") * 1.6) * mul,
-            accel = (29.8 + off("accel") * 1.4) * mul,
+            vmax = (46 + off("top") * 0.2) * mul,
+            accel = (29.8 + off("accel") * 2.5) * mul,
             // faster classes turn a little quicker too, or nobody could make the corners
-            turn = (2.37 + off("handling") * 0.13) * (1 + (mul - 1) * 0.45),
-            boostCap = 100 + off("boost") * 12,
-            boostRefill = 1 + off("recharge") * 0.1,
+            turn = (2.37 + off("handling") * 0.09) * (1 + (mul - 1) * 0.45),
+            boostCap = 100 + off("boost") * 5,
+            boostRefill = 1 + off("recharge") * 0.2,
             mass = 0.65 + c.armor * 0.1,
+            ref = 46 * mul,
         )
     }
 }

@@ -32,6 +32,7 @@ class BalanceTest {
             val g = Game(MatchConfig(Mode.RACE, Tracks.ALL[m % Tracks.ALL.size].id, field(m), seed = 100L + m, laps = 2, introSeconds = 0.0))
             play(g, 420.0)
             for (c in g.cycles) { val id = c.design.chassis; if (c.place == 1) race[id] = race[id]!! + 1; place[id] = place[id]!! + (if (c.place > 0) c.place else g.cycles.size) / 2.0 }
+            if (System.getProperty("holotrace.balance.races") != null) continue
             val ga = Game(MatchConfig(Mode.ARENA, Arenas.ALL[m % Arenas.ALL.size].id, field(m), seed = 200L + m, target = 1, introSeconds = 0.0))
             play(ga, 600.0)
             val w = ga.cycles.maxBy { it.roundWins }; if (w.roundWins > 0) arena[w.design.chassis] = arena[w.design.chassis]!! + 1

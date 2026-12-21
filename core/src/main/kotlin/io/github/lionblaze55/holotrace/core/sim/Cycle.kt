@@ -159,6 +159,8 @@ class Cycle(slot: PlayerSlot, val idx: Int, var stats: Stats) {
     var pushX = 0.0; var pushZ = 0.0
     /** Seconds left of a Surge burst or a boost pad. */
     var surgeT = 0.0
+    /** Races: how deep in another rider's slipstream this cycle is, 0 (none) to 1 (right in it). */
+    var draft = 0.0
     /** Seconds left of Long Wake. */
     var longT = 0.0
     /** Seconds of protection after respawning. */

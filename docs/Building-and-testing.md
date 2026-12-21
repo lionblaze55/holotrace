@@ -67,3 +67,13 @@ APK as a download.
 
 Kotlin, four spaces, lines up to about 160 characters. Every file starts with a comment saying what
 it's for, and public classes and functions have KDoc. Keep `:core` free of Android imports.
+
+## Balance check
+
+`BalanceTest` puts two bots on each cycle, all at the same skill, and plays many races and arena
+matches, then prints how each cycle did. It only runs when asked for:
+
+    ./gradlew :core:test --tests '*BalanceTest*' -Pholotrace.balance=40
+
+Add `-Pholotrace.balance.races=1` to skip the arena matches. With fair cycles the wins come out
+about even. Run it after changing any stat, the driving model or a track.

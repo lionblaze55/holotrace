@@ -11,6 +11,15 @@
   fastest with the biggest boost but slow to get going and recharge; the Bastion is the heaviest
   and recharges fastest but turns wide and has a small boost bar. The garage shows what each
   cycle's stats mean on the track.
+- **Races are a toss-up.** Any cycle can win: in a test of 40 bot races with two of each cycle,
+  wins came out 10 / 11 / 11 / 8 (before, the Glaive won every one).
+  - Slipstream: riding close behind another rider pulls you along, up to 12% faster.
+  - Steering gets heavy at speed in races, so tight corners make you lift; handling and
+    acceleration count.
+  - A Surge lasts longer the further back you are, from 2 seconds for the leader to 4.5 for last.
+  - Four rows of pickups per lap instead of two.
+  - Top speed differs less between cycles; acceleration and recharge differ more.
+  - Bots never lift on the run-up to a gap.
 - **Wake, light lines and wheel lights always match.** They're now one colour, "Wake and lights"
   in the garage, so you can always tell whose wake is whose. Saved designs with separate light
   colours switch to their wake colour.
