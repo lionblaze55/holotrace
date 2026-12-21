@@ -273,6 +273,11 @@ object VenueBuilder {
 
         // rails: walls of light along both edges, carried across the gaps
         val rails = UvBatch()
+        // walls right across the road: jump them or shatter
+        for (i in t.walls) {
+            val a = edge(S[i], 1); val b = edge(S[i], -1); val l = hypot(b[0] - a[0], b[2] - a[2])
+            rails.quad(a, b, v(b[0], b[1] + 1.6f, b[2]), v(a[0], a[1] + 1.6f, a[2]), floatArrayOf(0f, 0f), floatArrayOf(l, 0f), floatArrayOf(l, 1f), floatArrayOf(0f, 1f))
+        }
         for (side in intArrayOf(1, -1)) {
             var acc = 0f
             for (i in 0 until N) {
@@ -293,6 +298,15 @@ object VenueBuilder {
                 val a = edge(q0, side, 0.5, 0.04); val b = edge(q1, side, 0.5, 0.04); val a2 = edge(q0, side, 2.0, 0.04); val b2 = edge(q1, side, 2.0, 0.04)
                 k.flat().addPositions(floatArrayOf(*a, *b, *b2, *a, *b2, *a2), c)
             }
+        }
+
+        // blocks on the road: dark slabs edged in orange light
+        for (b in t.blocks) {
+            val q = S[b.i]; val x = q.x + q.nx * b.lat; val z = q.z + q.nz * b.lat; val y = q.y + b.lat * q.bank
+            val placed = at(Prims.box(1.4f, 1.6f, b.w.toFloat()).translate(0f, 0.8f, 0f), x.toFloat(), y.toFloat(), z.toFloat(), ry = (-q.h).toFloat())
+            k.lit().add(placed, Col.hex(0x0e1c36), ORANGE * 0.35f)
+            k.lines.addPositions(edges(placed), ORANGE * 1.4f)
+            k.glow(x.toFloat(), y.toFloat() + 1.6f, z.toFloat(), b.w.toFloat() * 0.8f, ORANGE, 0.25f)
         }
 
         // pads: boost strips and jump ramps

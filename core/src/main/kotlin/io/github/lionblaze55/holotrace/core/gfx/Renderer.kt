@@ -28,6 +28,7 @@ import io.github.lionblaze55.holotrace.core.sim.Physics
 import io.github.lionblaze55.holotrace.core.sim.SceneState
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.atan
 import kotlin.math.cos
 import kotlin.math.max
@@ -102,6 +103,7 @@ class Renderer(private val gl: Gl, var quality: Quality) {
     }
     private val views = HashMap<String, View>()
 
+
     /** The garage showroom, while it's showing. */
     private inner class Showroom {
         val venue = VenueGpu(gl, venuePrograms, VenueBuilder.showroom())
@@ -174,7 +176,7 @@ class Renderer(private val gl: Gl, var quality: Quality) {
             is GameEvent.Ram -> { val x = e.x.toFloat(); val z = e.z.toFloat(); fx.burst(x, 0.8f, z, Col(1f, 1f, 1f), 14, 8f, 0.4f, 0f, 0f, 0.5f); fx.star(x, 1.2f, z, Col(1f, 1f, 1f), 3 + e.power.toFloat() * 6) }
             is GameEvent.Glance -> {
                 // sparks the colour of what was hit (a wake's colour, or the deck's light for a wall)
-                val c = if (e.by == "wall") Col.hex(s.arena?.tint ?: 0x31d8ff) else viewColour(e.by)
+                val c = if (e.by == "wall") Col.hex(s.arena?.tint ?: 0x31d8ff) else if (e.by == "gate") Col.hex(0xff7a1a) else viewColour(e.by)
                 val x = e.x.toFloat(); val y = e.y.toFloat(); val z = e.z.toFloat(); val p = e.power.toFloat()
                 val v = (s.cycles.firstOrNull { it.id == e.id }?.v ?: 30.0).toFloat()
                 fx.spray(x, y, z, c, (10 + p * 40).toInt(), e.tx.toFloat(), e.tz.toFloat(), e.nx.toFloat(), e.nz.toFloat(), 6f + v * 0.35f, 0.25f + p * 0.5f, 0.42f)

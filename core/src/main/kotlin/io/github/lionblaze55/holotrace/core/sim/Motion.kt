@@ -16,6 +16,7 @@ import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.min
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /** Physics constants, in metres and seconds. */
 object Physics {
@@ -52,15 +53,40 @@ object Physics {
 
     /**
      * How fast a cycle with [st] turns at full lock at speed [v], in radians per second. It drops
-     * as speed rises, measured against the middle top speed rather than the cycle's own, so going
-     * faster than the field means wider turns: a fast cycle has to slow for hairpins.
+     * as speed rises. In a race it's also held under the cycle's cornering limit ([Stats.corner]
+     * divided by speed), so how tight a corner you can take depends on your speed and handling,
+     * not on your top speed: every cycle meets a corner at about the same speed, and the fastest
+     * has to brake hardest for it.
      */
     fun turnRate(st: Stats, v: Double, race: Boolean = false): Double {
-        val sf = min(1.3, v / st.ref)
-        // races: steering gets heavy at speed, so the track's corners make you lift and handling counts
-        val heavy = if (race) 1 - RACE_HEAVY * ((sf - 0.5) / 0.5).coerceIn(0.0, 1.0) else 1.0
-        return st.turn * (1.15 - 0.35 * sf) * heavy
+        val base = st.turn * (1.15 - 0.35 * min(1.3, v / st.ref))
+        return if (race) min(base, st.corner / maxOf(v, 1.0)) else base
     }
+
+    /** Races: the fastest a cycle with [st] can take a corner of curvature [curv] (radians per metre). */
+    fun cornerSpeed(st: Stats, curv: Double): Double = sqrt(st.corner / maxOf(abs(curv), 1e-4))
+
+    /**
+     * Races: the share of full acceleration left at [r] of the speed you're heading for. Full pull
+     * from a standstill, a third of it at 80%, and a little at the very top.
+     */
+    fun accelCurve(r: Double): Double = maxOf(ACCEL_FLOOR, 1 - r * sqrt(r))
+
+    /** The least acceleration left near top speed in a race (see [accelCurve]). */
+    const val ACCEL_FLOOR = 0.05
+
+    /**
+     * Races: armor this heavy smashes through another rider's wake instead of shattering, losing
+     * [BREAK_LOSS] of its speed.
+     */
+    const val BREAK_ARMOR = 7
+    const val BREAK_LOSS = 0.18
+
+    /** Races: how high your wheels must be over a wall of light across the road to clear it. */
+    const val WALL_CLEAR = 1.2
+
+    /** Races: the share of speed a landing costs, so acceleration counts after every jump. */
+    const val LAND_LOSS = 0.1
 
     /** How much faster a cycle right in another's slipstream goes. */
     const val SLIP = 0.12
@@ -87,8 +113,6 @@ object Physics {
         return d
     }
 
-    /** How much of the turn rate races take away at the middle top speed (see [turnRate]). */
-    const val RACE_HEAVY = 0.65
 
     /** The angle in degrees for speed [f] at average armor, read off GLANCE_DEG. */
     private fun curve(f: Double): Double {
@@ -184,7 +208,12 @@ fun stepMotion(c: Cycle, dt: Double, race: Boolean, host: MotionHost?, ground: (
     // a slipstream pulls you along (races only; see Game.slipstreams)
     if (race && c.draft > 0) target *= 1 + Physics.SLIP * c.draft
     target *= 1 - 0.1 * abs(c.steer) * sf
-    if (!air) { val acc = if (target > c.v) st.accel else st.accel * 1.5; c.v += clamp(target - c.v, -acc * dt, acc * dt) }
+    if (!air) {
+        // in a race the pull fades as you near the speed you're after, so the last of a top speed
+        // takes a long straight to reach, and quick acceleration wins back more after every corner
+        val acc = if (target <= c.v) st.accel * 1.5 else if (race) st.accel * Physics.accelCurve(c.v / target) else st.accel
+        c.v += clamp(target - c.v, -acc * dt, acc * dt)
+    }
     val kd = exp(-4.5 * dt); c.kx *= kd; c.kz *= kd
     c.x += (cos(c.h) * c.v + c.kx) * dt
     c.z += (sin(c.h) * c.v + c.kz) * dt
@@ -203,7 +232,7 @@ fun stepMotion(c: Cycle, dt: Double, race: Boolean, host: MotionHost?, ground: (
         if (c.y <= g) {
             if (g - c.y > (if (race) 2.2 else 0.95)) c.ledge = true
             c.y = g; c.air = false; c.vy = 0.0; c.gvy = 0.0
-            if (c.airT > 0.2) host?.emit(GameEvent.Land(c.id))
+            if (c.airT > 0.2) { host?.emit(GameEvent.Land(c.id)); if (race) c.v *= 1 - Physics.LAND_LOSS }
         }
     } else {
         val d = g - c.y

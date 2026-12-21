@@ -7,9 +7,7 @@ import org.junit.Test
 
 class CyclesTest {
     @Test fun eachStatIsSevenOnOneCycleAndThreeOnAnother() {
-        // top speed apart: it only differs a little, so its bars do too
-        for (st in Cycles.STATS.filter { it.id != "top" }) assertEquals(st.id, listOf(3, 5, 5, 7), Cycles.ALL.map { it[st.id] }.sorted())
-        assertEquals(listOf(4, 5, 5, 6), Cycles.ALL.map { it["top"] }.sorted())
+        for (st in Cycles.STATS) assertEquals(st.id, listOf(3, 5, 5, 7), Cycles.ALL.map { it[st.id] }.sorted())
     }
 
     @Test fun everyCycleIsBestAtSomethingAndWorstAtSomethingElse() {

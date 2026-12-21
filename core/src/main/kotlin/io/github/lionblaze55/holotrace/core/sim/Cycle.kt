@@ -45,6 +45,8 @@ data class PlayerSlot(
 
 /** What a bot is thinking: it plans a few times a second and holds its decision in between. */
 class BotState(var lane: Double) {
+    /** Races: the last wall station this bot made up its mind about. */
+    var gate = -1
     /** Seconds until the next plan. */
     var t = 0.0
     var steer = 0.0

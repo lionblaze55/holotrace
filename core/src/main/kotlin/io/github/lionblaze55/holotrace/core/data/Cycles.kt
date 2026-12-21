@@ -37,17 +37,16 @@ object Cycles {
      *
      *            Top  Accel  Handling  Armor  Boost  Recharge
      *   Dart      5     5       5        5      5       5
-     *   Razor     4     7       7        3      5       5
-     *   Glaive    6     3       5        5      7       3
+     *   Razor     3     7       7        3      5       5
+     *   Glaive    7     3       5        5      7       3
      *   Bastion   5     5       3        7      3       7
      *
-     * Top speed only differs a little (races would otherwise always go to the fastest), so its
-     * bars do too; the other stats are 7 on one cycle, 3 on another and 5 on the other two.
+     * Every stat is 7 on one cycle, 3 on another and 5 on the other two.
      */
     val ALL: List<Chassis> = listOf(
         Chassis("dart", "Dart", 2, "The all-rounder: even in everything.", 5, 5, 5, 5, 5, 5),
-        Chassis("skiff", "Razor", 2, "Featherweight. Quick off the line and turns inside anything, but a touch slower flat out and folds in a ram.", 4, 7, 7, 3, 5, 5),
-        Chassis("glaive", "Glaive", 2, "Long blade frame: a touch faster flat out with a huge capacitor, but slow to get going and slow to recharge.", 6, 3, 5, 5, 7, 3),
+        Chassis("skiff", "Razor", 2, "Featherweight. Quick off the line and turns inside anything, but slowest flat out and folds in a ram.", 3, 7, 7, 3, 5, 5),
+        Chassis("glaive", "Glaive", 2, "Long blade frame: the fastest flat out, with a huge capacitor, but slow to get there and slow to recharge.", 7, 3, 5, 5, 7, 3),
         Chassis("trike", "Bastion", 3, "Two wheels up front and heavy plating. Shrugs off walls it would kill others on and recharges fast, but turns wide.", 5, 5, 3, 7, 3, 7),
     )
 
@@ -71,9 +70,11 @@ data class TrailLength(val id: String, val name: String, val len: Double)
  * @property boostRefill how fast the boost bar refills, as a multiple of normal.
  * @property mass weight in a ram.
  * @property ref the middle top speed for the match's speed class (the Dart's). Turning is worked out
- *   from how fast a cycle goes compared with this, so a faster cycle has to slow more for a hairpin.
+ *   from how fast a cycle goes compared with this.
+ * @property corner races: the cornering limit, as sideways acceleration in m/s². A corner of radius
+ *   r can be taken at up to sqrt(corner × r); handling raises it (see Physics.turnRate).
  */
-data class Stats(val armor: Int, val vmax: Double, val accel: Double, val turn: Double, val boostCap: Double, val boostRefill: Double, val mass: Double, val ref: Double = vmax)
+data class Stats(val armor: Int, val vmax: Double, val accel: Double, val turn: Double, val boostCap: Double, val boostRefill: Double, val mass: Double, val ref: Double = vmax, val corner: Double = 30.0)
 
 /** Stat formulas and other match options. */
 object Rules {
@@ -102,14 +103,16 @@ object Rules {
         fun off(id: String) = (c[id] - 5).toDouble()
         return Stats(
             armor = c.armor,
-            vmax = (46 + off("top") * 0.4) * mul,
-            accel = (29.8 + off("accel") * 2.5) * mul,
+            vmax = (46 + off("top") * 1.0) * mul,
+            accel = (29.8 + off("accel") * 6.0) * mul,
             // faster classes turn a little quicker too, or nobody could make the corners
-            turn = (2.37 + off("handling") * 0.09) * (1 + (mul - 1) * 0.45),
+            turn = (2.37 + off("handling") * 0.13) * (1 + (mul - 1) * 0.45),
             boostCap = 100 + off("boost") * 5,
             boostRefill = 1 + off("recharge") * 0.2,
             mass = 0.65 + c.armor * 0.1,
             ref = 46 * mul,
+            // faster speed classes corner harder too, so the same corners stay just as tight
+            corner = (36 + off("handling") * 2.0) * mul * mul,
         )
     }
 }

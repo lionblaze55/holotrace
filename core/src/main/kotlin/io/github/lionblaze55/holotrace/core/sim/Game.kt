@@ -318,6 +318,32 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
      * (but clear of their short wake, or just beside it) pulls you along faster, so a leader can't
      * simply ride away from the pack.
      */
+    /** Races: [c] moved from station [from] this tick; did it ride into a wall across the road or a block? */
+    private fun crossGates(c: Cycle, from: Int) {
+        val tr = track!!; val to = c.si
+        val fwd = (to - from + tr.n) % tr.n
+        if (fwd == 0 || fwd > tr.n / 2) return
+        fun passed(i: Int) = (i - from + tr.n) % tr.n in 1..fwd
+        for (i in tr.walls) if (passed(i)) gateHit(c, i)
+        for (b in tr.blocks) if (passed(b.i) && abs(tr.lat(c.x, c.z, b.i) - b.lat) < b.w / 2 + 0.6) gateHit(c, b.i)
+    }
+
+    /**
+     * [c] reached a wall at station [i]. Over it if high enough; heavy plating smashes through at
+     * a cost; an Aegis or Phase gets you through; otherwise you shatter.
+     */
+    private fun gateHit(c: Cycle, i: Int) {
+        if (!c.alive || c.phaseT > 0 || c.invulnT > 0) return
+        val tr = track!!
+        if (c.y - tr.groundAt(i, 0.0, tr.lat(c.x, c.z, i)) > Physics.WALL_CLEAR) return
+        if (c.stats.armor >= Physics.BREAK_ARMOR) {
+            c.v *= 1 - Physics.BREAK_LOSS; c.invulnT = 0.3
+            emit(GameEvent.Collapse(c.id, c.x, c.z, 3.0, emptyList()))
+            return
+        }
+        onHit(c, "gate", ledge = false)
+    }
+
     private fun slipstreams() { for (c in cycles) c.draft = Physics.slipDepth(c, cycles) }
 
     /** Distance covered in a race, counting laps. */
@@ -362,7 +388,7 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
             for (c in cycles) {
                 if (!c.alive) continue
                 val hit = checkHit(c) ?: continue
-                if (!glance(c, hit)) onHit(c, hit.by, ledge = false)
+                if (!glance(c, hit)) onHit(c, hit.by, ledge = false, at = hit)
             }
         }
         // wakes are laid last, once every hit is settled: a cycle that glanced has been put back on
@@ -399,7 +425,7 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
     fun shatter(c: Cycle, by: String?) {
         c.alive = false; c.dissolve = true; c.deaths++; c.emitting = false
         var byName: String? = null
-        if (by != null && by != "wall" && by != c.id) cycle(by)?.let { it.kills++; byName = it.name }
+        if (by != null && by != "wall" && by != "gate" && by != c.id) cycle(by)?.let { it.kills++; byName = it.name }
         emit(GameEvent.Shatter(c.id, by, byName, c.x, c.z, c.y, c.h, c.v))
         if (race) c.respawnT = 1.6
         if (dm) c.respawnT = 2.4
@@ -443,7 +469,9 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
      */
     fun trackConstrain(c: Cycle) {
         val tr = track!!
+        val from = c.si
         c.si = tr.nearest(c.x, c.z, c.si)
+        if (from >= 0) { crossGates(c, from); if (!c.alive) return }
         val s = tr.s[c.si]
         val along = tr.along(c.x, c.z, c.si); val lat = tr.lat(c.x, c.z, c.si)
         val g = tr.groundAt(c.si, along, lat)
