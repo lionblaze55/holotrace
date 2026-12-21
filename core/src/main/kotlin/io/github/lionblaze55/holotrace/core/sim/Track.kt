@@ -161,11 +161,12 @@ class Track(val def: TrackDef) {
         }
         fun place(f: Double): Int { var i = at(f); var k = 0; while (!clear(i) && k++ < n) i = (i + 1) % n; taken += i; return i }
         walls = def.walls.map { place(it) }
-        // blocks sit where they're put, unless that's on a gap, its ramp, a pad, the start or a wall
+        // blocks sit where they're put, unless that's near a gap or its ramp, on a pad, at the start or by a wall
         blocks = def.blocks.mapNotNull { b ->
             val i = (at(b.at) + (b.afterM / step).roundToInt()) % n
             fun far(j: Int, m: Int) = minOf((i - j + n) % n, (j - i + n) % n) > m
-            val ok = far(0, 20) && (-15..15).none { k -> s[(i + k + n) % n].let { it.gap || it.noSpawn } } && pads.all { far(it.i, 10) } && walls.all { far(it, 12) }
+            // well clear of gaps: you need full speed for the ramp and somewhere to land
+            val ok = far(0, 20) && (-45..45).none { k -> s[(i + k + n) % n].let { it.gap || it.noSpawn } } && pads.all { far(it.i, 10) } && walls.all { far(it, 12) }
             if (ok) BlockAt(i, b.off * s[i].hw, b.w) else null
         }
         val near = Array(n) { ArrayList<BlockAt>() }
@@ -173,11 +174,16 @@ class Track(val def: TrackDef) {
         blockNear = Array(n) { near[it] }
     }
 
-    /** The station nearest (x, z). With a [hint] (the last known station) it only searches nearby. */
-    fun nearest(x: Double, z: Double, hint: Int = -1): Int {
+    /**
+     * The station nearest (x, z). With a [hint] (the last known station) it only searches nearby.
+     * Without one it searches the whole track; pass the height [y] too where roads cross over each
+     * other (a bridge above a road), or it may pick the road underneath.
+     */
+    fun nearest(x: Double, z: Double, hint: Int = -1, y: Double = Double.NaN): Int {
         var best = if (hint < 0) 0 else hint; var bd = 1e18
         if (hint < 0) {
-            for (i in 0 until n) { val d = (s[i].x - x).let { it * it } + (s[i].z - z).let { it * it }; if (d < bd) { bd = d; best = i } }
+            val dy = if (y.isNaN()) 0.0 else 1.0
+            for (i in 0 until n) { val d = (s[i].x - x).let { it * it } + (s[i].z - z).let { it * it } + dy * (s[i].y - y).let { it * it }; if (d < bd) { bd = d; best = i } }
             return best
         }
         for (k in -14..14) { val i = (hint + k + n) % n; val d = (s[i].x - x).let { it * it } + (s[i].z - z).let { it * it }; if (d < bd) { bd = d; best = i } }

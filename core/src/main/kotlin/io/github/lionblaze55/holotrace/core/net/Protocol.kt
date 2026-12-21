@@ -128,10 +128,17 @@ object Codec {
     }
 
     /** A rider's controls, both ways ([input] with [into] fills an existing Input to avoid garbage). */
-    fun input(i: Input) = buildJsonObject {
+    /**
+     * Your controls, and [since]: the time on your own clock (ClientWorld.inputT) when you started
+     * holding them. The host echoes it back so your cycle can be checked against the right moment.
+     */
+    fun input(i: Input, since: Double = -1.0) = buildJsonObject {
         put("t", MsgType.IN); put("s", J.r(i.steer, 3)); put("b", i.boost); put("k", i.brake); put("h", J.r(i.thr, 2))
         put("j", i.jump); put("i", i.item); put("l", i.snapL); put("r", i.snapR)
+        if (since >= 0) put("c", J.r(since, 3))
     }
+    /** The rider's clock time sent with controls (see [input]), or -1 if none. */
+    fun inputSince(o: JsonObject) = with(J) { o.d("c", -1.0) }
     fun input(o: JsonObject, into: Input) = with(J) {
         into.steer = o.d("s").coerceIn(-1.0, 1.0); into.boost = o.b("b"); into.brake = o.b("k"); into.thr = o.d("h").coerceIn(-1.0, 1.0)
         into.jump = o.i("j"); into.item = o.i("i"); into.snapL = o.i("l"); into.snapR = o.i("r")
@@ -232,6 +239,9 @@ object Snapshots {
             }
         })
         put("p", buildJsonArray { for (p in g.pickups) add(buildJsonArray { add(JsonPrimitive(p.id)); add(JsonPrimitive(p.type)); add(JsonPrimitive(J.r(p.x, 2))); add(JsonPrimitive(J.r(p.z, 2))); add(JsonPrimitive(J.r(p.y, 2))); add(JsonPrimitive(if (p.gone > 0) 1 else 0)) }) })
+        // for each rider's own prediction: the clock time their controls started (their clock) and how long the host has applied them
+        val acks = g.cycles.filter { it.inSince >= 0 }
+        if (acks.isNotEmpty()) put("a", buildJsonObject { for (q in acks) put(q.id, buildJsonArray { add(JsonPrimitive(J.r(q.inSince, 3))); add(JsonPrimitive(J.r(g.t - q.inAt, 3))) }) })
         if (events.isNotEmpty()) put("e", JsonArray(events.mapNotNull { Events.encode(it) }))
     }
 

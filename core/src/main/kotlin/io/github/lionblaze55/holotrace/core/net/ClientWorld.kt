@@ -2,8 +2,11 @@
  * A rider's view of a match hosted on someone else's phone. The host runs the real match and
  * sends snapshots about 20 times a second; this mirror applies them and fills the gaps:
  *
- *  - Other riders are drawn a little in the past (110 ms), smoothly between the snapshots either
- *    side, so they never stutter.
+ *  - Other riders are drawn a little in the past, smoothly between the snapshots either side, so
+ *    they never stutter. Snapshots are placed on the host's own clock (its tick count), not by
+ *    when they happened to arrive, so network jitter doesn't shake them; the delay grows on a
+ *    jittery connection; and after a stall they're carried on for a moment and eased back
+ *    rather than jumping.
  *  - Your own cycle is predicted: it moves at once with your controls, using the same physics as
  *    the host, and is nudged toward where the host says it is. A big disagreement snaps it back.
  *
@@ -24,6 +27,7 @@ import io.github.lionblaze55.holotrace.core.sim.Input
 import io.github.lionblaze55.holotrace.core.sim.MatchConfig
 import io.github.lionblaze55.holotrace.core.sim.Mode
 import io.github.lionblaze55.holotrace.core.sim.Phase
+import io.github.lionblaze55.holotrace.core.sim.Physics
 import io.github.lionblaze55.holotrace.core.sim.Pickup
 import io.github.lionblaze55.holotrace.core.sim.SceneState
 import io.github.lionblaze55.holotrace.core.sim.Seg
@@ -69,17 +73,48 @@ class ClientWorld(val cfg: MatchConfig, val localId: String) : SceneState {
     private var ppx = Double.NaN; private var ppz = 0.0; private var ppy = 0.0; private var pph = 0.0
     /** Round-trip time to the host, seconds. */
     var rtt = 0.1
+    /** This rider's own clock: seconds of prediction run so far. */
+    var clock = 0.0; private set
+    /** The [clock] time the current controls were first used; send it with them (Codec.input). */
+    var inputT = 0.0; private set
+    private var lastKey = ""
+    /** Where the prediction had you, by [clock] time: time, x, z, heading, speed (the last two seconds). */
+    private val predHist = ArrayDeque<DoubleArray>()
+    /** From the latest snapshot: the clock time of the controls the host is applying, and for how long it has been. */
+    private var ackSince = -1.0; private var ackFor = 0.0
     /** How far into the next prediction tick the clock is (0..1), for smooth drawing. */
     var alpha = 1.0
-    private val interpDelay = 0.11
+    /** How far in the past other riders are drawn: 110 ms, plus more on a jittery connection. */
+    var interpDelay = 0.11
+        private set
+    /** Local time minus host time for the quickest snapshots seen (seconds), so host ticks can be placed on this clock. */
+    private var clockOffset = Double.NaN
+    /** How late snapshots typically arrive beyond the quickest, seconds (smoothed). */
+    private var lateness = 0.0
+    /** Where each other rider was last drawn (x, z, y, heading), and whether it was alive, for easing. */
+    private val drawn = HashMap<String, DoubleArray>()
+    private val drawnAlive = HashMap<String, Boolean>()
 
     fun get(id: String): Cycle? = byId[id]
+
+    /** The host's clock time that other riders are drawn at, at local time [now] (for tests and debugging). */
+    fun shownHostTime(now: Double): Double = now - interpDelay - (if (clockOffset.isNaN()) 0.0 else clockOffset)
 
     /**
      * Applies a snapshot received at [now] seconds. Returns the events it carried, for sounds and
      * effects; segment removals from them are already applied.
      */
     fun applySnapshot(o: JsonObject, now: Double): List<GameEvent> {
+        // place this snapshot on our clock by the host's tick, not by when it arrived
+        val hostT = o.i("tk") * Physics.TICK
+        val off = now - hostT
+        if (clockOffset.isNaN() || off < clockOffset) clockOffset = off
+        else clockOffset += (off - clockOffset) * 0.002   // let it drift up if the connection slows for good
+        val late = off - clockOffset
+        // a single lag spike shouldn't hold everyone back for long: rise quickly, settle back within a second or two
+        lateness += (minOf(late, 0.2) - lateness) * (if (late > lateness) 0.1 else 0.05)
+        interpDelay = (0.1 + lateness * 1.5).coerceAtMost(0.3)
+        val at = hostT + clockOffset
         phase = Phase.entries.firstOrNull { it.name == o.s("ph") } ?: phase
         phaseT = o.d("pt"); shrink = o.d("sh", 1.0); round = o.i("rd", 1); roundT = o.d("rt")
         val events = (o["e"] as? JsonArray)?.mapNotNull { (it as? JsonObject)?.let { e -> Events.decode(e) } } ?: emptyList()
@@ -87,10 +122,14 @@ class ClientWorld(val cfg: MatchConfig, val localId: String) : SceneState {
         for (e in events) when (e) {
             is GameEvent.Round -> { for (c in cycles) { c.segs.clear(); history[c.id]?.clear() }; pred = null }
             is GameEvent.Collapse -> { val rm = e.removed.toSet(); for (c in cycles) c.segs.removeAll { (c.id to it.n) in rm } }
+            // back in at a spawn point: forget where they were before, so they appear there rather
+            // than sweeping across from where they died
+            is GameEvent.Respawn -> { history[e.id]?.clear(); drawnAlive[e.id] = false }
             // the host bounced you off a wall: take its heading straight away (see correct())
             is GameEvent.Glance -> if (e.id == localId) hostGlanced = true
             else -> {}
         }
+        ((o["a"] as? JsonObject)?.get(localId) as? JsonArray)?.let { a -> with(J) { ackSince = a.d(0); ackFor = a.d(1) } }
         (o["c"] as? JsonArray)?.forEach { el ->
             val a = el as? JsonArray ?: return@forEach
             val c = byId[a.s(0)] ?: return@forEach
@@ -103,7 +142,7 @@ class ClientWorld(val cfg: MatchConfig, val localId: String) : SceneState {
                 c.jumpT = a.d(15); c.phaseT = a.d(16); c.invulnT = a.d(17); c.surgeT = a.d(18); c.item = Snapshots.item(a.i(19)); c.roundWins = a.i(20); c.kills = a.i(21)
                 c.longT = a.d(22); c.place = a.i(23); c.kx = a.d(24); c.kz = a.d(25); c.vy = a.d(26); c.deaths = a.i(27); c.finishT = a.d(28)
                 val hst = history.getValue(c.id)
-                hst.addLast(Sample(now, a.d(1), a.d(2), a.d(3), a.d(4))); while (hst.size > 30) hst.removeFirst()
+                hst.addLast(Sample(at, a.d(1), a.d(2), a.d(3), a.d(4))); while (hst.size > 30) hst.removeFirst()
             }
         }
         (o["g"] as? JsonObject)?.forEach { (id, el) ->
@@ -138,11 +177,29 @@ class ClientWorld(val cfg: MatchConfig, val localId: String) : SceneState {
         if (!c.alive || phase != Phase.PLAY || p == null || !p.alive) {
             pred = Cycle(cfg.players[c.idx], c.idx, c.stats).also { q ->
                 q.x = hp[0]; q.z = hp[1]; q.y = hp[2]; q.h = hp[3]; q.v = c.v; q.boost = c.boost; q.alive = c.alive; q.groundY = hp[2]
-                q.si = track?.nearest(q.x, q.z) ?: 0; q.air = c.air; q.vy = c.vy
+                q.si = track?.nearest(q.x, q.z, y = q.y) ?: 0; q.air = c.air; q.vy = c.vy
             }
-            fresh = true; ppx = Double.NaN
+            fresh = true; ppx = Double.NaN; predHist.clear(); fix.fill(0.0)
             return
         }
+        // where the prediction had you at the moment this snapshot shows: the host has applied your
+        // current controls for ackFor seconds, and you began them at ackSince on your own clock
+        val rec = if (ackSince >= 0) recorded(ackSince + ackFor) else null
+        if (rec != null) {
+            val dx = hp[0] - rec[1]; val dz = hp[1] - rec[2]; val dh = wrapAng(hp[3] - rec[3])
+            if (hypot(dx, dz) > 20) { shiftPrediction(p, dx, dz, dh, 0.0); fix[0] = 0.0; fix[1] = 0.0; fix[2] = 0.0; ppx = Double.NaN }
+            else if (hostGlanced) { shiftPrediction(p, dx * 0.7, dz * 0.7, dh, 0.0); fix[0] = dx * 0.3; fix[1] = dz * 0.3; fix[2] = 0.0 }
+            // the rest is eased in over the next few frames (see predict), so it never shows as a jump
+            else { fix[0] = dx; fix[1] = dz; fix[2] = dh }
+            shiftPrediction(p, 0.0, 0.0, 0.0, (c.v - rec[4]) * 0.3)
+            p.boost += (c.boost - p.boost) * 0.3
+            p.shield = c.shield; p.phaseT = c.phaseT; p.invulnT = c.invulnT; p.item = c.item; p.surgeT = c.surgeT
+            if (!p.air && c.air) { p.air = true; p.vy = c.vy; p.y = hp[2] }
+            p.kx = c.kx; p.kz = c.kz
+            hostGlanced = false
+            return
+        }
+        // no echo from the host (an older version): guess, carrying its position on by half the round trip
         val lat = min(0.4, rtt / 2)
         val ax = hp[0] + cos(hp[3]) * c.v * lat; val az = hp[1] + sin(hp[3]) * c.v * lat
         val err = hypot(ax - p.x, az - p.z)
@@ -159,10 +216,37 @@ class ClientWorld(val cfg: MatchConfig, val localId: String) : SceneState {
         hostGlanced = false
     }
 
+    /** What's left of the latest correction (x, z, heading), eased in a little each tick. */
+    private val fix = DoubleArray(3)
+
+    /** Moves the prediction and its record together, so the next snapshot doesn't count a correction twice. */
+    private fun shiftPrediction(p: Cycle, dx: Double, dz: Double, dh: Double, dv: Double) {
+        p.x += dx; p.z += dz; p.h = wrapAng(p.h + dh); p.v += dv
+        for (q in predHist) { q[1] += dx; q[2] += dz; q[3] = wrapAng(q[3] + dh); q[4] += dv }
+    }
+
+    /** The recorded prediction at clock time [t], or null if it's not in the record. */
+    private fun recorded(t: Double): DoubleArray? {
+        if (predHist.size < 2 || t < predHist.first()[0] || t > predHist.last()[0] + 0.02) return null
+        var i = predHist.size - 1
+        while (i > 0 && predHist[i - 1][0] > t) i--
+        val b = predHist[i]; val a = predHist[maxOf(0, i - 1)]
+        val f = if (b[0] > a[0]) ((t - a[0]) / (b[0] - a[0])).coerceIn(0.0, 1.0) else 1.0
+        return doubleArrayOf(t, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f, a[3] + wrapAng(b[3] - a[3]) * f, a[4] + (b[4] - a[4]) * f)
+    }
+
     /** Moves your predicted cycle on by [dt] with controls [inp]. */
     fun predict(dt: Double, inp: Input) {
-        val p = pred ?: return
-        if (phase != Phase.PLAY) return
+        val key = "${inp.steer}|${inp.boost}|${inp.brake}|${inp.thr}|${inp.jump}|${inp.snapL}|${inp.snapR}|${inp.item}"
+        if (key != lastKey) { lastKey = key; inputT = clock }
+        clock += dt
+        val p = pred ?: run { predHist.clear(); return }
+        if (phase != Phase.PLAY) { predHist.clear(); return }
+        if (fix[0] != 0.0 || fix[1] != 0.0 || fix[2] != 0.0) {
+            val f = 0.15
+            shiftPrediction(p, fix[0] * f, fix[1] * f, fix[2] * f, 0.0)
+            for (i in 0..2) { fix[i] *= 1 - f; if (abs(fix[i]) < 1e-4) fix[i] = 0.0 }
+        }
         if (fresh) { fresh = false; p.lastJump = inp.jump; p.lastSnapL = inp.snapL; p.lastSnapR = inp.snapR; p.lastItem = inp.item }
         ppx = p.x; ppz = p.z; ppy = p.y; pph = p.h
         p.input.set(inp); p.input.item = p.lastItem    // items are the host's business
@@ -171,6 +255,7 @@ class ClientWorld(val cfg: MatchConfig, val localId: String) : SceneState {
         p.ledge = false
         if (tr != null) keepOnRoad(p, tr)
         stopAtWakes(p)
+        predHist.addLast(doubleArrayOf(clock, p.x, p.z, p.h, p.v)); while (predHist.size > 150) predHist.removeFirst()
     }
 
     /**
@@ -237,14 +322,23 @@ class ClientWorld(val cfg: MatchConfig, val localId: String) : SceneState {
             while (i > 0 && b[i - 1].t > t) i--
             val B = b[i]; val A = b[max(0, i - 1)]
             var k = if (B.t == A.t) 1.0 else (t - A.t) / (B.t - A.t)
+            var tx: Double; var tz: Double; var ty: Double; var th: Double
             if (k > 1) {
-                // past the newest snapshot: carry on along the heading for a moment
-                val ex = min(0.15, t - B.t)
-                c.rx = B.x + cos(B.h) * c.v * ex; c.rz = B.z + sin(B.h) * c.v * ex; c.ry = B.y; c.rh = B.h
+                // past the newest snapshot (a stall): carry on along the heading for a moment
+                val ex = min(0.3, t - B.t)
+                tx = B.x + cos(B.h) * c.v * ex; tz = B.z + sin(B.h) * c.v * ex; ty = B.y; th = B.h
             } else {
                 k = max(0.0, k)
-                c.rx = A.x + (B.x - A.x) * k; c.rz = A.z + (B.z - A.z) * k; c.ry = A.y + (B.y - A.y) * k; c.rh = A.h + wrapAng(B.h - A.h) * k
+                tx = A.x + (B.x - A.x) * k; tz = A.z + (B.z - A.z) * k; ty = A.y + (B.y - A.y) * k; th = A.h + wrapAng(B.h - A.h) * k
             }
+            // ease toward that, so a late snapshot doesn't make it jump; a respawn or a big gap cuts straight there
+            val d = drawn[c.id]
+            if (d != null && drawnAlive[c.id] == true && c.alive && hypot(tx - d[0], tz - d[1]) < 15) {
+                val e = 0.4
+                tx = d[0] + (tx - d[0]) * e; tz = d[1] + (tz - d[1]) * e; ty = d[2] + (ty - d[2]) * e; th = d[3] + wrapAng(th - d[3]) * e
+            }
+            drawn[c.id] = doubleArrayOf(tx, tz, ty, th); drawnAlive[c.id] = c.alive
+            c.rx = tx; c.rz = tz; c.ry = ty; c.rh = th
             c.x = c.rx; c.z = c.rz; c.y = c.ry; c.h = c.rh
         }
     }

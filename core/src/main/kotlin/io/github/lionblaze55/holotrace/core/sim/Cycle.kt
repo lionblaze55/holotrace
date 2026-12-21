@@ -77,6 +77,8 @@ class Cycle(slot: PlayerSlot, val idx: Int, var stats: Stats) {
     val id = slot.id
     var name = slot.name
     var isBot = slot.isBot
+    /** For a rider on another phone: their clock time when they began their current controls (-1 for none), and the match time those arrived here. */
+    var inSince = -1.0; var inAt = 0.0
     val design = slot.design
     val team = slot.team
     val rival = slot.rival

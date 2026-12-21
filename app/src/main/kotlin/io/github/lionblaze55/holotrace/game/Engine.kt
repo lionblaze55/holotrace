@@ -97,12 +97,14 @@ class Engine(private val audio: AudioOut, private val haptics: Haptics, private 
     private var acc = 0.0
 
     /** Controls received from riders in the room, by rider id (hosting). */
-    private val remoteInputs = ConcurrentHashMap<String, Input>()
+    /** The latest controls from each rider on another phone, with the clock time they began them (see Codec.input). */
+    private class RemoteIn(val inp: Input, val since: Double)
+    private val remoteInputs = ConcurrentHashMap<String, RemoteIn>()
     /** Snapshots received from the host, with the time they arrived (joined). */
     private val snapshots = ConcurrentLinkedQueue<Pair<JsonObject, Double>>()
 
     /** Records a rider's controls (hosting). Any thread. */
-    fun remoteInput(id: String, i: Input) { remoteInputs[id] = i }
+    fun remoteInput(id: String, i: Input, since: Double = -1.0) { remoteInputs[id] = RemoteIn(i, since) }
     /** Queues a snapshot from the host (joined). Any thread. */
     fun snapshot(o: JsonObject) { snapshots += o to now() }
     private fun now() = SystemClock.elapsedRealtimeNanos() / 1e9
@@ -227,7 +229,11 @@ class Engine(private val audio: AudioOut, private val haptics: Haptics, private 
             if (!paused) {
                 acc += dt; var n = 0
                 while (acc >= Physics.TICK && n < 12) {
-                    for ((id, ri) in remoteInputs) g.cycles.firstOrNull { it.id == id }?.input?.set(ri)
+                    for ((id, ri) in remoteInputs) g.cycles.firstOrNull { it.id == id }?.let { c ->
+                        c.input.set(ri.inp)
+                        // note when new controls arrived, so the snapshot can tell the rider how long they've applied
+                        if (ri.since != c.inSince) { c.inSince = ri.since; c.inAt = g.t }
+                    }
                     g.step(Physics.TICK); acc -= Physics.TICK; n++
                     val evs = g.drainEvents()
                     for (e in evs) handle(e, g)
@@ -258,7 +264,7 @@ class Engine(private val audio: AudioOut, private val haptics: Haptics, private 
             // controls go to the host up to 30 times a second, and only when they change (or every 0.2 s as a keep-alive)
             rm.sendT += dt
             val key = "%.2f%b%b%d%d%d%d%.1f".format(inp.steer, inp.boost, inp.brake, inp.jump, inp.item, inp.snapL, inp.snapR, inp.thr)
-            if (rm.sendT > 1 / 30.0 && (key != rm.lastKey || rm.sendT > 0.2)) { rm.link.send(Codec.input(inp)); rm.lastKey = key; rm.sendT = 0.0 }
+            if (rm.sendT > 1 / 30.0 && (key != rm.lastKey || rm.sendT > 0.2)) { rm.link.send(Codec.input(inp, w.inputT)); rm.lastKey = key; rm.sendT = 0.0 }
             w.alpha = min(1.0, acc / Physics.TICK)
             w.prepareRender(now())
             return w

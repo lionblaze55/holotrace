@@ -301,7 +301,7 @@ class Session(val kind: Kind, private val store: SaveStore, private val engine: 
             override fun onMessage(id: String, o: JsonObject) {
                 when (o.s("t")) {
                     // controls are hot: straight to the engine, no UI hop
-                    MsgType.IN -> { val inp = Input(); Codec.input(o, inp); engine.remoteInput(id, inp) }
+                    MsgType.IN -> { val inp = Input(); Codec.input(o, inp); engine.remoteInput(id, inp, Codec.inputSince(o)) }
                     MsgType.PING -> host?.send(id, Codec.msg(MsgType.PONG) { it["c"] = o["c"] ?: JsonPrimitive(0) })
                     MsgType.HELLO, MsgType.CUST -> ui { join(id, o) }
                     MsgType.VOTE -> ui { o.s("v")?.let { countVote(id, it) } }

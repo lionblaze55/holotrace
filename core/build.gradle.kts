@@ -25,6 +25,12 @@ tasks.test {
     (findProperty("holotrace.audio") as String?)?.let { systemProperty("holotrace.audio", it); outputs.upToDateWhen { false } }
     // -Pholotrace.balance=<matches> makes BalanceTest play that many bot matches per mode and print how each cycle does
     (findProperty("holotrace.balance") as String?)?.let { systemProperty("holotrace.balance", it); outputs.upToDateWhen { false } }
+    // -Pholotrace.net=1 makes NetSimTest play every mode over every simulated connection and print what riders would see
+    // (=arena or =race for one mode, =dm for deathmatch, or a map name); -Pholotrace.netdebug=1 prints each odd moment,
+    // -Pholotrace.netbad=1 keeps =dm to the bad connection
+    (findProperty("holotrace.net") as String?)?.let { systemProperty("holotrace.net", it); outputs.upToDateWhen { false } }
+    (findProperty("holotrace.netdebug") as String?)?.let { systemProperty("holotrace.netdebug", it); outputs.upToDateWhen { false } }
+    (findProperty("holotrace.netbad") as String?)?.let { systemProperty("holotrace.netbad", it); outputs.upToDateWhen { false } }
     // -Pholotrace.balance.races=1 skips the arena matches
     (findProperty("holotrace.balance.races") as String?)?.let { systemProperty("holotrace.balance.races", it) }
 }

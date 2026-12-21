@@ -326,7 +326,7 @@ class Renderer(private val gl: Gl, var quality: Quality) {
                 if (bst && !vw.wasBoost) { fx.ring(x - cos(hd) * 1.6f, y, z - sin(hd) * 1.6f, vw.look.wake, 5f, 0.3f); fx.star(x - cos(hd) * 2.2f, y + 0.9f, z - sin(hd) * 2.2f, vw.look.wake, 2.4f) }
                 vw.wasBoost = bst
                 if (track != null) {   // lean with the banking
-                    vw.si = track.nearest(c.rx, c.rz, vw.si); val ts = track.s[vw.si]
+                    vw.si = track.nearest(c.rx, c.rz, vw.si, c.ry); val ts = track.s[vw.si]
                     val target = (-atan(ts.bank) * (cos(c.rh) * ts.tx + sin(c.rh) * ts.tz)).toFloat()
                     vw.anim.bank += (target - vw.anim.bank) * min(1f, dt * 8)
                 }

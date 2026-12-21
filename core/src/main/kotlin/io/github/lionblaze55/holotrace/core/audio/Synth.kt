@@ -142,30 +142,40 @@ class Synth(val rate: Int) {
     // ------------------------------------------------------------------ motor
 
     /**
-     * The motor: these are electric machines, so it's a warm hum that climbs with speed, two
-     * oscillators a hair apart so it shimmers instead of whining, with a brighter overtone and a
-     * rush of air under boost. It's kept low and soft: it never stops, so it must never grate.
+     * The motor: these are electric machines, so it's a deep, smooth hum, not an engine. Pure sine
+     * tones (the note, its octave and a touch of the fifth above) with a twin a hair out of tune, so
+     * it shimmers slowly. The bottom end swells and falls in a slow wave, and a soft singing tone
+     * rides a few octaves up. The note, the wave and the singing tone all climb with speed,
+     * lift under boost and sink as you brake.
+     * The note is very low; its octave (90–200 Hz) is what a phone's speaker mostly plays.
      */
     private inner class Motor {
-        val o1 = Osc(Wave.SINE, Curve(95f)); val o1b = Osc(Wave.SINE, Curve(95f)); val o2 = Osc(Wave.TRIANGLE, Curve(190f))
-        val o3 = Osc(Wave.SINE, Curve(47f)); val o4 = Osc(Wave.SAW, Curve(285f))
+        val o1 = Osc(Wave.SINE, Curve(46f)); val o1b = Osc(Wave.SINE, Curve(46f))
+        val o2 = Osc(Wave.SINE, Curve(92f)); val o3 = Osc(Wave.SINE, Curve(138f))
+        val whine = Osc(Wave.SINE, Curve(320f))
         val noise = Noise(9)
         // targets set by the game, and the values that glide toward them
         var on = false; var speed = 0f; var boost = false
-        var base = 95f; var g4 = 0f; var fc = 500f; var g = 0f; var nf = 400f; var ng = 0f
-        val lp = OnePole(); val band = Band()
+        var base = 46f; var rate = 1.5f; var ph = 0f; var g = 0f; var gw = 0f; var nf = 400f; var ng = 0f
+        val band = Band()
         fun toward(cur: Float, target: Float, tc: Float) = cur + (target - cur) * (1 - exp(-1f / (tc * r)))
         fun next(): Float {
             val s = speed.coerceIn(0f, 1.5f)
-            base = toward(base, 95 + s * 250 + (if (boost) 40 else 0), 0.14f)
-            g4 = toward(g4, if (boost) 0.16f else 0.03f, 0.18f)
-            fc = toward(fc, 500 + s * 1300 + (if (boost) 900 else 0), 0.2f)
-            g = toward(g, if (on) 0.018f + s * 0.02f else 0f, 0.2f)
+            base = toward(base, 46 + s * 42 + (if (boost) 14 else 0), 0.16f)
+            // waves a second: slow when crawling, quicker at speed, quicker still boosting
+            rate = toward(rate, 1.5f + s * 2.5f + (if (boost) 2 else 0), 0.25f)
+            g = toward(g, if (on) 0.065f + s * 0.025f else 0f, 0.15f)
+            gw = toward(gw, if (on) 0.004f + s * 0.005f + (if (boost) 0.004f else 0f) else 0f, 0.2f)
             nf = toward(nf, 400 + s * 1100, 0.2f)
-            ng = toward(ng, if (on) (if (boost) 0.03f else 0.003f + s * 0.012f) else 0f, 0.2f)
+            ng = toward(ng, if (on) (if (boost) 0.01f else 0.001f + s * 0.003f) else 0f, 0.2f)
             if (g < 1e-5f && ng < 1e-5f) return 0f
-            val x = o1.at(base, r) + 0.5f * o1b.at(base * 1.007f, r) + 0.2f * o2.at(base * 2.005f, r) + 0.55f * o3.at(base / 2, r) + g4 * o4.at(base * 3.01f, r)
-            return lp.process(x, fc, r) * g + band.process(noise.next(), nf, r) * ng
+            ph += rate / r; if (ph >= 1f) ph -= 1f
+            val c = 0.5f + 0.5f * kotlin.math.cos(6.2831855f * ph)
+            // the bottom end swells and falls in a slow wave; the tones above it stay steady
+            val wave = 0.5f + 0.5f * c
+            val low = (0.6f * o1.at(base, r) + 0.4f * o1b.at(base * 1.004f, r)) * (0.45f + 0.75f * wave)
+            val hum = low + 0.45f * o2.at(base * 2, r) + 0.16f * o3.at(base * 3, r)
+            return hum * g + whine.at(base * 7, r) * gw + band.process(noise.next(), nf, r) * ng
         }
     }
     /** A one-pole low-pass whose cutoff can change every sample (cheap, for the motor and the crusher). */
