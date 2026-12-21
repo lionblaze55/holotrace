@@ -2,6 +2,17 @@
 
 ## 2.7.4
 
+- **New tuning.** Four stats, Top speed, Acceleration, Handling and Armor, each a bar from 0 to 10
+  with − and + buttons. Every stat is tied to one other in a ring: raising Top speed costs
+  Acceleration, Acceleration costs Armor, Armor costs Handling and Handling costs Top speed.
+  Lowering one gives the step back. Each stat moves up to three steps either way, so a tuned cycle
+  always has the same 20 points as a stock one. Older tunes go back to stock.
+- **Cycles rebalanced** to 20 points each. Each stat is 7 on one cycle, 3 on another and 5 on the
+  other two, so fully tuned, the best at a stat reaches 10 and the worst can go to 0. The Dart is
+  even at 5 across the board; the Razor is quick and nimble but slow flat out; the Glaive is the
+  fastest but slow to get going; the Bastion is the heaviest but turns wide. Every boost bar is now
+  the same size.
+- **Online, unfair tunes arrive as stock**, so nobody can bring extra points to a room.
 - **Wake, light lines and wheel lights always match.** They're now one colour, "Wake and lights"
   in the garage, so you can always tell whose wake is whose. Saved designs with separate light
   colours switch to their wake colour.

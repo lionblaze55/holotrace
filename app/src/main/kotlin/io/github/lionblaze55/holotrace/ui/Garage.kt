@@ -119,10 +119,10 @@ fun GarageScreen(app: AppModel) {
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     for (c in Cycles.ALL.filter { it.wheels == wheels }) {
                                         Column(Modifier.width(180.dp).background(Holo.panel2).border(if (d.chassis == c.id) 2.dp else 1.dp, if (d.chassis == c.id) Holo.cyan else Holo.line2)
-                                            .clickable { set("chassis", c.id); app.audio.synth.sfx.click() }.padding(12.dp)) {
+                                            .clickable { set("chassis", c.id); if (!save.tune.fits(c)) { app.store.update { it.copy(tune = Tune()) }; app.session?.myDesignChanged() }; app.audio.synth.sfx.click() }.padding(12.dp)) {
                                             Text(c.name.uppercase(), style = Holo.heading.copy(fontSize = 15.sp))
                                             Text(c.desc, style = Holo.hint)
-                                            for ((l, v) in listOf("Speed" to c.speed, "Dexterity" to c.dex, "Armor" to c.armor)) {
+                                            for (st in Tune.STATS) { val l = st.name; val v = c[st.id]
                                                 Row { Text(l, style = Holo.hint, modifier = Modifier.weight(1f)); Text("$v", style = Holo.hint.copy(color = Holo.text)) }
                                                 Box(Modifier.fillMaxWidth().height(4.dp).background(Color(0x14FFFFFF))) { Box(Modifier.fillMaxWidth(v / 10f).height(4.dp).background(holoGradient)) }
                                             }
@@ -130,7 +130,7 @@ fun GarageScreen(app: AppModel) {
                                     }
                                 }
                             }
-                            Text("Every cycle is yours to ride. Speed sets top speed and acceleration. Dexterity sets how tight you turn. Armor adds weight in a ram and lets you glance off walls at steeper angles and higher speeds; nothing survives hitting one head-on. Fine-tune any of them on the Tuning tab.", style = Holo.hint)
+                            Text("Every cycle is yours to ride, and each has the same 20 points spread differently. Handling sets how tight you turn. Armor adds weight in a ram and lets you glance off walls at steeper angles and higher speeds; nothing survives hitting one head-on. Trade points between them on the Tuning tab.", style = Holo.hint)
                         }
                         "body" -> {
                             Text("Body parts are cosmetic and free. They fit every cycle.", style = Holo.hint)
@@ -180,19 +180,12 @@ fun GarageScreen(app: AppModel) {
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { for (e in DesignSchema.EMBLEMS) HoloButton(e, small = true, primary = d.emblem == e) { set("emblem", e) } }
                         }
                         "tuning" -> {
-                            Text("Tuning is free and every setting is a tradeoff: nothing is just better. It applies in the campaign, quick play and any room that doesn't use stock cycles.", style = Holo.hint)
-                            for (part in Tune.PARTS) {
-                                val lv = save.tune[part.id]
-                                Column(Modifier.fillMaxWidth().background(Holo.panel2).padding(horizontal = 12.dp, vertical = 8.dp)) {
-                                    LabeledSlider(part.name, lv.toFloat(), Tune.MIN.toFloat()..Tune.MAX.toFloat(), if (lv == 0) "Balanced" else if (lv > 0) "+$lv" else "$lv", steps = Tune.MAX - Tune.MIN - 1) { v ->
-                                        val n = v.roundToInt()
-                                        if (n != lv) { app.store.update { it.copy(tune = it.tune.with(part.id, n)) }; app.audio.synth.sfx.click(); app.session?.myDesignChanged() }
-                                    }
-                                    Row { Text("◂ " + part.low, style = Holo.hint, modifier = Modifier.weight(1f)); Text(part.high + " ▸", style = Holo.hint) }
-                                }
+                            Text("Tuning is free. It applies in the campaign, quick play and any room that doesn't use stock cycles.", style = Holo.hint)
+                            val ch = Cycles.byId(d.chassis)
+                            TuningPanel(ch, save.tune, { t -> app.store.update { it.copy(tune = t) }; app.audio.synth.sfx.click(); app.session?.myDesignChanged() }) {
+                                app.store.update { it.copy(tune = Tune()) }; app.audio.synth.sfx.click(); app.session?.myDesignChanged()
                             }
-                            TuneSheet(d.chassis, save.tune)
-                            HoloButton("Reset tuning", small = true, enabled = save.tune != Tune()) { app.store.update { it.copy(tune = Tune()) }; app.session?.myDesignChanged() }
+                            TuneSheet(ch, save.tune)
                         }
                         else -> Designs(app, d, save)
                     }
@@ -354,35 +347,3 @@ private fun Designs(app: AppModel, d: Design, save: SaveData) {
     }
 }
 
-/**
- * What tuning does to cycle [chassis]: each number as it is now, with how far tuning has moved it
- * from the untuned cycle (green where it helps, orange where it costs).
- */
-@Composable
-private fun TuneSheet(chassis: String, tune: Tune) {
-    val base = Rules.computeStats(chassis, Tune(), false)
-    val now = Rules.computeStats(chassis, tune, false)
-    @Composable fun line(label: String, v: Double, b: Double, fmt: (Double) -> String, higherIsBetter: Boolean = true) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(label, style = Holo.hint, modifier = Modifier.weight(1f))
-            val diff = v - b
-            if (kotlin.math.abs(diff) > 1e-6) {
-                val good = (diff > 0) == higherIsBetter
-                Text((if (diff > 0) "+" else "−") + fmt(kotlin.math.abs(diff)) + "  ", style = Holo.hint.copy(color = if (good) Holo.good else Holo.orange, fontSize = 11.sp))
-            }
-            Text(fmt(v), style = Holo.body.copy(fontWeight = FontWeight.Bold))
-        }
-    }
-    Column(Modifier.fillMaxWidth().background(Holo.panel2).padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(Cycles.byId(chassis).name.uppercase() + " AS TUNED", style = Holo.label)
-        line("Top speed", now.vmax * 3.6, base.vmax * 3.6, { "${it.roundToInt()} km/h" })
-        line("Acceleration", now.accel, base.accel, { "%.1f".format(it) })
-        line("Turning", Math.toDegrees(now.turn), Math.toDegrees(base.turn), { "${it.roundToInt()}°/s" })
-        line("Armor", now.armor.toDouble(), base.armor.toDouble(), { "${it.roundToInt()}" })
-        // the steepest wall you can glance off at full speed, which armor widens
-        line("Glance at top speed", Math.toDegrees(io.github.lionblaze55.holotrace.core.sim.Physics.glanceLimit(1.0, now.armor)), Math.toDegrees(io.github.lionblaze55.holotrace.core.sim.Physics.glanceLimit(1.0, base.armor)), { "${it.roundToInt()}°" })
-        line("Weight in a ram", now.mass, base.mass, { "%.2f".format(it) })
-        line("Boost charge", now.boostCap, base.boostCap, { "${it.roundToInt()}" })
-        line("Boost refill", now.boostRefill * 100, base.boostRefill * 100, { "${it.roundToInt()}%" })
-    }
-}

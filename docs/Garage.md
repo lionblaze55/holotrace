@@ -5,7 +5,7 @@ menus, so you see every change as you make it.
 
 ## Tabs
 
-- **Cycle:** the chassis, with different Speed, Dexterity and Armor. Every cycle is yours from the
+- **Cycle:** the chassis, with different Top speed, Acceleration, Handling and Armor. Every cycle is yours from the
   start.
 - **Body:** fairings, wheels and the details on the frame. **Reset body to stock** puts it back.
 - **Paint:** the main colour, the trim, and the wake and lights. The wake, the light lines and the
@@ -18,12 +18,15 @@ menus, so you see every change as you make it.
 
 ## Cycles
 
-| Cycle | What it is |
-|---|---|
-| Dart | The all-rounder. Balanced and forgiving. |
-| Razor | Small and light, with a tail that kicks up over the rear wheel. Turns inside anything, but loses rams. |
-| Glaive | Long and low on big wheels, with a blade along each side and a big boost capacitor. |
-| Bastion | The trike. Two front wheels set wide, with the body sweeping out over each; heavy and hard to kill. It stays flat in turns instead of leaning. |
+| Cycle | Top speed | Acceleration | Handling | Armor | What it is |
+|---|---|---|---|---|---|
+| Dart | 5 | 5 | 5 | 5 | The all-rounder: even in everything, and tunes any way you like. |
+| Razor | 3 | 7 | 7 | 3 | Small and light, with a tail that kicks up over the rear wheel. Quick off the line and turns inside anything, but slow flat out and loses rams. |
+| Glaive | 7 | 3 | 5 | 5 | Long and low on big wheels, with a blade along each side. The fastest at the top end, but slow to get there. |
+| Bastion | 5 | 5 | 3 | 7 | The trike. Two front wheels set wide, with the body sweeping out over each; heavy and hard to kill, but turns wide. It stays flat in turns instead of leaning. |
+
+Every cycle has 20 points. Each stat is 7 on one cycle, 3 on another and 5 on the other two, so
+none is simply better.
 
 ## Locked items
 
@@ -33,26 +36,38 @@ part of the campaign unlocks it. **Buy** keeps it; **Take it off** puts yours ba
 
 ## Stats
 
-- **Speed** sets top speed and acceleration.
-- **Dexterity** sets how tight you turn.
+Each stat is a bar from 0 to 10.
+
+- **Top speed** is how fast you go flat out, before boosting.
+- **Acceleration** is how quickly you get there, after a turn, a jump or a respawn.
+- **Handling** sets how tight you turn.
 - **Armor** is weight. A heavier cycle hits harder in a ram, wins head-on rams against lighter
   ones at the same speed, and can glance off walls at steeper angles and higher speeds. Armor never
   absorbs a hit: ride straight into a wall and you shatter, however heavy you are.
 
+Every cycle's boost bar is the same size.
+
 ## Tuning
 
-Each setting goes from −2 to +2, starts balanced at 0, and costs nothing to change. None of them
-is simply better; each trades one thing for another:
+Tuning moves points between the stats, for free. Each stat has **−** and **+** buttons and moves up
+to three steps either way, staying between 0 and 10. Every stat is tied to exactly one other, and
+they go round in a ring:
 
-| Setting | Turn it down for | Turn it up for |
+| Raise | and it costs | because |
 |---|---|---|
-| Gearing | Acceleration | Top speed |
-| Steering | Top speed | Tighter turns |
-| Plating | Lighter and quicker (less armor) | Heavier: more armor, glances off more, wins rams |
-| Capacitor | Faster boost refill | A bigger boost bar |
+| Top speed | Acceleration | taller gearing |
+| Acceleration | Armor | you shed plating to get quicker |
+| Armor | Handling | heavy plating steers slower |
+| Handling | Top speed | quick steering is twitchy at speed |
 
-The sheet under the sliders shows your cycle's numbers as tuned, with how far each has moved.
-Tuning counts in the campaign, quick play and any room that doesn't use stock cycles.
+Lowering a stat gives the step back to the same one. So a tuned cycle always has the same 20 points
+as a stock one, just spent differently. With full tuning, the best cycle at a stat can take it to
+10 (a Glaive to 10 top speed, say), and the worst can drop it to 0.
+
+Green steps on a bar are ones you've gained; orange outlines are ones you've given up. The sheet
+beside the bars shows your cycle's numbers as tuned. Tuning counts in the campaign, quick play and
+any room that doesn't use stock cycles; online, a tune that doesn't add up arrives as stock.
+Switching to a cycle your tune doesn't fit resets it.
 
 ## Credits
 

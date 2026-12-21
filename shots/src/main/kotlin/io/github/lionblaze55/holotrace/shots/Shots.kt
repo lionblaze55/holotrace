@@ -15,6 +15,20 @@ import io.github.lionblaze55.holotrace.core.match.MapVote
 import io.github.lionblaze55.holotrace.ui.Holo
 import io.github.lionblaze55.holotrace.ui.HoloTheme
 import io.github.lionblaze55.holotrace.ui.MainMenuView
+import io.github.lionblaze55.holotrace.ui.TuneSheet
+import io.github.lionblaze55.holotrace.ui.TuningPanel
+import io.github.lionblaze55.holotrace.core.data.Cycles
+import io.github.lionblaze55.holotrace.core.data.Tune
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.background
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import io.github.lionblaze55.holotrace.ui.MapVoteView
 import io.github.lionblaze55.holotrace.ui.VoteStage
 import org.jetbrains.skia.EncodedImageFormat
@@ -58,6 +72,16 @@ fun main(args: Array<String>) {
     // longest skyway names, to check they fit
     val tracks = listOf("switchback", "glasswater", "lattice", "trefoil")
     if (on("menu")) shoot("menu") { MainMenuView("2.7.0", "◆ Rider", Holo.cyan, "Bastion") {} }
+    // the garage's tuning tab, as it sits in the garage's left column
+    for ((name, ch, t) in listOf(Triple("tuning", "dart", Tune()), Triple("tuning-dart", "dart", Tune(top = 2, accel = -1, handling = -1)), Triple("tuning-bastion", "trike", Tune(armor = 3, handling = -3)), Triple("tuning-razor", "skiff", Tune(top = -2, accel = 2)))) {
+        if (on(name)) shoot(name) {
+            androidx.compose.foundation.layout.Row(Modifier.fillMaxSize().background(Holo.bg).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                // the garage's panel is about 410 dp wide on a phone
+                Column(Modifier.width(410.dp)) { TuningPanel(Cycles.byId(ch), t, {}) {} }
+                Column(Modifier.width(300.dp)) { TuneSheet(Cycles.byId(ch), t) }
+            }
+        }
+    }
     if (on("vote")) shoot("vote") { vote(false, arenas, mapOf("me" to "terrace", "p1" to "causeway", "p2" to "terrace"), VoteStage.VOTING, -1) }
     if (on("vote-tie")) shoot("vote-tie") { vote(false, arenas, mapOf("me" to "terrace", "p1" to "causeway", "p2" to "terrace", "p3" to "causeway"), VoteStage.SPINNING, 3, listOf("terrace", "causeway"), "terrace") }
     if (on("vote-landed")) shoot("vote-landed") { vote(false, arenas, mapOf("me" to "terrace", "p1" to "causeway", "p2" to "terrace", "p3" to "causeway"), VoteStage.LANDED, 2, listOf("terrace", "causeway"), "terrace") }

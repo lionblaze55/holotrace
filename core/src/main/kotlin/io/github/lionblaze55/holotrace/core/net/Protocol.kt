@@ -80,11 +80,10 @@ object J {
 
 /** Encoding of lobbies, tunes, match setups and controls. */
 object Codec {
-    /** A rider's tuning, both ways. Values out of range are clamped. */
-    fun tune(t: Tune) = buildJsonObject { put("engine", t.engine); put("gyro", t.gyro); put("struts", t.struts); put("cap", t.cap) }
+    /** A rider's tuning, both ways. An unfair tune (out of range, or not adding up to zero) arrives as stock. */
+    fun tune(t: Tune) = buildJsonObject { for (st in Tune.STATS) put(st.id, t[st.id]) }
     fun tune(o: JsonObject?): Tune {
-        fun f(k: String) = ((o?.get(k) as? JsonPrimitive)?.intOrNull ?: 0).coerceIn(Tune.MIN, Tune.MAX)
-        return Tune(f("engine"), f("gyro"), f("struts"), f("cap"))
+        return Tune.STATS.fold(Tune()) { acc, st -> acc.with(st.id, (o?.get(st.id) as? JsonPrimitive)?.intOrNull ?: 0) }.sanitized()
     }
 
     /** The lobby, both ways: settings, people and bots. */
