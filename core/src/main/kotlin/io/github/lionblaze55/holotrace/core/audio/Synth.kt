@@ -156,18 +156,22 @@ class Synth(val rate: Int) {
         val noise = Noise(9)
         // targets set by the game, and the values that glide toward them
         var on = false; var speed = 0f; var boost = false
+        var tick = 0
         var base = 46f; var rate = 1.5f; var ph = 0f; var g = 0f; var gw = 0f; var nf = 400f; var ng = 0f
         val band = Band()
-        fun toward(cur: Float, target: Float, tc: Float) = cur + (target - cur) * (1 - exp(-1f / (tc * r)))
+        // how far each value glides toward its target per sample, for glide times of 0.15–0.25 s
+        val k15 = 1 - exp(-1f / (0.15f * r)); val k16 = 1 - exp(-1f / (0.16f * r)); val k20 = 1 - exp(-1f / (0.2f * r)); val k25 = 1 - exp(-1f / (0.25f * r))
+        fun toward(cur: Float, target: Float, k: Float) = cur + (target - cur) * k
         fun next(): Float {
             val s = speed.coerceIn(0f, 1.5f)
-            base = toward(base, 46 + s * 42 + (if (boost) 14 else 0), 0.16f)
+            base = toward(base, 46 + s * 42 + (if (boost) 14 else 0), k16)
             // waves a second: slow when crawling, quicker at speed, quicker still boosting
-            rate = toward(rate, 1.5f + s * 2.5f + (if (boost) 2 else 0), 0.25f)
-            g = toward(g, if (on) 0.065f + s * 0.025f else 0f, 0.15f)
-            gw = toward(gw, if (on) 0.004f + s * 0.005f + (if (boost) 0.004f else 0f) else 0f, 0.2f)
-            nf = toward(nf, 400 + s * 1100, 0.2f)
-            ng = toward(ng, if (on) (if (boost) 0.01f else 0.001f + s * 0.003f) else 0f, 0.2f)
+            rate = toward(rate, 1.5f + s * 2.5f + (if (boost) 2 else 0), k25)
+            g = toward(g, if (on) 0.065f + s * 0.025f else 0f, k15)
+            gw = toward(gw, if (on) 0.004f + s * 0.005f + (if (boost) 0.004f else 0f) else 0f, k20)
+            // the hiss filter's cutoff moves in steps every 16 samples, so its filter isn't worked out again every sample
+            if (tick++ and 15 == 0) nf = toward(nf, 400 + s * 1100, k20 * 16)
+            ng = toward(ng, if (on) (if (boost) 0.01f else 0.001f + s * 0.003f) else 0f, k20)
             if (g < 1e-5f && ng < 1e-5f) return 0f
             ph += rate / r; if (ph >= 1f) ph -= 1f
             val c = 0.5f + 0.5f * kotlin.math.cos(6.2831855f * ph)
@@ -179,7 +183,13 @@ class Synth(val rate: Int) {
         }
     }
     /** A one-pole low-pass whose cutoff can change every sample (cheap, for the motor and the crusher). */
-    private class OnePole { var y = 0f; fun process(x: Float, f: Float, rate: Float): Float { y += (x - y) * (1 - exp(-6.2831855f * f / rate)); return y } }
+    private class OnePole {
+        var y = 0f; private var lastF = -1f; private var k = 0f
+        fun process(x: Float, f: Float, rate: Float): Float {
+            if (f != lastF) { lastF = f; k = 1 - exp(-6.2831855f * f / rate) }   // only when the cutoff moves
+            y += (x - y) * k; return y
+        }
+    }
     /** A rough band-pass: the difference of two one-pole low-passes either side of [f]. */
     private class Band { val a = OnePole(); val b = OnePole(); fun process(x: Float, f: Float, rate: Float) = (a.process(x, f * 1.5f, rate) - b.process(x, f / 1.5f, rate)) * 2 }
     private val motor = Motor()

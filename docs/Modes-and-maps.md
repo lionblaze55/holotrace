@@ -17,8 +17,14 @@ Races are built to stay close, whatever cycle you ride:
 - **Slipstream.** Ride close behind another rider, clear of their wake or just beside it, and you
   get pulled along faster (up to 12% in their tow). A halo bubble in your colour shows while
   you're in it. A leader can't simply ride away.
-- **Steering gets heavy at speed.** Flat out, you can't make the tight corners; lift or brake for
-  them. Handling decides how much you have to slow, and acceleration how fast you get back.
+- **Corners, blocks and walls.** Races steer just like the arena, but the tracks tighten in
+  places, and some have road blocks (slaloms, gates and tight chicanes) and jump walls right
+  across the road. Hit a block or a wall and you crash and respawn; jump the walls. Flat out you
+  won't thread a chicane, so the fastest cycle has to brake.
+- **Acceleration tails off near top speed.** Quick cycles get back up to speed fastest after a
+  corner; the Glaive takes longest to reach its high top speed. Landing a jump costs a little speed.
+- **Armor smashes through.** In races the Bastion ploughs through wakes, walls and blocks instead
+  of crashing, but loses most of its speed doing it.
 - **Catch-up surges.** A Surge lasts 2 seconds for the leader and up to 4.5 seconds for last place.
 - **Pickups** sit in four rows each lap.
 
@@ -49,7 +55,8 @@ cycle; a heavy one can take a wall at a steeper angle and keeps that to higher s
 | Boosting | about 12° |
 
 Anything steeper than that, and anything over 70° at any speed, shatters you (unless an Aegis
-shield takes the hit). Armor never absorbs a hit.
+shield takes the hit). In the arena, armor never absorbs a hit; in races the Bastion's armor smashes
+through instead (see above).
 
 Once an arena round's deck starts closing in, its edge no longer bounces you: touching it
 shatters you. That's what makes sure every round ends.

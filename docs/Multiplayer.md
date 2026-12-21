@@ -72,5 +72,12 @@ counts as a win for everyone on the team.
 
 ## Lag
 
-Your own cycle responds to your controls straight away; other riders are shown slightly in the past
-so they move smoothly. If the connection drops, the game tells you and returns to the menu.
+Your own cycle responds to your controls straight away. The host tells your phone when your latest
+controls reached it, so your phone can compare your cycle with the host's at exactly that moment
+and ease it into line over a few frames, rather than snapping it back.
+
+Other riders are shown slightly in the past (about a tenth of a second, more on a jittery
+connection) so they move smoothly; when one respawns they simply appear at their spawn point.
+
+Only the host decides crashes, kills, pickups and laps. If the connection drops, the game tells you
+and returns to the menu.

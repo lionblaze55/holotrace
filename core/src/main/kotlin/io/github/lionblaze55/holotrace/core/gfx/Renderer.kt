@@ -349,18 +349,23 @@ class Renderer(private val gl: Gl, var quality: Quality) {
             } else if (vw.spawned) vw.spawned = false
             vw.trail.update(c, trailEpoch)
         }
-        val gone = views.keys.filter { it !in seen }
-        for (id in gone) { views.remove(id)?.delete() }
-        kit.trim(views.values.map { it.gpu })
+        // riders who've left: free their views (rare, so only look when the count says so)
+        if (views.size > seen.size) {
+            val it = views.entries.iterator()
+            while (it.hasNext()) { val e = it.next(); if (e.key !in seen) { e.value.delete(); it.remove() } }
+        }
+        if (kit.cached > 12) kit.trim(views.values.map { it.gpu })
         // pickups' glows go in with the rest
         for (p in s.pickups) if (p.gone <= 0) glows.add(p.x.toFloat(), p.y.toFloat() + 1.4f + sin(time * 3 + p.id) * 0.25f, p.z.toFloat(), 5f, col(Pickups.ALL[p.type]?.hex ?: "#ffffff"), 0.7f)
     }
+
+    private val tagTmp = FloatArray(4)
 
     /** Works out where other riders' name tags go on screen. */
     private fun collectTags(s: SceneState, localId: String?) {
         nameTags.clear()
         if (!nameTagsOn) return
-        val tmp = FloatArray(4)
+        val tmp = tagTmp
         for (c in s.cycles) {
             if (c.id == localId || !c.alive) continue
             val dx = camera.pos[0] - c.rx; val dy = camera.pos[1] - c.ry; val dz = camera.pos[2] - c.rz
@@ -433,11 +438,11 @@ class Renderer(private val gl: Gl, var quality: Quality) {
 
     /** Soft dark ovals under each cycle (they rise into view as the cycle leaves the ground). */
     private fun drawShadows() {
-        val vis = views.values.filter { it.visible }
-        if (vis.isEmpty()) return
+        if (views.values.none { it.visible }) return
         sc.apply(State.ALPHA)
         kit.shadow.use(); kit.shadow.m4("uViewProj", f.viewProj)
-        for (vw in vis) {
+        for (vw in views.values) {
+            if (!vw.visible) continue
             Mat4.compose(tmpM, 0f, vw.shadowY, 0f, 0f, 0f, 0f, 6.2f * vw.shadowScale, 1f, 3.0f * vw.shadowScale)
             Mat4.mul(tmpM2, vw.pose.root, tmpM)
             kit.shadow.m4("uModel", tmpM2); kit.shadow.f1("uAlpha", vw.shadowAlpha)

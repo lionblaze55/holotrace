@@ -310,19 +310,20 @@ class Effects(private val gl: Gl) {
             gl.bindVertexArray(ringMesh.vao); gl.drawArraysInstanced(Gl.TRIANGLES, 0, ringMesh.count, rings.size)
         }
         // stars
-        val stars = flashes.filter { it.star }
-        if (stars.isNotEmpty()) {
+        val starCount = flashes.count { it.star }
+        if (starCount > 0) {
             starBuf.clear()
-            for (s in stars) {
+            for (s in flashes) {
+                if (!s.star) continue
                 val k = s.t / 0.32f; val e = 1 - (1 - min(1f, k * 2.2f)).pow(3)
                 starBuf.put(s.x).put(s.y).put(s.z).put(s.size * e).put(s.c.r).put(s.c.g).put(s.c.b).put(if (k < 0.45f) 1f else 1 - (k - 0.45f) / 0.55f).put(s.rot)
             }
             starBuf.flip()
-            gl.bindBuffer(Gl.ARRAY_BUFFER, starVbo); gl.bufferSubData(Gl.ARRAY_BUFFER, 0, stars.size * 36, starBuf)
+            gl.bindBuffer(Gl.ARRAY_BUFFER, starVbo); gl.bufferSubData(Gl.ARRAY_BUFFER, 0, starCount * 36, starBuf)
             sc.apply(State.ALPHA)
             starProg.use(); starProg.m4("uView", f.view); starProg.m4("uProj", f.proj)
             gl.activeTexture(Gl.TEXTURE0); gl.bindTexture(Gl.TEXTURE_2D, starTex); starProg.i1("uTex", 0)
-            gl.bindVertexArray(starMesh.vao); gl.drawArraysInstanced(Gl.TRIANGLES, 0, 6, stars.size)
+            gl.bindVertexArray(starMesh.vao); gl.drawArraysInstanced(Gl.TRIANGLES, 0, 6, starCount)
         }
         // spawn beams
         if (beams.isNotEmpty()) {

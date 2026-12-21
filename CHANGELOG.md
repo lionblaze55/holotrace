@@ -5,27 +5,49 @@
 - **Tuning is gone.** Each cycle rides as it is, so every rider on the same cycle is equal. The
   Stock/Tuned room option is gone with it.
 - **Six stats**, each a bar from 0 to 10: top speed, acceleration, handling, armor, boost and
-  recharge.
-- **Cycles rebalanced.** Top speed only differs a little (bars 4 to 6); each other stat is 7 on one
-  cycle, 3 on another and 5 on the other two. The Dart is even at 5; the Razor is quick and nimble
-  but light; the Glaive is a touch faster with the biggest boost but slow to get going and
-  recharge; the Bastion is the heaviest
+  recharge. Each is 7 on one cycle, 3 on another and 5 on the other two. The Dart is even at 5;
+  the Razor is quick and nimble but light and slowest flat out; the Glaive is the fastest flat out
+  with the biggest boost, but slow to get going and slow to recharge; the Bastion is the heaviest
   and recharges fastest but turns wide and has a small boost bar. The garage shows what each
   cycle's stats mean on the track.
-- **Races are a toss-up.** Any cycle can win: in a test of 40 bot races with two of each cycle,
-  wins came out 10 / 11 / 11 / 8 (before, the Glaive won every one).
-  - Slipstream: riding close behind another rider pulls you along, up to 12% faster.
-  - Steering gets heavy at speed in races, so tight corners make you lift; handling and
-    acceleration count.
+- **Races are a toss-up.** The fastest cycle has to brake and pick its way through, so the others
+  can keep up or pass. In a test of 32 bot races with two of each cycle, every cycle won some.
+  - Races steer exactly like the arena.
+  - Acceleration tails off as you near top speed, so quick cycles pull away out of corners and
+    the Glaive takes longest to reach its top speed.
+  - **Road blocks:** slaloms, gates and tight chicanes on some tracks (lots on Breaker, Ember,
+    Glasswater and Meridian). Crash into one and you respawn.
+  - **Jump walls:** barriers right across the road on some tracks. Jump them or crash.
+  - Landing a jump costs a little speed.
+  - The Bastion's armor smashes through wakes, walls and blocks in races, at the cost of most of
+    its speed.
+  - Slipstream: riding close behind another rider pulls you along, up to 12% faster. A halo in
+    your colour, with air streaming back over it, shows when you're in someone's tow.
   - A Surge lasts longer the further back you are, from 2 seconds for the leader to 4.5 for last.
   - Four rows of pickups per lap instead of two.
-  - Top speed differs less between cycles; acceleration and recharge differ more.
-  - **Slipstream bubble:** a halo in your colour, with air streaming back over it, shows when
-    you're in someone's tow.
-  - Bots never lift on the run-up to a gap.
+  - Bots brake for corners and blocks, jump the walls, and never lift on the run-up to a gap.
 - **Wake, light lines and wheel lights always match.** They're now one colour, "Wake and lights"
   in the garage, so you can always tell whose wake is whose. Saved designs with separate light
   colours switch to their wake colour.
+- **New motor sound:** a deep, smooth electric hum (the old one was almost silent on a phone
+  speaker). The bottom end swells in a slow wave and a soft singing tone rides above it; both
+  speed up and rise with your speed and boost, and sink as you brake.
+- **Smoother online play**, tested with a simulated match on every arena and several tracks over
+  LAN, Wi-Fi, mobile and bad connections:
+  - The host now tells your phone exactly when your controls reached it, so your own cycle is
+    checked against the right moment and corrected gently over a few frames. On a mobile
+    connection it no longer snaps back; on a bad one it snaps about twice a minute instead of
+    30 times.
+  - Other riders appear at their spawn point when they respawn, instead of sweeping across
+    the arena from where they crashed (in deathmatch this happened 30 to 60 times a minute).
+  - Other riders are placed using the host's own clock, so a jittery connection no longer shakes
+    them, and the delay grows only as much as the connection needs.
+  - After a respawn on Lattice Eight your phone could put you on the road under the bridge; it now
+    looks at height too.
+- **Faster:** the sound takes about a third less CPU (the mixer alone four times less): its
+  delays, filters and oscillators no longer divide or work out logarithms and exponentials every
+  sample. The HUD's minimap keeps its outline instead of rebuilding it 12 times a second, and the
+  renderer makes less garbage each frame. `PerfTest` times all of this.
 
 ## 2.7.3
 

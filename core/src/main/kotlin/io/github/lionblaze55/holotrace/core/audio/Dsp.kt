@@ -88,7 +88,9 @@ class Osc(val wave: Wave, val freq: Curve, cents: Float = 0f, val level: Float =
             Wave.SQUARE -> (if (p < 0.5f) 1f else -1f) + blep(p, dt) - blep((p + 0.5f) % 1f, dt)
             Wave.TRIANGLE -> if (p < 0.5f) 4 * p - 1 else 3 - 4 * p
         }
-        phase += f / rate; phase -= kotlin.math.floor(phase)
+        phase += f / rate
+        if (phase >= 1f) { phase -= 1f; if (phase >= 1f) phase -= kotlin.math.floor(phase) }
+        else if (phase < 0f) { phase += 1f; if (phase < 0f) phase -= kotlin.math.floor(phase) }
         return out
     }
 
@@ -123,6 +125,8 @@ class Biquad(val type: FilterType, val q: Float, val freq: Curve) {
     private var x1 = 0f; private var x2 = 0f; private var y1 = 0f; private var y2 = 0f
     private var k = 0
     private var lastF = -1f
+    /** The filter's Q as the formulas want it (fixed, so worked out once). */
+    private val qq = if (type == FilterType.BANDPASS) max(q, 0.0001f).toDouble() else 10.0.pow(q / 20.0)
 
     fun next(x: Float, rate: Float): Float {
         val f = freq.next()
@@ -135,7 +139,6 @@ class Biquad(val type: FilterType, val q: Float, val freq: Curve) {
     private fun coeffs(f: Float, rate: Float) {
         val w = 2 * PI * (f.coerceIn(10f, rate * 0.49f) / rate)
         val cw = cos(w); val sw = sin(w)
-        val qq = if (type == FilterType.BANDPASS) max(q, 0.0001f).toDouble() else 10.0.pow(q / 20.0)
         val alpha = sw / (2 * qq)
         val a0: Double
         when (type) {
@@ -182,8 +185,9 @@ class DelayLine(maxSamples: Int) {
     /** The longest delay it can hold, in samples. */
     val size: Int get() = buf.size
     private var w = 0
-    fun read(delay: Int): Float = buf[(w - delay + buf.size) % buf.size]
-    fun write(x: Float) { buf[w] = x; w = (w + 1) % buf.size }
+    // wrapping with a compare rather than %: these run dozens of times a sample
+    fun read(delay: Int): Float { var i = w - delay; if (i < 0) i += buf.size; return buf[i] }
+    fun write(x: Float) { buf[w] = x; w++; if (w == buf.size) w = 0 }
 }
 
 /**
@@ -192,11 +196,11 @@ class DelayLine(maxSamples: Int) {
  * reverb is wide in stereo.
  */
 class Room(rate: Int, spread: Int = 0) {
-    private val combLen = intArrayOf(1116, 1188, 1277, 1356).map { ((it + spread) * rate / 44100f).toInt() }
-    private val combs = combLen.map { DelayLine(it + 1) }
+    private val combLen = intArrayOf(1116, 1188, 1277, 1356).let { l -> IntArray(4) { ((l[it] + spread) * rate / 44100f).toInt() } }
+    private val combs = Array(4) { DelayLine(combLen[it] + 1) }
     private val damp = FloatArray(4)
-    private val apLen = intArrayOf(556, 441).map { ((it + spread) * rate / 44100f).toInt() }
-    private val aps = apLen.map { DelayLine(it + 1) }
+    private val apLen = intArrayOf(556, 441).let { l -> IntArray(2) { ((l[it] + spread) * rate / 44100f).toInt() } }
+    private val aps = Array(2) { DelayLine(apLen[it] + 1) }
     private val fb = 0.8f
 
     fun process(x: Float): Float {
@@ -230,8 +234,8 @@ class Compressor(rate: Int) {
      */
     fun gain(level: Float): Float {
         env = if (level > env) att * env + (1 - att) * level else rel * env + (1 - rel) * level
-        // the gain moves slowly next to the signal, so it's worked out every fourth sample
-        if (n++ and 3 == 0) {
+        // the gain moves slowly next to the signal, so it's worked out every eighth sample
+        if (n++ and 7 == 0) {
             val over = 20 * log10(max(env, 1e-6f)) + 16f
             val red = when {
                 over <= -6f -> 0f

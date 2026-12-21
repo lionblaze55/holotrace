@@ -77,3 +77,26 @@ matches, then prints how each cycle did. It only runs when asked for:
 
 Add `-Pholotrace.balance.races=1` to skip the arena matches. With fair cycles the wins come out
 about even. Run it after changing any stat, the driving model or a track.
+
+## Network check
+
+`NetSimTest` plays whole matches as they'd go online: a host, two riders on other phones each
+running their own copy of the match from the snapshots they receive, and bots. Every message goes
+through a simulated connection (LAN, Wi-Fi, mobile with lag spikes, or bad). For each match it
+prints how far riders' own cycles and other riders were drawn from the truth, how often anything
+jumped, how far behind other riders were shown, crashes per minute for riders against the host,
+deaths from a wake not yet on the rider's screen, bandwidth, and whether every event and the
+results arrived. A quick mobile check always runs with the other tests; the full set is opt-in:
+
+    ./gradlew :core:test --tests '*NetSimTest*every*' -Pholotrace.net=arena -i
+
+Use `=1` for everything, `=race` for races, `=dm` for deathmatch on each connection, or a map name
+for that map on LAN. `-Pholotrace.netdebug=1` prints each crash, jump and snap as it happens.
+Run it after changing the protocol, prediction, smoothing or anything that moves cycles.
+
+## Timings
+
+`PerfTest` times the work done each frame on the CPU: a simulation tick with eight bots, encoding
+and reading a snapshot, the rider's prediction and one second of sound:
+
+    ./gradlew :core:test --tests '*PerfTest*' -Pholotrace.perf=1 -i

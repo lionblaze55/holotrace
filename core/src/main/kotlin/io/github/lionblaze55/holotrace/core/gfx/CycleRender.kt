@@ -153,9 +153,13 @@ class CycleKit(private val gl: Gl) {
         return cache.getOrPut(m.key) { CycleGpu(gl, m) }
     }
 
-    /** Frees models no longer used by any of [inUse]. */
+    private val keep = HashSet<String>()
+    /** How many models are cached; [trim] only needs calling past a dozen. */
+    val cached get() = cache.size
+
+    /** Frees models no longer used by any of [inUse] (once more than a dozen are cached). */
     fun trim(inUse: Collection<CycleGpu>) {
-        val keep = inUse.map { it.model.key }.toSet()
+        keep.clear(); for (g in inUse) keep += g.model.key
         val it = cache.entries.iterator()
         while (it.hasNext()) { val e = it.next(); if (e.key !in keep && cache.size > 12) { e.value.delete(); it.remove() } }
     }
@@ -185,9 +189,11 @@ class CycleKit(private val gl: Gl) {
                 begin(lit); part(lit, g.body.lit, pose.lean, 1f); part(lit, g.upper.lit, pose.upper, 1f); part(lit, g.head.lit, pose.head, 1f)
                 begin(unlit); part(unlit, g.body.unlit, pose.lean, 1f); part(unlit, g.upper.unlit, pose.upper, 1f); part(unlit, g.head.unlit, pose.head, 1f)
                 if (ink && !mirror) {
-                    sc.apply(State(cull = Cull.FRONT))
+                    sc.apply(INK_STATE)
                     this.ink.use(); this.ink.m4("uView", f.view); this.ink.m4("uProj", f.proj); this.ink.f1("uAlpha", 1f)
-                    for ((pg, m) in arrayOf(g.body to pose.lean, g.upper to pose.upper, g.head to pose.head)) { val im = pg.ink ?: continue; this.ink.m4("uModel", m); im.draw() }
+                    g.body.ink?.let { this.ink.m4("uModel", pose.lean); it.draw() }
+                    g.upper.ink?.let { this.ink.m4("uModel", pose.upper); it.draw() }
+                    g.head.ink?.let { this.ink.m4("uModel", pose.head); it.draw() }
                 }
             }
             CyclePass.SEE_THROUGH -> {
@@ -204,6 +210,8 @@ class CycleKit(private val gl: Gl) {
     }
 
     companion object {
+        /** The outline pass draws back faces only. */
+        private val INK_STATE = State(cull = Cull.FRONT)
         /** Line segments (with dummy normals) of a radius-[r] icosahedron subdivided once, like three.js IcosahedronGeometry(r, 1) in wireframe. */
         fun icoLines(r: Float): FloatArray {
             val t = ((1 + sqrt(5.0)) / 2).toFloat()

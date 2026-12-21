@@ -410,15 +410,20 @@ class Engine(private val audio: AudioOut, private val haptics: Haptics, private 
         }
     }
 
-    /** The minimap in unit-square coordinates. */
-    private fun miniMap(s: SceneState, lid: String?): MiniMap {
+    /** The minimap's fixed parts (outline, obstacles, scale), kept until the map or the arena's size changes. */
+    private class MapBase(val key: String, val outline: FloatArray, val shapes: FloatArray, val ox: Double, val oz: Double, val k: Double)
+    private var mapBase: MapBase? = null
+    /** Scratch space for the minimap's wake lines (grown as needed). */
+    private var wakeTmp = FloatArray(256)
+
+    private fun mapBase(s: SceneState): MapBase {
         val a = s.arena; val tr = s.track
-        val ox: Double; val oz: Double; val k: Double
-        val outline: FloatArray; val shapes = ArrayList<Float>()
-        if (a != null) {
-            val b = a.radius * 1.08; ox = 0.0; oz = 0.0; k = 0.5 / b
-            val sh = s.shrink
-            outline = FloatArray(a.boundary.size * 2) { i -> val p = a.boundary[i / 2]; ((if (i % 2 == 0) p.x * sh else p.z * sh) * k + 0.5).toFloat() }
+        val key = (a?.id ?: tr?.def?.id ?: "") + "|" + s.shrink
+        mapBase?.let { if (it.key == key) return it }
+        val b = if (a != null) {
+            val r = a.radius * 1.08; val k = 0.5 / r; val sh = s.shrink
+            val outline = FloatArray(a.boundary.size * 2) { i -> val p = a.boundary[i / 2]; ((if (i % 2 == 0) p.x * sh else p.z * sh) * k + 0.5).toFloat() }
+            val shapes = ArrayList<Float>()
             fun put(kind: Int, x: Double, z: Double, w: Double, h: Double) { shapes += kind.toFloat(); shapes += (x * k + 0.5).toFloat(); shapes += (z * k + 0.5).toFloat(); shapes += (w * k).toFloat(); shapes += (h * k).toFloat() }
             for (d in Arenas.byId(a.id).decks) when (d.kind) {
                 DeckKind.CIRCLE -> put(1, d.x, d.z, d.r * 2, d.r * 2)
@@ -427,28 +432,41 @@ class Engine(private val audio: AudioOut, private val haptics: Haptics, private 
                 DeckKind.DIAMOND -> put(6, d.x, d.z, d.hx * 2, d.hz * 2)
             }
             for (o in a.obstacles) if (o.circle) put(5, o.x, o.z, o.r * 2, o.r * 2) else put(4, o.x, o.z, o.hx * 2, o.hz * 2)
+            MapBase(key, outline, shapes.toFloatArray(), 0.0, 0.0, k)
         } else {
             val t = tr!!
             var minx = 1e9; var maxx = -1e9; var minz = 1e9; var maxz = -1e9
             for (q in t.s) { minx = min(minx, q.x); maxx = max(maxx, q.x); minz = min(minz, q.z); maxz = max(maxz, q.z) }
-            ox = (minx + maxx) / 2; oz = (minz + maxz) / 2; k = 0.78 / max(maxx - minx, maxz - minz)
-            outline = FloatArray(t.n * 2) { i -> val q = t.s[i / 2]; ((if (i % 2 == 0) q.x - ox else q.z - oz) * k + 0.5).toFloat() }
+            val ox = (minx + maxx) / 2; val oz = (minz + maxz) / 2; val k = 0.78 / max(maxx - minx, maxz - minz)
+            MapBase(key, FloatArray(t.n * 2) { i -> val q = t.s[i / 2]; ((if (i % 2 == 0) q.x - ox else q.z - oz) * k + 0.5).toFloat() }, FloatArray(0), ox, oz, k)
         }
+        mapBase = b
+        return b
+    }
+
+    /** The minimap in unit-square coordinates. */
+    private fun miniMap(s: SceneState, lid: String?): MiniMap {
+        val b = mapBase(s); val tr = s.track
+        val ox = b.ox; val oz = b.oz; val k = b.k
         fun mx(x: Double) = ((x - ox) * k + 0.5).toFloat()
         fun my(z: Double) = ((z - oz) * k + 0.5).toFloat()
         val wakes = s.cycles.map { c ->
-            val pts = ArrayList<Float>()
+            // at most about 90 points a wake, written straight into floats
             val step = max(1, (c.segs.size + 89) / 90)
-            var i = 0
-            for (sg in c.segs) { if (i++ % step != 0 || sg.dead) continue; pts += mx(sg.bx); pts += my(sg.bz) }
-            if (c.alive && c.emitting && pts.isNotEmpty()) { pts += mx(c.x); pts += my(c.z) }
-            (0xff000000.toInt() or Paints.rgb(c.design.trail)) to pts.toFloatArray()
+            val need = (c.segs.size / step + 2) * 2
+            if (wakeTmp.size < need) wakeTmp = FloatArray(need * 2)
+            var n = 0; var i = 0
+            for (sg in c.segs) { if (i++ % step != 0 || sg.dead) continue; wakeTmp[n++] = mx(sg.bx); wakeTmp[n++] = my(sg.bz) }
+            if (c.alive && c.emitting && n > 0) { wakeTmp[n++] = mx(c.x); wakeTmp[n++] = my(c.z) }
+            (0xff000000.toInt() or Paints.rgb(c.design.trail)) to wakeTmp.copyOf(n)
         }
-        val riders = ArrayList<Float>(); val rc = ArrayList<Int>()
-        for (c in s.cycles) if (c.alive) { riders += mx(c.x); riders += my(c.z); riders += c.h.toFloat(); riders += if (c.id == lid) 1f else 0f; rc += 0xff000000.toInt() or Paints.rgb(c.design.trail) }
-        val pk = ArrayList<Float>(); val pc = ArrayList<Int>()
-        for (p in s.pickups) if (p.gone <= 0) { pk += mx(p.x); pk += my(p.z); pc += 0xff000000.toInt() or Paints.rgb(Pickups.ALL[p.type]?.hex ?: "#ffffff") }
-        return MiniMap(outline, tr != null, ((tr?.hw ?: 0.0) * 2 * k).toFloat(), shapes.toFloatArray(), wakes, riders.toFloatArray(), rc.toIntArray(), pk.toFloatArray(), pc.toIntArray(), s.shrink < 1)
+        val alive = s.cycles.count { it.alive }
+        val riders = FloatArray(alive * 4); val rc = IntArray(alive); var ri = 0
+        for (c in s.cycles) if (c.alive) { riders[ri * 4] = mx(c.x); riders[ri * 4 + 1] = my(c.z); riders[ri * 4 + 2] = c.h.toFloat(); riders[ri * 4 + 3] = if (c.id == lid) 1f else 0f; rc[ri++] = 0xff000000.toInt() or Paints.rgb(c.design.trail) }
+        val live = s.pickups.count { it.gone <= 0 }
+        val pk = FloatArray(live * 2); val pc = IntArray(live); var pi = 0
+        for (p in s.pickups) if (p.gone <= 0) { pk[pi * 2] = mx(p.x); pk[pi * 2 + 1] = my(p.z); pc[pi++] = 0xff000000.toInt() or Paints.rgb(Pickups.ALL[p.type]?.hex ?: "#ffffff") }
+        return MiniMap(b.outline, tr != null, ((tr?.hw ?: 0.0) * 2 * k).toFloat(), b.shapes, wakes, riders, rc, pk, pc, s.shrink < 1)
     }
 
     companion object {

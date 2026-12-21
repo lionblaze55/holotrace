@@ -31,6 +31,8 @@ tasks.test {
     (findProperty("holotrace.net") as String?)?.let { systemProperty("holotrace.net", it); outputs.upToDateWhen { false } }
     (findProperty("holotrace.netdebug") as String?)?.let { systemProperty("holotrace.netdebug", it); outputs.upToDateWhen { false } }
     (findProperty("holotrace.netbad") as String?)?.let { systemProperty("holotrace.netbad", it); outputs.upToDateWhen { false } }
+    // -Pholotrace.perf=1 makes PerfTest print how long each frame's CPU work takes
+    (findProperty("holotrace.perf") as String?)?.let { systemProperty("holotrace.perf", it); outputs.upToDateWhen { false } }
     // -Pholotrace.balance.races=1 skips the arena matches
     (findProperty("holotrace.balance.races") as String?)?.let { systemProperty("holotrace.balance.races", it) }
 }
