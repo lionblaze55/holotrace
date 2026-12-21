@@ -37,25 +37,26 @@ private const val PIF = PI.toFloat()
 private val wheelCache = Lru<String, Parts>()
 
 /**
- * A holo wheel of radius [r] and half-width [w] in [style]: a body-coloured tyre around a pattern
- * of light. Nothing on it turns, so it reads as a steady hologram. Centred on the origin, axle along z.
+ * A holo wheel of radius [r] and half-width [w] in [style]: a body-coloured tyre around light.
+ * Nothing on it turns, so it reads as a steady hologram. Centred on the origin, axle along z.
+ *
+ * Most styles line the inside of the tyre with an even glow between the two rim rings
+ * (see [energyCore]); the middle of the wheel stays open. "ring" is left
+ * hollow; "spoke", "solid" and "turbine" are mechanical, with an axle and no core.
  */
 fun discWheel(r: Float, w: Float, style: String): Parts = wheelCache.get(style + "%.3f".format(r) + "|" + w) {
     val p = Parts(); val ri = r - min(0.13f, r * 0.2f)
     p.add("paint", lathe(listOf(ri to -w, (r - 0.03f) to -w, r to -w * 0.55f, r to w * 0.55f, (r - 0.03f) to w, ri to w), 24))
-    if (style != "ring" && style != "halo") p.add("gun", rod(f(0, 0, -w * 0.95f), f(0, 0, w * 0.95f), 0.07f, 6))
+    val mechanical = style == "spoke" || style == "solid" || style == "turbine"
+    if (mechanical) p.add("gun", rod(f(0, 0, -w * 0.95f), f(0, 0, w * 0.95f), 0.07f, 6)) else if (style != "ring") energyCore(p, ri, w)
     both { s ->
         val z = s * w * 0.62f
         val face = f(0, if (s > 0) 0 else PIF, 0)
         fun disc(kind: String, rad: Float, zz: Float) = p.add(kind, tf(Prims.circle(rad, 24), f(0, 0, zz), face))
-        p.add("wglow", tf(Prims.torus(ri - 0.02f, if (style == "ring" || style == "halo") 0.05f else 0.03f, 4, 32), f(0, 0, s * w * 0.86f)))
+        // the bright ring round each rim
+        p.add("wglow", tf(Prims.torus(ri - 0.02f, if (mechanical) 0.03f else if (style == "ring") 0.05f else 0.045f, 4, 32), f(0, 0, s * w * 0.86f)))
         when (style) {
-            "halo" -> {
-                p.add("wglow", tf(Prims.torus(ri * 0.62f, 0.012f, 4, 28), f(0, 0, z)))
-                p.add("wglow", tf(Prims.torus(ri * 0.3f, 0.009f, 4, 20), f(0, 0, z)))
-                disc("holo", ri, z - s * 0.01f)
-            }
-            "ring" -> p.add("wglow", tf(Prims.torus(ri * 0.78f, 0.012f, 4, 24), f(0, 0, z)))
+            "ring" -> p.add("wglow", tf(Prims.torus(ri * 0.78f, 0.012f, 4, 24), f(0, 0, s * w * 0.9f)))
             "spoke" -> {
                 for (i in 0 until 5) { val a = i / 5f * PIF * 2 + 0.3f; p.add("wglow", box(ri * 0.92f, 0.05f, 0.012f, f(cos(a) * ri * 0.5f, sin(a) * ri * 0.5f, z), f(0, 0, a))) }
                 p.add("gun", tf(Prims.cylinder(ri * 0.2f, ri * 0.2f, 0.03f, 8), f(0, 0, z), f(PIF / 2, 0, 0)))
@@ -65,25 +66,21 @@ fun discWheel(r: Float, w: Float, style: String): Parts = wheelCache.get(style +
                 p.add("wglow", tf(Prims.torus(ri * 0.5f, 0.02f, 4, 20), f(0, 0, z + s * 0.012f)))
                 disc("wglow", ri * 0.14f, z + s * 0.012f)
             }
-            "tri" -> {
-                for (i in 0 until 3) { val a = i / 3f * PIF * 2 + PIF / 2; p.add("wglow", box(ri * 1.5f, 0.03f, 0.012f, f(cos(a) * ri * 0.43f, sin(a) * ri * 0.43f, z), f(0, 0, a + PIF / 2))) }
-                disc("holo", ri, z - s * 0.01f)
-            }
+            "tri" -> for (i in 0 until 3) { val a = i / 3f * PIF * 2 + PIF / 2; p.add("wglow", box(ri * 1.5f, 0.03f, 0.012f, f(cos(a) * ri * 0.43f, sin(a) * ri * 0.43f, s * w * 0.9f), f(0, 0, a + PIF / 2))) }
             "turbine" -> {
                 disc("dark", ri, z - s * 0.02f)
                 for (i in 0 until 9) { val a = i / 9f * PIF * 2; p.add("gun", box(ri * 0.62f, 0.07f, 0.02f, f(cos(a) * ri * 0.58f, sin(a) * ri * 0.58f, z), f(0, 0, a + 0.7f))) }
                 p.add("wglow", tf(Prims.torus(ri * 0.24f, 0.02f, 4, 12), f(0, 0, z + s * 0.012f)))
             }
-            else -> { // "disc"
-                p.add("wglow", tf(Prims.torus(ri * 0.66f, 0.011f, 4, 24), f(0, 0, z)))
-                p.add("wglow", tf(Prims.torus(ri * 0.3f, 0.014f, 4, 6), f(0, 0, z)))
-                for (i in 0 until 6) { val a = i / 6f * PIF * 2; p.add("wglow", box(ri * 0.26f, 0.016f, 0.01f, f(cos(a) * ri * 0.82f, sin(a) * ri * 0.82f, z), f(0, 0, a))) }
-                disc("holo", ri, z - s * 0.01f)
-            }
+            "disc" -> for (i in 0 until 6) { val a = i / 6f * PIF * 2; p.add("wglow", box(ri * 0.26f, 0.016f, 0.01f, f(cos(a) * ri * 0.82f, sin(a) * ri * 0.82f, s * w * 0.9f), f(0, 0, a))) }
         }
     }
     p
 }
+
+/** Lines the inside of a wheel's tyre (inner radius [ri], half-width [w]) with one even tube of holo energy between the rim rings. */
+private fun energyCore(p: Parts, ri: Float, w: Float) =
+    p.add("holo", lathe(listOf((ri - 0.012f) to -w * 0.86f, (ri - 0.012f) to w * 0.86f), 32))
 
 // ------------------------------------------------------------------ chassis specifications
 

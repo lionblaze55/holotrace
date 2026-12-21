@@ -192,8 +192,10 @@ class CycleKit(private val gl: Gl) {
                 if (ghost) {
                     begin(lit); part(lit, g.body.lit, pose.lean, ghostAlpha); part(lit, g.upper.lit, pose.upper, ghostAlpha); part(lit, g.head.lit, pose.head, ghostAlpha)
                     begin(unlit); part(unlit, g.body.unlit, pose.lean, ghostAlpha + 0.15f); part(unlit, g.upper.unlit, pose.upper, ghostAlpha + 0.15f); part(unlit, g.head.unlit, pose.head, ghostAlpha + 0.15f)
-                } else begin(unlit)
-                part(unlit, g.body.holo, pose.lean, if (ghost) 0.15f else 0.26f)
+                }
+                // the energy lining the wheels, added on top so it glows
+                sc.apply(State.ADD, mirror); begin(unlit)
+                part(unlit, g.body.holo, pose.lean, if (ghost) 0.2f else 0.6f)
             }
         }
     }

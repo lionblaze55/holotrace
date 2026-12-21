@@ -27,7 +27,7 @@ object Slots {
     val LIT = listOf("paint", "paint2", "dark", "gun", "glass", "suit", "boot", "armor", "helm", "armor2")
     /** Lights: light lines, wheel lights, visor, rider lights. */
     val UNLIT = listOf("glow", "wglow", "visor", "rglow")
-    /** Every slot in palette order; "holo" is the see-through wheel disc. */
+    /** Every slot in palette order; "holo" is the energy filling a wheel (drawn glowing, added on top). */
     val ALL = LIT + UNLIT + listOf("holo")
     /** Slot name to palette index. */
     val INDEX: Map<String, Int> = ALL.withIndex().associate { it.value to it.index }

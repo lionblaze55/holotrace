@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.7.2
+
+- **New wheel glow.** The two flat discs inside each holo wheel are gone. The inside of the tyre
+  now glows evenly between the two bright rim rings, and the middle of the wheel stays open.
+  The Hubless style is still hollow, and Spokes, Solid and Rotor are unchanged.
+
 ## 2.7.1
 
 - **Fixed the Bastion's body poking into its front wheels.** The piece joining the body to each
