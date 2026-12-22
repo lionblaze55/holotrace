@@ -30,7 +30,7 @@ private class Angle(val ahead: Double, val side: Double, val up: Double, val loo
 private val ANGLES = mapOf(
     "front" to Angle(7.0, 2.6, 0.7, -1.0, 1.1, 48f, -0.5),       // low, in front, the wake streaming away behind
     "side" to Angle(1.0, 6.2, 0.9, 0.3, 1.0, 46f, 0.6),          // alongside at wheel height
-    "wide" to Angle(-5.0, 13.0, 1.9, -5.0, 1.0, 46f),       // further out, with a good length of the wake
+    "wide" to Angle(-3.4, 9.0, 1.3, -3.4, 0.9, 46f),       // further out, with a good length of the wake
     "tail" to Angle(-6.0, -1.9, 0.9, 6.0, 1.3, 62f, 0.4),        // low behind the back wheel, looking up the deck
     "wheel" to Angle(3.6, 1.7, 0.55, 0.6, 0.8, 52f, -0.3),       // close on the front wheel
     "crane" to Angle(-15.0, 9.0, 11.0, 9.0, 0.0, 52f, 1.6),      // up on a crane, the wakes laid out below

@@ -57,7 +57,7 @@ internal fun Game.checkHit(c: Cycle): Hit? {
     if (c.phaseT > 0 || c.invulnT > 0) return null
     val px = c.px; val pz = c.pz; val x = c.x; val z = c.z
     if (px == x && pz == z) return null
-    // walls are 1.6 m tall; airborne riders only need to lift their wheels over
+    // how far up a wall counts, whatever height it's drawn; airborne riders only need to lift their wheels over
     val top = if (c.air) 0.9 else 1.4
     fun inHeight(sy: Double): Boolean { val d = c.y - sy; return d > -1.4 && d < top }
     var best = 2.0; var hit: Hit? = null

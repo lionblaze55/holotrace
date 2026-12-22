@@ -3,8 +3,8 @@
 ## 2.9.3
 
 - **Wakes start at the back tyre.** They used to start in the middle of the cycle, so riding into
-  someone's back wheel counted as hitting their wake. Each one leaves at the height of that cycle's
-  own tyre and rises to the same full height for everyone.
+  someone's back wheel counted as hitting their wake. They're also a bit lower, the height of
+  a back wheel, so they run level into the tyre. They're as easy or hard to jump as before.
 - **Bumping into a cycle bounces you both apart** and turns you onto a new line, the lighter one more
   than the heavier.
 - **Side rams.** Drive your nose hard into someone's side in an arena and they shatter. Speed, angle

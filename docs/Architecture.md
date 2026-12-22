@@ -127,8 +127,9 @@ is settled, so a bounced cycle's own wake never pokes through the wall it hit.
 A wake is laid from the middle of the cycle but only counts from the back tyre: `Cycle.wakeStart` is
 that point, worked out each tick from the cycle's length (`Chassis.half`), and both the hits
 (`Game.solid`) and the drawing (`Trails`) stop there. A test keeps the lengths matching the models.
-The wall is drawn as tall as the back tyre where it starts and rises to the full 1.6 m over 13 m, but
-for hits it's the same height all along, on every cycle.
+Walls are drawn 1.15 m tall (`TrailKit.WALL_H`), about the height of a back wheel, so they run level
+into the tyre; behind a smaller tyre they slope down to it over 10 m. That's only the look: for hits a
+wake is the same height all along, on every cycle (`Game.checkHit`).
 
 Ahead of that point is the cycle, and `contact` settles two of them touching. Each is a line down its
 middle with half a cycle's width round it. In an arena a head-on ram is won by whoever hits harder,

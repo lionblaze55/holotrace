@@ -38,8 +38,8 @@ class TrailKit(gl: Gl) {
         const val SLOT_V = 12
         /** Floats per slot: 12 vertices of x, y, z, distance-along. */
         const val QUAD = SLOT_V * 4
-        /** Wall height in metres. */
-        const val WALL_H = 1.6f
+        /** Wall height in metres, the same for everyone: about as tall as a back wheel. Hits don't use it (see Walls.kt). */
+        const val WALL_H = 1.15f
         /** The hairline is this many pixels wide on screen. */
         const val CAP_PX = 2f
 
@@ -52,11 +52,10 @@ out vec2 vUv; out float vAlong, vH; out vec3 vW;
 void main() {
   vUv = aUv; vAlong = aAlong;
   vec3 p = aPos;
-  // the wall leaves the back tyre as tall as the tyre, whatever its size, and rises to the full height
-  // every wake shares a dozen metres back. Starting low also keeps it off the rider from the chase camera.
-  float drop = (1.6 - 2.0 * uTyre.z) * (1.0 - smoothstep(0.0, 13.0, uHead - aAlong));
+  // the wall runs level into the back tyre; behind a smaller tyre it slopes down to it, too gently to notice
+  float drop = max(0.0, $WALL_H - 2.0 * uTyre.z) * (1.0 - smoothstep(0.0, 10.0, uHead - aAlong));
   p.y -= drop * step(0.5, aUv.y);
-  vH = step(0.5, aUv.y) * (1.6 - drop);   // height above the deck
+  vH = step(0.5, aUv.y) * ($WALL_H - drop);   // height above the deck
   vW = p;
   gl_Position = uViewProj * vec4(p, 1.0);
   if (aUv.y > 1.5) gl_Position.x += aUv.x * uPxw * gl_Position.w;
