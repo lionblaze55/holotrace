@@ -154,7 +154,7 @@ internal fun Game.botThink(c: Cycle, dt: Double) {
                 for (k in 2..reach) tight = max(tight, abs(tr.s[(c.si + k) % tr.n].curv))
                 ai.brake = c.v > Physics.cornerSpeed(c.stats, tight) * (1.08 - 0.08 * sk) && botRng.nextDouble() < 0.5 + 0.5 * sk
             }
-            // no clear way through what's ahead (a slalom, say): slow down to make the turns
+            // no clear way through what's ahead (a chicane, say): slow down to make the turns
             if (bestFree < 0.75 && botRng.nextDouble() < 0.5 + 0.5 * sk) { ai.brake = true; ai.boost = false }
             // never lift for a gap's ramp: too slow and the ramp won't launch you
             val trk = track!!
@@ -187,7 +187,7 @@ internal fun Game.gateJump(c: Cycle) {
     fun ahead(i: Int) = ((i - c.si + tr.n) % tr.n) * tr.step
     var gate = -1
     // a block dead ahead that steering won't get round in time: jump it
-    // (only at the last moment: a jump lasts about 40 m, so jumping early in a slalom lands on the next block)
+    // (only at the last moment: a jump lasts about 40 m, so jumping early in a chicane lands on the next block)
     // (a tall one can't be jumped: steering round it is the only way)
     for (b in tr.blocks) if (!b.tall && ahead(b.i) in 5.0..8.0 && abs(tr.lat(c.x, c.z, b.i) - b.lat) < b.w / 2 + 0.8) gate = b.i
     // forget the last one once it's behind, so the same blockade gets jumped again next lap

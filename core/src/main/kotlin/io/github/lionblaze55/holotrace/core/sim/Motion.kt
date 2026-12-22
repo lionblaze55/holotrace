@@ -152,20 +152,6 @@ interface MotionHost {
 }
 
 /**
- * Moves [c] forward by [dt] seconds following its [Cycle.input].
- *
- * Speed works like the Battle Grids model the game is built around: a modest cruising speed, a
- * brake that drops it further, and an accelerate button that takes you to top speed. While the
- * capacitor has charge, accelerating also kicks you past top speed; it recharges whenever you are
- * off the button. The analog throttle covers the same range without the kick: 0 is cruising
- * speed, +1 top speed, -1 brake speed.
- *
- * @param race true on race tracks: the road carries you up and down its hills, and slipstreams
- *   pull. Speed, boost, acceleration and turning are exactly as in the arena.
- * @param host the match, for wake segments, events and items; null when predicting.
- * @param ground the floor height under the cycle.
- */
-/**
  * Rode, or came down, into a ramp's steep sloping side, [slope] steep the way it's going: like a
  * quarter-pipe it throws the cycle up at that angle. The steeper the bank and the more square-on
  * the hit, the more of its speed goes upward and the less stays forward.
@@ -179,8 +165,20 @@ private fun bankLaunch(c: Cycle, g: Double, slope: Double, host: MotionHost?, qu
 }
 
 /**
- * One tick of a cycle's riding. [ground] gives the floor height under it; [bank], in arenas, how
- * steep a ramp's side is under it the way it's heading (NaN when it isn't on one).
+ * Moves [c] forward by [dt] seconds following its [Cycle.input].
+ *
+ * Speed works like the Battle Grids model the game is built around: a modest cruising speed, a
+ * brake that drops it further, and an accelerate button that takes you to top speed. While the
+ * capacitor has charge, accelerating also kicks you past top speed; it recharges whenever you are
+ * off the button. The analog throttle covers the same range without the kick: 0 is cruising
+ * speed, +1 top speed, -1 brake speed.
+ *
+ * @param race true on race tracks: the road carries you up and down its hills, and slipstreams
+ *   pull. Speed, boost, acceleration and turning are exactly as in the arena.
+ * @param host the match, for wake segments, events and items; null when predicting.
+ * @param bank in arenas, how steep a ramp's side is under the cycle the way it's heading (NaN when
+ *   it isn't on one).
+ * @param ground the floor height under the cycle.
  */
 fun stepMotion(c: Cycle, dt: Double, race: Boolean, host: MotionHost?, bank: ((Cycle) -> Double)? = null, ground: (Cycle) -> Double) {
     val st = c.stats; val inp = c.input

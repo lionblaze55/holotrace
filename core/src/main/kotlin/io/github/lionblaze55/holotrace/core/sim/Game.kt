@@ -161,7 +161,6 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
     /** Everything that happened since the last call. */
     fun drainEvents(): List<GameEvent> { if (events.isEmpty()) return emptyList(); val e = ArrayList(events); events.clear(); return e }
 
-    /** Ends the intro flyover now (single player, when the player taps). */
     /**
      * Sets every cycle's drawn position between its last two ticks. [alpha] is how far the clock is
      * into the next tick (0..1); the sim runs at a fixed rate while frames come whenever they can.
@@ -174,6 +173,7 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
         }
     }
 
+    /** Ends the intro flyover now (single player, when the player taps). */
     fun skipIntro() { if (phase == Phase.INTRO) phaseT = minOf(phaseT, MatchConfig.REZ_SECONDS) }
 
     /** The floor height under a cycle. */
@@ -316,11 +316,6 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
         }
     }
 
-    /**
-     * Races: each cycle's slipstream, from the rider ahead of it. Riding close behind another rider
-     * (but clear of their short wake, or just beside it) pulls you along faster, so a leader can't
-     * simply ride away from the pack.
-     */
     /** Races: [c] moved from station [from] this tick; did it ride into a blockade? */
     private fun crossGates(c: Cycle, from: Int) {
         val tr = track!!; val to = c.si
@@ -352,6 +347,10 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
         else { c.y = d.bottom - Arena.CLEAR; if (c.vy > 0) c.vy = 0.0 }
     }
 
+    /**
+     * Races: works out each cycle's slipstream from the rider ahead of it. Riding close behind
+     * someone pulls you along faster, so a leader can't simply ride away from the pack.
+     */
     private fun slipstreams() { for (c in cycles) c.draft = Physics.slipDepth(c, cycles) }
 
     /** Distance covered in a race, counting laps. */

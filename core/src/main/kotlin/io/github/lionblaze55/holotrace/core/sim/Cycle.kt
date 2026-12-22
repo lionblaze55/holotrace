@@ -104,11 +104,11 @@ class Cycle(slot: PlayerSlot, val idx: Int, var stats: Stats) {
     var vy = 0.0
     /** 1 while airborne, 0 on the ground (for the renderer). */
     var jumpT = 0.0
-    /** Ground height under the cycle. */
     /** How fast the ground under the cycle is rising (m/s) as it rides; carried into the air off a crest. */
     var gvy = 0.0
     /** Seconds in the air this time; tiny hops off bumps don't count as a landing. */
     var airT = 0.0
+    /** Ground height under the cycle. */
     var gy = 0.0
     /** Races: the road height (NaN until known). */
     var groundY = Double.NaN

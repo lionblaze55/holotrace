@@ -105,8 +105,7 @@ object Codec {
         )
     }
 
-    /** Everything a rider needs to set up the host's match locally. */
-    /** A match setup (sent with "start"), both ways. */
+    /** A match setup, sent with "start": everything a rider needs to set up the host's match locally. */
     fun config(c: MatchConfig): JsonObject = buildJsonObject {
         put("mode", c.mode.name); put("map", c.map); put("seed", c.seed); put("trail", c.trail); c.trailLen?.let { put("trailLen", it) }
         put("laps", c.laps); put("pickups", c.pickups); put("speedMul", c.speedMul); put("target", c.target)
@@ -115,6 +114,7 @@ object Codec {
             put("id", p.id); put("name", p.name); put("design", p.design.toJson()); put("bot", p.isBot); put("team", p.team)
         } }))
     }
+    /** The match setup back from JSON. */
     fun config(o: JsonObject): MatchConfig = with(J) {
         MatchConfig(
             mode = if (o.s("mode") == Mode.RACE.name) Mode.RACE else Mode.ARENA, map = o.s("map") ?: "basin",
@@ -127,7 +127,6 @@ object Codec {
         )
     }
 
-    /** A rider's controls, both ways ([input] with [into] fills an existing Input to avoid garbage). */
     /**
      * Your controls, and [since]: the time on your own clock (ClientWorld.inputT) when you started
      * holding them. The host echoes it back so your cycle can be checked against the right moment.
@@ -139,6 +138,7 @@ object Codec {
     }
     /** The rider's clock time sent with controls (see [input]), or -1 if none. */
     fun inputSince(o: JsonObject) = with(J) { o.d("c", -1.0) }
+    /** A rider's controls back from JSON, written over [into] so nothing new is allocated. */
     fun input(o: JsonObject, into: Input) = with(J) {
         into.steer = o.d("s").coerceIn(-1.0, 1.0); into.boost = o.b("b"); into.brake = o.b("k"); into.thr = o.d("h").coerceIn(-1.0, 1.0)
         into.jump = o.i("j"); into.item = o.i("i"); into.snapL = o.i("l"); into.snapR = o.i("r")

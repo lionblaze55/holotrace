@@ -61,10 +61,10 @@ class AppModel(val ctx: Context, val store: SaveStore, val engine: Engine, val a
     /** Changes settings and passes them to everything that uses them. */
     fun setSettings(f: (Settings) -> Settings) { store.update { it.copy(settings = f(it.settings)) }; applySettings() }
 
-    /** Sends the saved settings to the engine, the controls and the sound. */
     /** Asks the screen for its highest refresh rate, or for 60 Hz (set by the activity). */
     var onRefreshRate: ((high: Boolean) -> Unit)? = null
 
+    /** Sends the saved settings to the screen, the engine, the controls and the sound. */
     fun applySettings() {
         val s = save.settings
         onRefreshRate?.invoke(s.highFps)

@@ -47,7 +47,8 @@ don't shatter: you bounce off it, the way a bike glances off a barrier.
   sized to the hit (if **Vibration** is on in Settings).
 
 How shallow is shallow enough depends on your speed and your armor. These are for an average
-cycle; a heavy one can take a wall at a steeper angle and keeps that to higher speeds (a Bastion gets about 40° at top speed, 45° with full plating), a light one has to be gentler:
+cycle. A heavy one can take a wall at a steeper angle (a Bastion gets about 30° at top speed) and a
+light one has to be gentler (a Razor gets about 17°):
 
 | Speed | Steepest angle you can glance off |
 |---|---|
@@ -144,13 +145,13 @@ Skyways are sorted by the length of their lap.
 
 | Skyway | Size | |
 |---|---|---|
-| Sunfall Loop | Small | A banked loop with one S-bend. Learn it here. |
-| Ember Coil | Small | A technical knot of esses and climbs. |
+| Ember Coil | Small | A technical knot of esses and climbs. Never straight for long. |
+| Trefoil | Small | Three fast lobes, each cut by a hairpin the other way. |
 | Lattice Eight | Small | A figure of eight that bridges over itself. |
-| Cirrus Switchback | Medium | Tight hairpins and one hole in the road. |
-| Glasswater Run | Medium | Long straights, a tunnel and two flying gaps. |
-| Breaker | Medium | Flat out. Three holes in the road. |
-| Trefoil | Medium | Three fast sweepers with a tighter turn between each. |
-| Updraft | Large | Up the spire, over the coils, and back down. |
+| Cirrus Switchback | Medium | Three hairpins stacked up a hill, then a hole in the road on the way down. |
+| Breaker | Medium | Flat out with three holes in the road, each landing you into a corner. |
+| Serpentine | Medium | Four rows joined by tight switchbacks. |
+| Sunfall Loop | Medium | Broad sweepers, an S-bend and one pair of hairpins. Learn it here. |
 | Meridian | Large | The championship skyway. Everything at once. |
-| Serpentine | Large | Four long rows joined by switchbacks. |
+| Glasswater Run | Large | Long straights and two flying gaps, cut up by chicanes and hairpins. |
+| Updraft | Large | Two turns up a helix, a bridge out over it, then hairpins down. |

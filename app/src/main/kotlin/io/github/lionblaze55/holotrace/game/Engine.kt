@@ -95,9 +95,9 @@ class Engine(private val audio: AudioOut, private val haptics: Haptics, private 
     private var slowT = 0.0
     private var acc = 0.0
 
-    /** Controls received from riders in the room, by rider id (hosting). */
-    /** The latest controls from each rider on another phone, with the clock time they began them (see Codec.input). */
+    /** A rider on another phone's latest controls, with the time on their clock when they began them (see Codec.input). */
     private class RemoteIn(val inp: Input, val since: Double)
+    /** Controls received from riders in the room, by rider id (hosting). */
     private val remoteInputs = ConcurrentHashMap<String, RemoteIn>()
     /** Snapshots received from the host, with the time they arrived (joined). */
     private val snapshots = ConcurrentLinkedQueue<Pair<JsonObject, Double>>()
@@ -153,7 +153,6 @@ class Engine(private val audio: AudioOut, private val haptics: Haptics, private 
     /** Sets the measured round trip to the host (joined rider), for prediction. */
     fun setRtt(rtt: Double) { remote?.world?.rtt = rtt }
 
-    /** Skips the opening flyover (offline only). */
     /**
      * Skips the opening flyover to the rez-in. Only for offline matches: in a room every
      * player watches the same intro, so the host's clock decides. Safe to call from any

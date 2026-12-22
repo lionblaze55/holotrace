@@ -23,7 +23,6 @@ import kotlin.random.Random
 /** What kind of match a lobby runs. */
 enum class LobbyMode(val label: String) { DM("Deathmatch"), ARENA("Arena rounds"), RACE("Race") }
 
-/** A player in a lobby: a person (local or online). Bots are added when the match starts. */
 /** A bot in a lobby, with its own [skill] (see [BotSkill]) and, in team lobbies, [team]. */
 data class LobbyBot(val id: String, val name: String, val design: Design, val skill: Double = BotSkill.NORMAL, val team: Int = 0)
 

@@ -28,13 +28,13 @@ data class TrackBlock(val at: Double, val side: Int, val reach: Double, val afte
  * @property laps the default number of laps.
  * @property pts control points [x, z, y] that the road passes through, in order. The loop closes itself.
  * @property widths pairs of (position 0..1, width multiplier); the road narrows and widens smoothly between them.
- * Walls are moved along to the nearest stretch clear of gaps, ramps, pads and the start.
+ * @property blocks blockades growing out of the rails (see [Tracks.gate] and [Tracks.chicane]). One too
+ *   close to a gap, a pad or the start is left out; TrackLayoutTest fails if that happens.
  */
 data class TrackDef(
     val id: String, val name: String, val desc: String, val width: Double, val laps: Int,
     val pts: List<P3>, val pads: List<TrackPad> = emptyList(), val widths: List<Pair<Double, Double>> = emptyList(),
     val gaps: List<TrackGap> = emptyList(), val tunnels: List<TrackTunnel> = emptyList(),
-    /** Blocks on the road to weave round (see [Tracks.slalom] and [Tracks.gate]). */
     val blocks: List<TrackBlock> = emptyList(),
 )
 
