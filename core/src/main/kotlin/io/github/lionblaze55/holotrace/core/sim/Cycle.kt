@@ -158,6 +158,13 @@ class Cycle(slot: PlayerSlot, val idx: Int, var stats: Stats) {
         }
         return n.toDouble()
     }
+
+    /** How high the wake's foot is at [place], as [wakeAt] gives it. */
+    fun wakeY(place: Double): Double {
+        val n = place.toInt(); val f = place - n
+        val s = if (n < segN) segs.getOrNull(n - (segs.firstOrNull()?.n ?: 0)) else null
+        return if (s != null) s.ay + (s.by - s.ay) * f else if (n == segN) lpy + (ry - lpy) * f else ry
+    }
     /** Total wake length in metres. */
     var trailTotal = 0.0
     /** True while a shattered rider's wake is fading away. */

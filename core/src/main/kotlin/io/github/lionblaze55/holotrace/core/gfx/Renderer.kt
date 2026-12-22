@@ -86,6 +86,8 @@ class Renderer(private val gl: Gl, var quality: Quality) {
         var spawned = false
         var grow = -1f
         var wasBoost = false
+        /** 1 in a jump, easing to 0 on the ground. */
+        var flying = 0f
         var si = -1
         var visible = false
         var scale = 1f
@@ -364,7 +366,9 @@ class Renderer(private val gl: Gl, var quality: Quality) {
                 vw.under = far < 14400
             } else if (vw.spawned) vw.spawned = false
             val rear = vw.gpu.model.rear
-            vw.trail.update(c, -rear[0] * MODEL_SCALE, rear[1] * MODEL_SCALE, trailEpoch)
+            vw.flying += ((if (c.jumpT > 0) 1f else 0f) - vw.flying) * min(1f, dt * 12)
+            val tyreY = y + (vw.anim.leanY + rear[0] * sin(vw.anim.leanZ)) * MODEL_SCALE
+            vw.trail.update(c, -rear[0] * MODEL_SCALE, rear[1] * MODEL_SCALE, tyreY, vw.flying, trailEpoch)
         }
         // riders who've left: free their views (rare, so only look when the count says so)
         if (views.size > seen.size) {

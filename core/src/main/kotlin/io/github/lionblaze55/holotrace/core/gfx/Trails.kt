@@ -47,13 +47,14 @@ class TrailKit(gl: Gl) {
 layout(location = 0) in vec3 aPos;
 layout(location = 2) in float aAlong;
 layout(location = 3) in vec2 aUv;
-uniform mat4 uViewProj; uniform float uHead, uPxw; uniform vec3 uTyre;
+uniform mat4 uViewProj; uniform float uHead, uPxw, uLift; uniform vec3 uTyre;
 out vec2 vUv; out float vAlong, vH; out vec3 vW;
 void main() {
   vUv = aUv; vAlong = aAlong;
   vec3 p = aPos;
   // the wall runs level into the back tyre; behind a smaller tyre it slopes down to it, too gently to notice
   float drop = max(0.0, $WALL_H - 2.0 * uTyre.z) * (1.0 - smoothstep(0.0, 10.0, uHead - aAlong));
+  p.y += uLift * (1.0 - smoothstep(0.0, 6.0, uHead - aAlong));   // in a jump, up or down to where the tyre is
   p.y -= drop * step(0.5, aUv.y);
   vH = step(0.5, aUv.y) * ($WALL_H - drop);   // height above the deck
   vW = p;
@@ -141,6 +142,8 @@ class TrailGpu(private val gl: Gl, private val kit: TrailKit, val color: Col, va
     private var edge = 1e9f
 
     private var tyre = 0.6f
+    /** In a jump, how far the back tyre is above the path the cycle's middle took there (it tilts as it flies). */
+    private var lift = 0f
 
     init {
         gl.bindVertexArray(vao)
@@ -170,13 +173,15 @@ class TrailGpu(private val gl: Gl, private val kit: TrailKit, val color: Col, va
 
     /**
      * Brings the wall up to date with cycle [c], whose back wheel has its axle [back] metres behind its
-     * middle and a [radius] metre tyre. [epochNow] changes when every wall must be rebuilt (new round,
+     * middle and a [radius] metre tyre. In a jump, [flying] is 1 and [tyreY] is how high that tyre is;
+     * [flying] eases to 0 on the ground. [epochNow] changes when every wall must be rebuilt (new round,
      * arena collapse).
      */
-    fun update(c: Cycle, back: Float, radius: Float, epochNow: Int) {
+    fun update(c: Cycle, back: Float, radius: Float, tyreY: Float, flying: Float, epochNow: Int) {
         tyre = radius
         // (a shattered rider's wall stays as it was)
         if (c.alive) { axle = c.wakeAt(back.toDouble(), c.rx, c.rz).toFloat() * 1.6f; edge = c.wakeAt((back + radius).toDouble(), c.rx, c.rz).toFloat() * 1.6f }
+        lift = if (c.alive) (tyreY - c.wakeY(edge / 1.6)).toFloat() * flying else 0f
         val segs = c.segs; val M = TrailKit.SLOTS
         val first = if (segs.isNotEmpty()) segs.first().n else c.segN
         val last = if (segs.isNotEmpty()) segs.last().n else first - 1
@@ -232,7 +237,7 @@ class TrailGpu(private val gl: Gl, private val kit: TrailKit, val color: Col, va
         p.f1("uTime", f.time); p.f1("uStyle", style.toFloat()); p.f1("uSpecial", special.toFloat())
         p.f1("uAlpha", alpha); p.f1("uDerez", if (alive) 0f else 1f); p.f1("uOwn", if (own && !mirror) 1f else 0f)
         p.f1("uHead", if (alive) edge else 1e9f)
-        p.f3("uTyre", axle, edge, tyre)
+        p.f3("uTyre", axle, edge, tyre); p.f1("uLift", lift)
         p.f1("uPxw", TrailKit.CAP_PX / f.width)
         p.f1("uTail", tailSmooth)
         gl.bindVertexArray(vao)

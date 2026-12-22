@@ -56,6 +56,16 @@ class BumpTest {
         }
     }
 
+    @Test fun theWakeFollowsAJump() {
+        val g = match("dart", "dart"); val a = g.cycle("a")!!
+        put(a, -60.0, 0.0, 0.0); put(g.cycle("b")!!, 0.0, 120.0, 0.0)
+        a.input.jump++
+        run(g, 40, 40.0, 0.0); g.interpolate(1.0)
+        assertTrue("on the way down", a.air && a.vy < 0)
+        assertEquals("at the middle of the cycle", a.y, a.wakeY(a.wakeAt(0.0, a.x, a.z)), 0.01)
+        assertTrue("4 m back it's where the cycle was when it was there", a.wakeY(a.wakeAt(4.0, a.x, a.z)) > a.y + 0.2)
+    }
+
     /**
      * B rides straight across at 40 m/s; A comes in from the side at [angle] degrees and [v] m/s, so that
      * they meet [behind] metres behind B's middle. Stops a moment after they touch.
