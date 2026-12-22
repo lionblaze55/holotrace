@@ -30,7 +30,8 @@ in [Modes and maps](Modes-and-maps.md); variants have a suffix (`basin@s`, `halo
 
 Set `PREVIEW_W` and `PREVIEW_H` to change the picture size (960 × 540 by default).
 
-The website's game screenshots come from here.
+The website's game screenshots and film come from here, all from `cine` shots. The film is six of them joined
+with ffmpeg. Bots play out differently whenever the game's rules change, so look for new moments then.
 
 ## Menus (`:shots`)
 

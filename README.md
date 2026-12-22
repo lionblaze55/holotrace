@@ -8,7 +8,7 @@ and be the last one riding.
 **[Download](https://lionblaze55.github.io/holotrace/download.html)** ·
 **[Wiki](https://lionblaze55.github.io/holotrace/wiki/)**
 
-![A deathmatch on Fourfold](site/assets/shots/wakes.webp)
+![A deathmatch on Glass Basin](site/assets/shots/wakes.webp)
 
 ## Features
 

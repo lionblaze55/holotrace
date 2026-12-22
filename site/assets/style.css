@@ -96,7 +96,8 @@ section h2::after { content: ""; flex: 1; height: 2px; background: linear-gradie
 .shots { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
 .shots figure { margin: 0; }
 .shots .wide { grid-column: span 2; }
-.shots img { width: 100%; height: auto; border: 1px solid var(--line); }
+.shots img, .film { width: 100%; height: auto; border: 1px solid var(--line); }
+.film { display: block; }
 .shots figcaption { color: var(--dim); font-size: 13px; text-transform: uppercase; letter-spacing: .14em; font-weight: 700; margin-top: 10px; }
 @media (max-width: 680px) { .shots { grid-template-columns: 1fr; } .shots .wide { grid-column: auto; } }
 
