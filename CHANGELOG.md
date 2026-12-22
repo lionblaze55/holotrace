@@ -9,6 +9,7 @@
   than the heavier.
 - **Side rams.** Drive your nose hard into someone's side in an arena and they shatter. Speed, angle
   and weight all count, and an Aegis takes the hit.
+- **Turn your cycle round on the main menu** by dragging it with a finger or the mouse.
 
 ## 2.9.2
 

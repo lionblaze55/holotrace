@@ -144,6 +144,9 @@ class Engine(private val platform: Platform, private val audio: Sound, private v
     /** Moves the showroom cycle aside for a side panel. */
     fun showroomSide(s: Float) { renderer?.setShowroomSide(s) }
 
+    /** Turns the showroom cycle by [angle] radians while it's dragged; null when it's let go. */
+    fun showroomDrag(angle: Float?) { if (angle != null) renderer?.dragShowroom(angle) else renderer?.releaseShowroom() }
+
     /** Pauses or resumes an offline match. */
     fun setPaused(p: Boolean) { paused = p && local?.host == null && local != null }
 

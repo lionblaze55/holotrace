@@ -7,6 +7,7 @@ package io.github.lionblaze55.holotrace.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -53,6 +55,7 @@ import io.github.lionblaze55.holotrace.core.data.Story
 import io.github.lionblaze55.holotrace.core.data.Tracks
 import io.github.lionblaze55.holotrace.core.match.SaveData
 import io.github.lionblaze55.holotrace.core.match.Settings
+import kotlin.math.PI
 
 // ------------------------------------------------------------------ main menu
 
@@ -60,7 +63,7 @@ import io.github.lionblaze55.holotrace.core.match.Settings
 fun MainMenu(app: AppModel) {
     val s = app.save
     MainMenuView(app.platform.version, "${s.design.emblem} ${s.name}", rgb(Paints.rgb(s.design.trail)), Cycles.byId(s.design.chassis).name,
-        Modifier.windowInsetsPadding(WindowInsets.safeDrawing)) {
+        Modifier.turnsCycle(app).windowInsetsPadding(WindowInsets.safeDrawing)) {
         when (it) {
             MenuItem.MULTIPLAYER -> app.go(Screen.MULTI)
             MenuItem.CAMPAIGN -> app.go(Screen.CAMPAIGN)
@@ -77,6 +80,15 @@ fun MainMenu(app: AppModel) {
             HoloButton("Cancel", Modifier.weight(1f)) { app.quitting = false }
             HoloButton("Quit", Modifier.weight(1f), primary = true) { app.platform.quit() }
         }
+    }
+}
+
+/** Lets a finger or the mouse drag the cycle on its stand round; dragging across the whole screen turns it once. */
+private fun Modifier.turnsCycle(app: AppModel) = pointerInput(app) {
+    fun release() = app.engine.post { showroomDrag(null) }
+    detectHorizontalDragGestures(onDragEnd = { release() }, onDragCancel = { release() }) { _, dx ->
+        val angle = dx / size.width * 2 * PI.toFloat()
+        app.engine.post { showroomDrag(angle) }
     }
 }
 

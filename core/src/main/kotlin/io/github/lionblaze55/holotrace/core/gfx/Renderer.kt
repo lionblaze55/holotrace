@@ -37,6 +37,9 @@ import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.random.Random
 
+/** How fast the showroom cycle turns on its own, in radians a second. */
+private const val STAND_SPEED = 0.4f
+
 /** A rider's name tag position on screen, for the HUD to draw. */
 class NameTag(val name: String, val emblem: String, val color: Int, val x: Float, val y: Float)
 
@@ -109,7 +112,12 @@ class Renderer(private val gl: Gl, var quality: Quality) {
         val venue = VenueGpu(gl, venuePrograms, VenueBuilder.showroom())
         var view: View? = null
         var key: String? = null
-        var t = 0f
+        /** How far the cycle has turned on its stand, in radians, and how fast it's turning. */
+        var turn = 0.6f
+        var speed = STAND_SPEED
+        /** Whether someone is dragging it round, and how far since the last frame. */
+        var held = false
+        var dragged = 0f
         var pop = 0f
         var side = 0f
         val arc = GpuMesh(gl, listOf(Attr.POS to 3, Attr.NRM to 3), io.github.lionblaze55.holotrace.core.gfx.geom.Prims.torus(6.4f, 0.03f, 4, 96, (PI * 0.6).toFloat()).let { GpuMesh.interleave(it.pos to 3, it.nrm to 3) }, null)
@@ -151,7 +159,11 @@ class Renderer(private val gl: Gl, var quality: Quality) {
      */
     var showroomStill: FloatArray? = null
     /** Shifts the showroom cycle aside (-1..1) to make room for a side panel. */
-    fun setShowroomSide(side: Float) { showroom?.side = side }
+    fun setShowroomSide(side: Float) { showroom?.let { it.side = side; it.held = false } }
+    /** Turns the showroom cycle by [angle] radians, for a finger or mouse dragging it. Call [releaseShowroom] when they let go. */
+    fun dragShowroom(angle: Float) { showroom?.let { it.held = true; it.dragged += angle } }
+    /** Lets the showroom cycle go: it spins on at the speed it was dragged, then settles back to its slow turn. */
+    fun releaseShowroom() { showroom?.held = false }
     fun exitShowroom() { showroom?.let { it.view?.delete(); it.venue.delete(); it.arc.delete() }; showroom = null }
 
     // ------------------------------------------------------------------ events
@@ -512,12 +524,14 @@ class Renderer(private val gl: Gl, var quality: Quality) {
 
     /** The garage: the cycle turning on its pedestal. */
     private fun drawShowroom(sr: Showroom, dt: Float, w: Int, h: Int) {
-        sr.t += dt; sr.pop = min(1f, sr.pop + dt * 3)
+        sr.pop = min(1f, sr.pop + dt * 3)
+        if (sr.held) { sr.turn += sr.dragged; sr.speed += (sr.dragged / max(dt, 0.001f) - sr.speed) * min(1f, dt * 15); sr.dragged = 0f }
+        else { sr.speed += (STAND_SPEED - sr.speed) * min(1f, dt * 1.5f); sr.turn += sr.speed * dt }
         val vw = sr.view
         if (vw != null) {
             val still = showroomStill
             vw.anim.step(still?.get(1) ?: (sin(time * 0.7f) * 0.25f), 6f, false, 0f, false, dt, time)
-            val heading = still?.get(0) ?: -(sr.t * 0.4f + 0.6f)
+            val heading = still?.get(0) ?: -sr.turn
             val sc0 = easeBack(sr.pop)
             vw.pose.set(0f, 0f, 0f, heading, sc0, 1f, vw.anim, vw.gpu.model)
             vw.visible = true; vw.scale = sc0; vw.shadowY = 0.04f; vw.shadowAlpha = 0.85f; vw.shadowScale = 1f; vw.ink = true; vw.under = true; vw.ghost = false

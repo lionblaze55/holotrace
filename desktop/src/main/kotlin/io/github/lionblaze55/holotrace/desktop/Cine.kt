@@ -5,7 +5,7 @@
  *
  * plays the match for that many seconds (arena or track id), then puts the camera at that angle to one
  * rider (0 is the first). With a length it films that many seconds from there into desktop/out/<shot>.mp4
- * at 30 frames a second, which needs ffmpeg installed. The same shot always plays out the same.
+ * at 60 frames a second, one for each tick of the game, which needs ffmpeg installed. The same shot always plays out the same.
  */
 package io.github.lionblaze55.holotrace.desktop
 
@@ -15,8 +15,8 @@ import io.github.lionblaze55.holotrace.core.sim.Cycle
 import io.github.lionblaze55.holotrace.core.sim.Game
 import io.github.lionblaze55.holotrace.core.sim.MatchConfig
 import io.github.lionblaze55.holotrace.core.sim.Mode
+import io.github.lionblaze55.holotrace.core.util.wrapAng
 import java.io.File
-import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -48,40 +48,49 @@ internal fun cine(r: Renderer, hl: Headless, parts: List<String>, name: String, 
         g.step()
         for (e in g.drainEvents()) r.onEvent(e, g)
         // the last second is drawn, so springs, sparks and lights have settled by the first frame kept
-        if (i >= start - 60 && i % 2 == 0) { g.interpolate(1.0); aim(r, rider, angle, 0.0, 2 / 60.0); r.frame(g, rider.id, 2 / 60f, w, h) }
+        if (i >= start - 60) { g.interpolate(1.0); aim(r, rider, angle, 0.0); r.frame(g, rider.id, DT.toFloat(), w, h) }
     }
-    val frames = ((parts.getOrNull(5)?.toDouble() ?: 0.0) * 30).toInt()
+    val frames = ((parts.getOrNull(5)?.toDouble() ?: 0.0) * 60).toInt()
     val film = if (frames > 0) film(File("desktop/out/$name.mp4"), w, h) else null
     for (k in 0 until maxOf(1, frames)) {
-        g.interpolate(1.0); aim(r, rider, angle, k / 30.0, 1 / 30.0); r.frame(g, rider.id, 1 / 30f, w, h)
+        g.interpolate(1.0); aim(r, rider, angle, k * DT); r.frame(g, rider.id, DT.toFloat(), w, h)
         film?.let { val px = hl.read(); val b = ByteArray(px.remaining()); px.get(b); it.outputStream.write(b) }
-        repeat(2) { g.step(); for (e in g.drainEvents()) r.onEvent(e, g) }
+        g.step(); for (e in g.drainEvents()) r.onEvent(e, g)
     }
     film?.let { it.outputStream.close(); check(it.waitFor() == 0) { "ffmpeg failed" } }
-    r.fixedCamera = null; heading = null
+    r.fixedCamera = null; facing = null; height = null
 }
 
 /** Starts ffmpeg writing [file] from the raw frames sent to its input (upside down, as OpenGL reads them). */
 private fun film(file: File, w: Int, h: Int): Process {
     file.absoluteFile.parentFile.mkdirs()
     return ProcessBuilder(
-        "ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", "${w}x$h", "-r", "30", "-i", "-",
+        "ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgba", "-s", "${w}x$h", "-r", "60", "-i", "-",
         "-vf", "vflip,format=yuv420p", "-c:v", "libx264", "-crf", "16", "-preset", "veryfast", file.path,
     ).redirectError(ProcessBuilder.Redirect.INHERIT).redirectOutput(ProcessBuilder.Redirect.DISCARD).start()
 }
 
-/** The way the camera is facing round the rider: it follows their heading a little late, as someone filming would. */
-private var heading: Double? = null
+/** Seconds from one frame to the next: a tick of the game. */
+private const val DT = 1 / 60.0
 
-/** Points the camera at [c], [t] seconds into the shot; [dt] is the time since the last frame. */
-private fun aim(r: Renderer, c: Cycle, a: Angle, t: Double, dt: Double) {
-    val was = heading ?: c.rh
-    var turn = (c.rh - was) % (2 * PI); if (turn > PI) turn -= 2 * PI; if (turn < -PI) turn += 2 * PI
-    val hd = was + turn * minOf(1.0, dt * 4); heading = hd
+/** A value that glides after another, speeding up and slowing down gently, the way someone filming would. [speed] is how closely it follows. */
+private class Glide(var at: Double, val speed: Double) {
+    private var v = 0.0
+    fun towards(target: Double): Double { v += (speed * speed * (target - at) - 2 * speed * v) * DT; at += v * DT; return at }
+}
+
+/** Which way the camera faces round the rider, and the height of the deck it rides along on. */
+private var facing: Glide? = null
+private var height: Glide? = null
+
+/** Points the camera at [c], [t] seconds into the shot. */
+private fun aim(r: Renderer, c: Cycle, a: Angle, t: Double) {
+    val f = facing ?: Glide(c.rh, 7.0).also { facing = it }; val y = (height ?: Glide(c.ry, 9.0).also { height = it }).towards(c.ry)
+    val hd = f.towards(f.at + wrapAng(c.rh - f.at))
     val fx = cos(hd); val fz = sin(hd)
     val ahead = a.ahead + a.drift * t
     r.fixedCamera = floatArrayOf(
-        (c.rx + fx * ahead - fz * a.side).toFloat(), (c.ry + a.up).toFloat(), (c.rz + fz * ahead + fx * a.side).toFloat(),
-        (c.rx + fx * a.lookAhead).toFloat(), (c.ry + a.lookUp).toFloat(), (c.rz + fz * a.lookAhead).toFloat(), a.fov,
+        (c.rx + fx * ahead - fz * a.side).toFloat(), (y + a.up).toFloat(), (c.rz + fz * ahead + fx * a.side).toFloat(),
+        (c.rx + fx * a.lookAhead).toFloat(), (y + a.lookUp).toFloat(), (c.rz + fz * a.lookAhead).toFloat(), a.fov,
     )
 }
