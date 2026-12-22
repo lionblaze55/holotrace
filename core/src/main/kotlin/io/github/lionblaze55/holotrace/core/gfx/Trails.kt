@@ -47,14 +47,14 @@ class TrailKit(gl: Gl) {
 layout(location = 0) in vec3 aPos;
 layout(location = 2) in float aAlong;
 layout(location = 3) in vec2 aUv;
-uniform mat4 uViewProj; uniform float uHead, uPxw;
+uniform mat4 uViewProj; uniform float uHead, uPxw; uniform vec3 uTyre;
 out vec2 vUv; out float vAlong, vH; out vec3 vW;
 void main() {
   vUv = aUv; vAlong = aAlong;
   vec3 p = aPos;
-  // the wall rises out of the tail: low right behind the cycle, full height a dozen metres back,
-  // so it never hides the rider from the chase camera
-  float drop = 0.992 * (1.0 - smoothstep(0.0, 13.0, uHead - aAlong));
+  // the wall leaves the back tyre as tall as the tyre, whatever its size, and rises to the full height
+  // every wake shares a dozen metres back. Starting low also keeps it off the rider from the chase camera.
+  float drop = (1.6 - 2.0 * uTyre.z) * (1.0 - smoothstep(0.0, 13.0, uHead - aAlong));
   p.y -= drop * step(0.5, aUv.y);
   vH = step(0.5, aUv.y) * (1.6 - drop);   // height above the deck
   vW = p;

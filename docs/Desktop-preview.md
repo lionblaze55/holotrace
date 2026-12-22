@@ -23,7 +23,7 @@ Each argument is one picture, written to `desktop/out/`:
 | `race:<skyway>:<seconds>` | Six bots racing on that skyway. |
 | `intro:<map>:<seconds>` | The opening flyover at that moment (the rez-in starts at 8.2 s). |
 | `glance:<degrees>:<speed>` | A rider glancing off a wake at that angle, at that fraction of top speed, just after the hit. |
-| `cine:<angle>:<map>:<seconds>[:<rider>[:<length>]]` | A bot match from a film camera. Angles: `front`, `side`, `tail`, `wheel`, `crane`, `chase`. Rider 0 is the first. With a length in seconds it films an `.mp4` instead of taking a picture (needs ffmpeg). |
+| `cine:<angle>:<map>:<seconds>[:<rider>[:<length>]]` | A bot match from a film camera. Angles: `front`, `side`, `tail`, `wheel`, `crane`, `chase`, `wide`. Rider 0 is the first. With a length in seconds it films an `.mp4` instead of taking a picture (needs ffmpeg). |
 
 Add `@high` or `@low` to a shot for that graphics quality, like `arena:halo@l:6@high`. Map ids are
 in [Modes and maps](Modes-and-maps.md); variants have a suffix (`basin@s`, `halo@l`).
