@@ -20,7 +20,7 @@ All of these are in **Settings**. Changes apply right away, even mid-match from 
 |---|---|
 | Automatic (default) | Always at top speed. Hold the open side of the screen, or BRAKE, to slow down. |
 | Manual | A slower cruising speed. Hold ACCEL for top speed, BRAKE to slow down. |
-| Throttle | The joystick's up and down, a slider (with tilt) or a controller stick sets your speed. |
+| Throttle | The joystick's up and down, a slider (with tilt) or a controller stick sets your speed. Push a stick anywhere from straight up to a full diagonal for top speed, so you can steer flat out. |
 
 ## Buttons
 

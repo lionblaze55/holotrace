@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **The bikes ride more differently.** Turning now costs speed, and how much depends on Handling:
+  least for the Razor, most for the Bastion. Acceleration matters after every corner. The Bastion
+  can lean on a race track's rails and hardly slow down.
+- **Joystick at full throttle.** With Throttle speed you can steer and still get full throttle.
+  Before, only dead straight forward gave you top speed. Controller sticks get the same fix.
+- In-game help and the wiki match how the game works now.
+
 ## 2.9.0
 
 - **Every race track rebuilt.** Twistier and harder: tight 14 m hairpins where the road narrows,

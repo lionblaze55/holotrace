@@ -190,7 +190,7 @@ fun stepMotion(c: Cycle, dt: Double, race: Boolean, host: MotionHost?, bank: ((C
         c.lastSnapL = inp.snapL; c.lastSnapR = inp.snapR
         if (d != 0) {
             if (host != null && c.emitting && !(race && host.roundT < 4)) host.pushSeg(c, c.x, c.z, c.y)
-            c.h = wrapAng(c.h + d * PI / 2); c.steer = 0.0; c.v *= 0.93
+            c.h = wrapAng(c.h + d * PI / 2); c.steer = 0.0; c.v *= 1 - st.snapLoss
             host?.emit(GameEvent.Snap(c.id))
         }
     }
@@ -216,7 +216,7 @@ fun stepMotion(c: Cycle, dt: Double, race: Boolean, host: MotionHost?, bank: ((C
     if (c.surgeT > 0) { target *= 1.18; c.surgeT -= dt }
     // a slipstream pulls you along (races only; see Game.slipstreams)
     if (race && c.draft > 0) target *= 1 + Physics.SLIP * c.draft
-    target *= 1 - 0.1 * abs(c.steer) * sf
+    target *= 1 - st.cornerLoss * abs(c.steer) * sf
     if (!air) {
         val acc = if (target <= c.v) st.accel * 1.5 else st.accel
         c.v += clamp(target - c.v, -acc * dt, acc * dt)

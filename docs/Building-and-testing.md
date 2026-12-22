@@ -75,8 +75,15 @@ matches, then prints how each cycle did. It only runs when asked for:
 
     ./gradlew :core:test --tests '*BalanceTest*' -Pholotrace.balance=40
 
-Add `-Pholotrace.balance.races=1` to skip the arena matches. With fair cycles the wins come out
-about even. Run it after changing any stat, the driving model or a track.
+Add `-Pholotrace.balance.races=1` to skip the arena matches. The aim isn't
+even wins everywhere: each cycle should have maps it's the best pick on and none should be hopeless.
+Run it after changing any stat, the driving model or a track.
+
+`ArenaDiagTest` does the same for the arena in more detail: wins, shatters and average speed per
+cycle, in deathmatch and arena rounds, on every deck. Bots flatter the Bastion in arena rounds,
+because a cycle that turns wide doesn't box itself in; people don't have that trouble.
+
+    ./gradlew :core:test --tests '*ArenaDiagTest*' -Pholotrace.arenadiag=8
 
 ## Network check
 

@@ -220,7 +220,8 @@ class ControlsView(ctx: Context, private val tilt: Tilt, private val haptics: Ha
                 val R = 62 * dp / s.steerSens.toFloat()
                 fun dz(v: Double) = if (abs(v) < 0.14) 0.0 else (v - sign(v) * 0.14) / 0.86
                 var dx = x - sx; var dy = y - sy; val l = hypot(dx, dy); if (l > R) { dx *= R / l; dy *= R / l }
-                cur = dx; steerNow = dz((dx / R).toDouble()); stickThr = dz((-dy / R).toDouble()); sy0 = dy
+                val q = squared(dx, dy)
+                cur = dx; steerNow = dz((dx / R * q).toDouble()); stickThr = dz((-dy / R * q).toDouble()); sy0 = dy
             } else {
                 val range = (width * 0.08f).coerceIn(55 * dp, 110 * dp) / s.steerSens.toFloat()
                 var dx = x - sx
@@ -280,8 +281,16 @@ class ControlsView(ctx: Context, private val tilt: Tilt, private val haptics: Ha
         return code in KNOWN
     }
 
+    /**
+     * What to multiply a stick's (x, y) by so its round travel fills a square. A stick pushed all the
+     * way at a slant can't reach the end of either axis, so without this you'd only get top speed
+     * dead straight, and every bit of steering would take some of it away.
+     */
+    private fun squared(x: Float, y: Float): Float { val m = max(abs(x), abs(y)); return if (m < 1e-4f) 1f else hypot(x, y) / m }
+
     /** A controller's left stick: x steers (overriding touch while it's pushed). */
-    fun stick(x: Float, y: Float) {
+    fun stick(px: Float, py: Float) {
+        val q = squared(px, py); val x = (px * q).coerceIn(-1f, 1f); val y = (py * q).coerceIn(-1f, 1f)
         if (abs(x) > 0.12f) { steerNow = x.toDouble(); if (steerId < 0) steerId = -2 } else if (steerId == -2) { steerId = -1; steerNow = 0.0 }
         keyThr = if (abs(y) > 0.2f && settings.speed == "throttle") ((-y - sign(-y) * 0.2f) / 0.8f).toDouble() else keyThr
     }

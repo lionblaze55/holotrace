@@ -22,5 +22,9 @@ class CyclesTest {
         assertTrue(glaive.vmax > dart.vmax && glaive.accel < dart.accel && glaive.boostCap > dart.boostCap)
         assertTrue(razor.turn > dart.turn && razor.mass < dart.mass)
         assertTrue(bastion.mass > dart.mass && bastion.boostRefill > dart.boostRefill && bastion.turn < dart.turn)
+        // turning costs the nimble one least and the heavy one most; the heavy one can lean on rails
+        assertTrue(razor.cornerLoss < dart.cornerLoss && dart.cornerLoss < bastion.cornerLoss)
+        assertTrue(razor.snapLoss < dart.snapLoss && dart.snapLoss < bastion.snapLoss)
+        assertTrue(bastion.scrapeLoss < dart.scrapeLoss / 2 && razor.scrapeLoss == dart.scrapeLoss)
     }
 }

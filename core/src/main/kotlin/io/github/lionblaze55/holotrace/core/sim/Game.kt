@@ -508,7 +508,7 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
                 Math.asin((vn * sg).coerceIn(0.0, 1.0)) > Physics.glanceLimit(c.v / c.stats.vmax, c.stats.armor)) {
                 onHit(c, "rail", ledge = false); if (!c.alive) return
             }
-            if (vn * sg > 0) { c.h = s.h + wrapAng(c.h - s.h) * 0.35; c.v *= 0.94 }
+            if (vn * sg > 0) { c.h = s.h + wrapAng(c.h - s.h) * 0.35; c.v *= 1 - c.stats.scrapeLoss }
             val kn = c.kx * s.nx + c.kz * s.nz
             if (kn * sg > 0) { c.kx -= s.nx * kn * 1.5; c.kz -= s.nz * kn * 1.5 }
             if (tick % 6 == 0) emit(GameEvent.Scrape(c.id, c.x, c.z, c.y, sg))

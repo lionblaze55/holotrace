@@ -3,6 +3,7 @@
  */
 package io.github.lionblaze55.holotrace.core
 
+import io.github.lionblaze55.holotrace.core.data.Cycles
 import io.github.lionblaze55.holotrace.core.data.MapSize
 import io.github.lionblaze55.holotrace.core.data.Tracks
 import org.junit.Assert.assertTrue
@@ -23,6 +24,13 @@ class DocsTest {
             "| ${t.name} | ${size.label} |".takeIf { it !in page }
         }
         assertTrue("docs/Modes-and-maps.md is missing these skyway rows: $wrong", wrong.isEmpty())
+    }
+
+    /** The stats table in docs/Garage.md matches every cycle's real stat bars. */
+    @Test fun wikiHasEveryCyclesRealStats() {
+        val page = File(root, "docs/Garage.md").readText()
+        val wrong = Cycles.ALL.map { c -> "| ${c.name} | " + Cycles.STATS.joinToString(" | ") { "${c[it.id]}" } + " |" }.filter { it !in page }
+        assertTrue("docs/Garage.md is missing these rows: $wrong", wrong.isEmpty())
     }
 
     /** A doc comment straight after another has lost the code it described, usually because something was put between them. */

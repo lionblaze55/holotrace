@@ -35,6 +35,8 @@ tasks.test {
     (findProperty("holotrace.perf") as String?)?.let { systemProperty("holotrace.perf", it); outputs.upToDateWhen { false } }
     // -Pholotrace.trackdump=<folder> makes TrackLayoutTest write each track's centre line and obstacles there as JSON, for plotting
     (findProperty("holotrace.trackdump") as String?)?.let { systemProperty("holotrace.trackdump", it); outputs.upToDateWhen { false } }
+    // -Pholotrace.arenadiag=<matches per deck> makes ArenaDiagTest print how each cycle does in the arena
+    (findProperty("holotrace.arenadiag") as String?)?.let { systemProperty("holotrace.arenadiag", it); outputs.upToDateWhen { false } }
     // -Pholotrace.racediag=all (or track ids) makes RaceDiagTest print where bots crash on each track
     (findProperty("holotrace.racediag") as String?)?.let { systemProperty("holotrace.racediag", it); outputs.upToDateWhen { false } }
     (findProperty("holotrace.racediag.n") as String?)?.let { systemProperty("holotrace.racediag.n", it) }

@@ -71,8 +71,12 @@ data class TrailLength(val id: String, val name: String, val len: Double)
  * @property mass weight in a ram.
  * @property ref the middle top speed for the match's speed class (the Dart's). Turning is worked out
  *   from how fast a cycle goes compared with this (see Physics.turnRate).
+ * @property cornerLoss the share of top speed that steering at full lock costs (from Handling).
+ * @property snapLoss the share of its speed a sharp 90-degree turn costs (from Handling).
+ * @property scrapeLoss races: the share of its speed lost each tick it's pressed into a rail (from Armor).
  */
-data class Stats(val armor: Int, val vmax: Double, val accel: Double, val turn: Double, val boostCap: Double, val boostRefill: Double, val mass: Double, val ref: Double = vmax)
+data class Stats(val armor: Int, val vmax: Double, val accel: Double, val turn: Double, val boostCap: Double, val boostRefill: Double, val mass: Double, val ref: Double,
+    val cornerLoss: Double, val snapLoss: Double, val scrapeLoss: Double)
 
 /** Stat formulas and other match options. */
 object Rules {
@@ -109,6 +113,12 @@ object Rules {
             boostRefill = 1 + off("recharge") * 0.2,
             mass = 0.65 + c.armor * 0.1,
             ref = 46 * mul,
+            // Turning costs speed, less the better it handles. That's what makes acceleration worth
+            // having: a quick cycle wins the speed back at once, the Glaive has to pick its turns.
+            cornerLoss = 0.16 - off("handling") * 0.03,
+            snapLoss = 0.12 - off("handling") * 0.025,
+            // a heavy cycle can lean on a race track's rails and hardly slow down
+            scrapeLoss = 0.06 - maxOf(0.0, off("armor")) * 0.0225,
         )
     }
 }
