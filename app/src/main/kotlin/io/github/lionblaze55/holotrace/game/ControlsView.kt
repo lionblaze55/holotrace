@@ -5,7 +5,7 @@
  *
  * Steering styles (Settings.control):
  *   drag     touch anywhere on the left half and slide sideways: a wheel appears under the thumb
- *   stick    a joystick appears under the thumb: sideways steers, pull back to brake
+ *   stick    a joystick appears under the thumb: sideways steers, pull back to slow down and brake
  *   tilt     turn the phone like a wheel; touching the left half brakes
  *   buttons  left and right arrow buttons
  * Speed styles (Settings.speed):
@@ -105,9 +105,13 @@ class ControlsView(ctx: Context, private val tilt: Tilt, private val haptics: Ha
         if (dir != 0) steer = btnRamp
         var brake = keyMask and 8 != 0 || brakeHeld > 0
         val stickY = if (s.control == "stick" && steerId >= 0 && s.speed != "throttle") stickThr else 0.0
-        if (stickY < -0.4) brake = true
+        // Automatic speed: full speed is the joystick at rest, and pulling back eases off in proportion,
+        // then brakes at the end of the pull. The first bit of pull does nothing, so a thumb that sags
+        // while steering hard doesn't slow you down.
+        val pull = if (s.speed == "auto") ((-stickY - 0.15) / 0.6).coerceIn(0.0, 1.0) else 0.0
+        if (if (s.speed == "auto") pull >= 1 else stickY < -0.4) brake = true
         if (brake && boostLatch) boostLatch = false
-        val boost = keyMask and 4 != 0 || (if (s.speed == "manual") boostHeld > 0 || stickY > 0.4 else boostLatch)
+        val boost = keyMask and 4 != 0 || (if (s.speed == "manual") boostHeld > 0 || stickY > 0.4 else boostLatch && pull < 0.25)   // easing off pauses the boost; letting the stick go resumes it
         if (steerId != -1 && s.control != "tilt") steer = steerNow
         if (s.control == "tilt" && dir == 0) {
             var d = tilt.angle - tiltNeutral
@@ -118,7 +122,7 @@ class ControlsView(ctx: Context, private val tilt: Tilt, private val haptics: Ha
             steer = v.coerceIn(-1.0, 1.0)
         }
         val base = when {
-            s.speed == "auto" -> 1.0
+            s.speed == "auto" -> 1 - 2 * pull
             s.speed != "throttle" -> 0.0
             steerId >= 0 && s.control == "stick" -> stickThr
             s.control == "tilt" -> slider
