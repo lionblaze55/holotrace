@@ -5,9 +5,13 @@ bots, campaign and rooms.
 
 ## Running it
 
-Unpack the download and run `holotrace/bin/holotrace`. Java comes with it, so there's nothing to
-install. It needs a 64-bit Intel or AMD computer whose graphics can do OpenGL ES 3.0, which covers
-Intel graphics from about 2012 on. On a Wayland desktop it runs through XWayland, which nearly every
+Get `Holotrace-<version>-linux-x64.tar.gz` from the
+[download page](https://lionblaze55.github.io/holotrace/download.html), unpack it and run
+`holotrace/bin/holotrace`. Java comes with it, so there's nothing to install. To update, unpack the new
+version over the old one.
+
+It needs a 64-bit Intel or AMD computer whose graphics can do OpenGL ES 3.0, which covers Intel
+graphics from about 2012 on. On a Wayland desktop it runs through XWayland, which nearly every
 desktop includes.
 
 ## Keys

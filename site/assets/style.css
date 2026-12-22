@@ -1,12 +1,11 @@
 /*
  * Holotrace website. Dark only, in the game's colours (app/.../ui/Theme.kt): deep navy, cyan
- * light, orange accents, heavy italic capitals for headings, and panels with the game's cut
- * corners (top right and bottom left).
+ * light, orange accents, heavy italic capitals for headings, and the game's straight-edged panels
+ * and buttons with a strip of light down the left.
  */
 :root {
   --bg: #030814; --s1: #06101f; --s2: #0a1a2e; --line: rgba(80, 225, 255, .18); --line2: rgba(255, 255, 255, .07);
   --text: #eef6ff; --dim: #8ea4bc; --cyan: #31d8ff; --orange: #ff7a1a; --gold: #ffd24a; --green: #5effc1;
-  --cut: 18px;
 }
 * { box-sizing: border-box; }
 html { background: var(--bg); color: var(--text); }
@@ -30,11 +29,9 @@ img { max-width: 100%; display: block; }
 h1, h2, h3, .brand, .btn, .eyebrow { font-style: italic; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
 .eyebrow { color: var(--cyan); font-size: 13px; letter-spacing: .22em; margin: 0 0 10px; }
 
-/* panels with cut corners and a cyan edge, like the in-game ones */
-.cut { clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); }
+/* panels with a cyan edge, like the in-game ones */
 .panel, .feat, .steps li, .support, .release-card {
-  background: linear-gradient(180deg, var(--s2), var(--s1)); border-left: 2px solid var(--cyan); position: relative;
-  clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
+  background: linear-gradient(180deg, var(--s2), var(--s1)); border: 1px solid var(--line2); border-left: 2px solid var(--cyan); position: relative;
 }
 
 /* header and footer */
@@ -56,14 +53,15 @@ h1, h2, h3, .brand, .btn, .eyebrow { font-style: italic; font-weight: 800; text-
 }
 @media (max-width: 380px) { .brand span { display: none; } }
 
-/* buttons: angled, bright cyan when primary */
+/* buttons: a thin outline and a strip of light on the left; bright cyan when primary */
 .btn {
-  display: inline-block; padding: 13px 26px; font-size: 15px; color: var(--text); background: var(--s2); border-left: 3px solid var(--cyan);
-  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+  display: inline-block; padding: 13px 26px; font-size: 15px; color: var(--text); background: var(--s2);
+  border: 1px solid rgba(80, 225, 255, .28); border-left: 3px solid var(--cyan);
   transition: transform .12s, filter .12s;
 }
 .btn:hover { text-decoration: none; filter: brightness(1.2); transform: translateY(-1px); }
-.btn.primary { background: linear-gradient(90deg, var(--cyan), #bff2ff); color: #04101c; border-left-color: #fff; }
+.btn.primary { background: linear-gradient(90deg, var(--cyan), #bff2ff); color: #04101c; border-color: transparent; border-left-color: #fff; }
+.btn small { white-space: nowrap; font-size: 12px; font-weight: 600; opacity: .7; letter-spacing: 0; margin-left: 6px; }
 .btn.ghost { background: rgba(10, 26, 46, .7); }
 
 /* landing page: a full-width game shot behind the title */
@@ -98,16 +96,14 @@ section h2::after { content: ""; flex: 1; height: 2px; background: linear-gradie
 .shots { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
 .shots figure { margin: 0; }
 .shots .wide { grid-column: span 2; }
-.shots img { width: 100%; height: auto; border: 1px solid var(--line);
-  clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 22px 100%, 0 calc(100% - 22px)); }
+.shots img { width: 100%; height: auto; border: 1px solid var(--line); }
 .shots figcaption { color: var(--dim); font-size: 13px; text-transform: uppercase; letter-spacing: .14em; font-weight: 700; margin-top: 10px; }
 @media (max-width: 680px) { .shots { grid-template-columns: 1fr; } .shots .wide { grid-column: auto; } }
 
 .steps { counter-reset: s; list-style: none; padding: 0; display: grid; gap: 12px; }
 .steps li { counter-increment: s; padding: 16px 18px 16px 62px; }
 .steps li::before { content: counter(s); position: absolute; left: 18px; top: 14px; width: 28px; height: 28px;
-  background: var(--orange); color: #04101c; font-weight: 800; font-style: italic; display: grid; place-items: center; font-size: 15px;
-  clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 7px 100%, 0 calc(100% - 7px)); }
+  background: var(--orange); color: #04101c; font-weight: 800; font-style: italic; display: grid; place-items: center; font-size: 15px; }
 .support { padding: 24px; display: flex; gap: 20px; align-items: center; justify-content: space-between; flex-wrap: wrap; border-left-color: var(--orange); }
 
 /* prose pages, release cards, wiki */
@@ -115,7 +111,7 @@ section h2::after { content: ""; flex: 1; height: 2px; background: linear-gradie
 .prose h1 { font-size: 36px; margin: 0 0 18px; }
 .prose h2 { font-size: 22px; margin: 36px 0 10px; color: var(--cyan); }
 .prose h3 { font-size: 17px; margin: 26px 0 8px; }
-.prose code { background: var(--s2); border: 1px solid var(--line2); border-radius: 4px; padding: 1px 6px; font-size: .92em; }
+.prose code { background: var(--s2); border: 1px solid var(--line2); border-radius: 4px; padding: 1px 6px; font-size: .92em; overflow-wrap: anywhere; }
 .prose pre { background: var(--s1); border: 1px solid var(--line2); border-left: 2px solid var(--cyan); padding: 14px 16px; overflow-x: auto; }
 .prose pre code { background: none; border: 0; padding: 0; }
 .prose table { border-collapse: collapse; width: 100%; font-size: 15px; }
@@ -129,6 +125,7 @@ section h2::after { content: ""; flex: 1; height: 2px; background: linear-gradie
 .release-card summary { display: flex; justify-content: space-between; cursor: pointer; }
 .release-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
 .release-head h2 { margin: 0; }
+.release-head .cta { margin: 0; }
 .release-head h2::after { display: none; }
 .wiki { display: grid; grid-template-columns: 230px 1fr; gap: 44px; padding-top: 40px; }
 .wiki-nav { position: sticky; top: 86px; align-self: start; display: flex; flex-direction: column; gap: 2px; }

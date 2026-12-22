@@ -1,6 +1,6 @@
 # Holotrace wiki
 
-Holotrace is a light-cycle game for Android. Every cycle leaves a solid wall of light behind it,
+Holotrace is a light-cycle game for Android and Linux. Every cycle leaves a solid wall of light behind it,
 and anyone who rides into one shatters. You can play arena rounds, deathmatches and races
 against bots, work through two campaigns, or open a room and play with friends over the
 internet or on the same Wi-Fi.

@@ -13,7 +13,8 @@ updater.
 release APK and force-pushes it to the `apk-drop` branch together with its version and the
 `main` commit it was built from. The **Publish APK** workflow on that branch
 (`tools/publish-apk.yml`, copied there by the script) creates the tag `v<version>` and a GitHub
-release with that version's changelog section, the APK and its SHA-256, then rebuilds the website.
+release with that version's changelog section and the APK. It also builds the Linux version from the
+same commit (`tools/pack-linux.sh`) and attaches that, then rebuilds the website.
 
 **Fully on GitHub.** If the signing key is in the repository secrets (below), the **Release**
 workflow does all of it whenever `versionName` changes on `main`. Without the secrets it skips
@@ -27,7 +28,7 @@ A version that already has a release is never published twice.
 the first `.apk` on it. For that to keep working:
 
 - tag releases `v<versionName>`, like `v2.1.0`;
-- attach exactly one APK, signed with the same key as before;
+- attach exactly one APK, signed with the same key as before (other files are fine);
 - the release text becomes the popup's notes (the `**Install:**` footer is dropped).
 
 It checks when the app opens (at most every 6 hours) if Settings › Check for updates when the
@@ -48,6 +49,8 @@ Keep a backup of the keystore.
 
 Locally, `./gradlew assembleRelease` reads the same names from environment variables, with
 `HOLOTRACE_KEYSTORE` as the path to the file. Without them, release builds use the debug key.
+
+The Linux version isn't signed and doesn't update itself; players download the new one.
 
 ## The website
 

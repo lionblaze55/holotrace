@@ -45,6 +45,7 @@ WIKI = [
     ("Garage", "Garage"),
     ("Multiplayer", "Multiplayer"),
     ("Settings-and-performance", "Settings and performance"),
+    ("Linux", "Linux"),
     ("Troubleshooting", "Troubleshooting"),
     ("Architecture", "Architecture"),
     ("Building-and-testing", "Building and testing"),
@@ -55,6 +56,10 @@ WIKI = [
 
 # ---------------------------------------------------------------------------------------------
 # Releases
+
+# What each platform's download ends with. site.js has the same list.
+PLATFORMS = [("Android", ".apk"), ("Linux", "-linux-x64.tar.gz")]
+
 
 def fetch_releases():
     req = urllib.request.Request(f"https://api.github.com/repos/{REPO}/releases?per_page=50",
@@ -72,7 +77,8 @@ def fetch_releases():
     for rel in data:
         if rel.get("draft"):
             continue
-        apk = next((a for a in rel.get("assets", []) if a["name"].endswith(".apk")), None)
+        # the downloads, as (platform, asset); releases before 2.9.2 only have the APK
+        files = [(p, a) for p, end in PLATFORMS for a in rel.get("assets", []) if a["name"].endswith(end)]
         out.append({
             "tag": rel["tag_name"],
             "version": rel["tag_name"].lstrip("v"),
@@ -81,9 +87,7 @@ def fetch_releases():
             "body": rel.get("body") or "",
             "url": rel["html_url"],
             "prerelease": rel.get("prerelease", False),
-            "apk": apk["browser_download_url"] if apk else None,
-            "apk_name": apk["name"] if apk else None,
-            "size": apk["size"] if apk else 0,
+            "files": [{"platform": p, "url": a["browser_download_url"], "name": a["name"], "size": a["size"]} for p, a in files],
         })
     return out
 
@@ -154,7 +158,7 @@ def page(out_rel, title, body, active="", description="", extra_head=""):
     doc = (TEMPLATE
            .replace("{{body}}", body)
            .replace("{{title}}", html.escape(title))
-           .replace("{{description}}", html.escape(description or "A free, open-source light-cycle game for Android: deathmatch, arena and races, a campaign with a story, and multiplayer for up to eight."))
+           .replace("{{description}}", html.escape(description or "A free, open-source light-cycle game for Android and Linux: deathmatch, arena and races, a campaign with a story, and multiplayer for up to eight."))
            .replace("{{base}}", base)
            .replace("{{repo}}", REPO_URL)
            .replace("{{extra_head}}", extra_head)
@@ -169,18 +173,24 @@ def page(out_rel, title, body, active="", description="", extra_head=""):
 # ---------------------------------------------------------------------------------------------
 # Pages
 
+def download_buttons(release):
+    """A button for each platform. site.js points them at a newer release if there is one."""
+    files = {f["platform"]: f for f in release["files"]} if release else {}
+    out = []
+    for i, (platform, _) in enumerate(PLATFORMS):
+        f = files.get(platform)
+        href = f["url"] if f else f"{REPO_URL}/releases/latest"
+        size = f' <small data-size>{mb(f["size"])}</small>' if f else " <small data-size></small>"
+        out.append(f'<a class="btn{" primary" if i == 0 else ""}" href="{href}" data-download="{platform}">Download for {platform}{size}</a>')
+    return "\n".join(out)
+
+
 def build_index(releases):
     latest = next((r for r in releases if not r["prerelease"]), None)
     body = (SITE / "pages" / "index.html").read_text()
-    if latest and latest["apk"]:
-        button = (f'<a class="btn primary" href="{latest["apk"]}" data-latest-apk>'
-                  f'Download <span data-latest-version>{latest["version"]}</span></a>')
-        meta = (f'<span data-latest-meta>APK · {mb(latest["size"])} · {nice_date(latest["date"])}</span>')
-    else:
-        button = f'<a class="btn primary" href="{REPO_URL}/releases/latest" data-latest-apk>Download</a>'
-        meta = '<span data-latest-meta>APK from GitHub releases</span>'
-    body = body.replace("{{download_button}}", button).replace("{{download_meta}}", meta)
-    page("index.html", "Holotrace · light-cycle game for Android", body, "home")
+    meta = f'Version {latest["version"]} · {nice_date(latest["date"])}' if latest else "From GitHub releases"
+    body = body.replace("{{download_buttons}}", download_buttons(latest)).replace("{{download_meta}}", f"<span data-latest-meta>{meta}</span>")
+    page("index.html", "Holotrace · light-cycle game for Android and Linux", body, "home")
 
 
 def build_download(releases):
@@ -193,9 +203,9 @@ def build_download(releases):
     <div>
       <p class="eyebrow">Latest version</p>
       <h2>Holotrace {html.escape(latest["version"])}</h2>
-      <p class="muted">{nice_date(latest["date"])}{" · " + mb(latest["size"]) if latest["apk"] else ""}</p>
+      <p class="muted">{nice_date(latest["date"])}</p>
     </div>
-    {f'<a class="btn primary" href="{latest["apk"]}">Download APK</a>' if latest["apk"] else ""}
+    <div class="cta">{download_buttons(latest)}</div>
   </div>
   <div class="prose">{md(latest["body"])}</div>
 </div>''')
@@ -203,13 +213,22 @@ def build_download(releases):
         parts.append(f'<p>Releases are published on <a href="{REPO_URL}/releases">GitHub</a>.</p>')
 
     parts.append('''
-<h2>Installing</h2>
+<h2>Installing on Android</h2>
 <ol>
   <li>Download the APK on your phone.</li>
   <li>Open it. Android asks once if your browser may install apps. Allow it.</li>
   <li>Updates install over the top and keep your progress.</li>
 </ol>
-<p class="muted">Needs Android 8.0 or newer. No Google Play Services required.</p>''')
+<p class="muted">Needs Android 8.0 or newer. No Google Play Services required.</p>
+
+<h2>Installing on Linux</h2>
+<ol>
+  <li>Download and unpack the file: <code>tar xzf Holotrace-*-linux-x64.tar.gz</code></li>
+  <li>Run <code>holotrace/bin/holotrace</code>. There's nothing else to install.</li>
+  <li>To update, unpack the new version over the old one. Your save is kept somewhere else.</li>
+</ol>
+<p class="muted">Needs a 64-bit Intel or AMD computer. This is an early version: see
+<a href="wiki/Linux.html">Linux</a> in the wiki for the keys and what's missing.</p>''')
 
     older = [r for r in releases if r is not latest]
     if older:
@@ -220,7 +239,7 @@ def build_download(releases):
   <summary><span><strong>{html.escape(r["version"])}</strong>{" · pre-release" if r["prerelease"] else ""}</span>
     <span class="muted">{nice_date(r["date"])}</span></summary>
   <div class="prose">{md(r["body"])}</div>
-  {f'<p><a href="{r["apk"]}">{html.escape(r["apk_name"])}</a> · {mb(r["size"])}</p>' if r["apk"] else ""}
+  {"".join(f'<p><a href="{f["url"]}">{html.escape(f["name"])}</a> · {mb(f["size"])}</p>' for f in r["files"])}
 </details>''')
     parts.append(f'<p class="muted small">Every release and its checksum is on <a href="{REPO_URL}/releases">GitHub</a>.</p>')
     parts.append("</section>")

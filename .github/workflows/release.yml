@@ -1,6 +1,6 @@
 # Publishes a release whenever versionName in app/build.gradle.kts changes on main.
 # Bump the version, add its section to CHANGELOG.md, push; this does the rest:
-# builds and signs the APK, tags v<version>, creates the GitHub release with the changelog
+# builds and signs the APK, builds the Linux version, tags v<version>, creates the GitHub release with the changelog
 # section as notes, then rebuilds the website. See docs/Releasing.md.
 name: Release
 
@@ -56,12 +56,12 @@ jobs:
         if: steps.version.outputs.exists != 'true' && steps.secrets.outputs.skip != 'true'
         with:
           distribution: temurin
-          java-version: 17
+          java-version: 21
 
       - uses: gradle/actions/setup-gradle@v4
         if: steps.version.outputs.exists != 'true' && steps.secrets.outputs.skip != 'true'
 
-      - name: Build signed APK
+      - name: Build the signed APK and the Linux version
         if: steps.version.outputs.exists != 'true' && steps.secrets.outputs.skip != 'true'
         env:
           HOLOTRACE_KEYSTORE: ${{ runner.temp }}/holotrace.keystore
@@ -74,6 +74,7 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk "Holotrace-$v.apk"
           sha256sum "Holotrace-$v.apk" > "Holotrace-$v.apk.sha256"
           rm -f "$RUNNER_TEMP/holotrace.keystore"
+          tools/pack-linux.sh
 
       - name: Release notes
         if: steps.version.outputs.exists != 'true' && steps.secrets.outputs.skip != 'true'
@@ -83,9 +84,9 @@ jobs:
           if [ ! -s notes.md ]; then echo "See CHANGELOG.md." > notes.md; fi
           {
             echo
-            echo "**Install:** download \`Holotrace-$v.apk\` on your phone and open it. Updates install over earlier versions."
+            echo "**Install:** on Android, download \`Holotrace-$v.apk\` on your phone and open it. Updates install over earlier versions and keep your progress. On Linux, unpack \`Holotrace-$v-linux-x64.tar.gz\` and run \`holotrace/bin/holotrace\`."
             echo
-            echo "SHA-256: \`$(cut -d' ' -f1 "Holotrace-$v.apk.sha256")\`"
+            echo "SHA-256 of the APK: \`$(cut -d' ' -f1 "Holotrace-$v.apk.sha256")\`"
           } >> notes.md
           cat notes.md
 
@@ -95,7 +96,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           v=${{ steps.version.outputs.version }}
-          gh release create "v$v" "Holotrace-$v.apk" "Holotrace-$v.apk.sha256" \
+          gh release create "v$v" "Holotrace-$v.apk" "Holotrace-$v.apk.sha256" Holotrace-"$v"-linux-x64.tar.gz* \
             --title "Holotrace $v" --notes-file notes.md --target "$GITHUB_SHA"
 
       - name: Update the website

@@ -2,6 +2,8 @@
 
 ## Install
 
+This page is about the Android version. For computers, see [Linux](Linux.md).
+
 1. Download the latest APK from the [download page](https://lionblaze55.github.io/holotrace/download.html)
    or the [GitHub releases](https://github.com/lionblaze55/holotrace/releases) on your phone.
 2. Open it. Android asks once whether your browser may install apps; allow it.

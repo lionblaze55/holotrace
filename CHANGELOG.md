@@ -9,8 +9,9 @@
 - The light under a cycle is a soft pool on the deck. It was a round glow that the deck cut off in a
   straight line.
 - **Show frame rate** also shows the slowest frame of the last second.
-- **Linux:** an early version for computers, with room codes and LAN rooms shared with phones. See
-  the wiki.
+- **Linux:** an early version for computers. Phones and computers can share room codes and LAN rooms.
+  The wiki's [Linux page](https://lionblaze55.github.io/holotrace/wiki/Linux.html) has the keys and
+  what's missing.
 
 ## 2.9.1
 
