@@ -265,22 +265,19 @@ class ClientWorld(val cfg: MatchConfig, val localId: String) : SceneState {
     /**
      * Keeps your predicted cycle out of the walls of light. The host decides how you bounce (and
      * whether you shatter), but its answer takes a moment to arrive; until then, rather than
-     * showing you riding through a wall, the prediction stops as its front wheel gets there and turns along it.
+     * showing you riding through a wall, the prediction stops short of it and turns along it.
      */
     private fun stopAtWakes(p: Cycle) {
         if (ppx.isNaN() || p.phaseT > 0 || p.invulnT > 0) return
-        if (p.x == ppx && p.z == ppz) return
-        val half = p.stats.half
-        val x0 = ppx; val z0 = ppz; val x1 = p.x + cos(p.h) * half; val z1 = p.z + sin(p.h) * half
+        val x0 = ppx; val z0 = ppz; val x1 = p.x; val z1 = p.z
+        if (x0 == x1 && z0 == z1) return
         val minx = min(x0, x1) - 0.1; val maxx = max(x0, x1) + 0.1; val minz = min(z0, z1) - 0.1; val maxz = max(z0, z1) + 0.1
         var best = 2.0; var ax = 0.0; var az = 0.0; var bx = 0.0; var bz = 0.0
         val me = byId[localId]
         for (c in cycles) {
             val segs = c.segs
-            val solid = if (c.alive) c.wakeAt(c.stats.half, c.x, c.z) - 1 else 1e9   // past this it's the cycle, not its wake
             for (i in segs.indices) {
                 val g = segs[i]
-                if (g.n > solid) break
                 if (i == 0) continue                                               // the oldest piece is sizzling away
                 if (c === me && g.n >= c.segN - 3) continue                       // right behind you
                 if (max(g.ax, g.bx) < minx || min(g.ax, g.bx) > maxx || max(g.az, g.bz) < minz || min(g.az, g.bz) > maxz) continue
@@ -290,9 +287,7 @@ class ClientWorld(val cfg: MatchConfig, val localId: String) : SceneState {
             }
         }
         if (best > 1.0) return
-        // no further than this tick's step, and no closer than half a cycle's width
-        val len = hypot(x1 - x0, z1 - z0); val go = min(hypot(p.x - x0, p.z - z0), max(0.0, best * len - Physics.BODY_HALF_WIDTH)) / len
-        p.x = x0 + (x1 - x0) * go; p.z = z0 + (z1 - z0) * go
+        p.x = x0 + (x1 - x0) * best * 0.8; p.z = z0 + (z1 - z0) * best * 0.8
         // along the wall, the way it was going
         val l = hypot(bx - ax, bz - az); if (l < 1e-6) return
         var tx = (bx - ax) / l; var tz = (bz - az) / l

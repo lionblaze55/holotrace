@@ -83,20 +83,6 @@ internal fun Game.checkHit(c: Cycle): Hit? {
 }
 
 /**
- * A wall that cycle [c]'s front wheel has reached too steeply to glance off, or null. It shatters there
- * and then rather than riding halfway through first. Shallower hits are left to [seeWallComing], which turns
- * the front wheel away in time.
- */
-internal fun Game.noseHit(c: Cycle): Hit? {
-    if (c.phaseT > 0 || c.invulnT > 0) return null
-    val hx = cos(c.h); val hz = sin(c.h)
-    val hit = rayHit(c, c.x + hx * c.stats.half, c.z + hz * c.stats.half)?.first ?: return null
-    if (c.arc != 0 && hit.by == c.arcBy) return null   // already bouncing off this one
-    val into = -(hx * hit.nx + hz * hit.nz)
-    return if (Math.asin(into.coerceIn(0.0, 1.0)) > Physics.glanceLimit(c.v / c.stats.vmax, c.stats.armor)) hit else null
-}
-
-/**
  * How much of wake segment [s] is solid, from its older end: 1 for all of it, 0 for none.
  *
  * The oldest piece of a wake is already sizzling away on screen (the tail effect in Trails.kt shows
@@ -251,13 +237,9 @@ internal fun Game.seeWallComing(c: Cycle) {
     val angle = Math.asin(into.coerceIn(0.0, 1.0))
     if (angle > Physics.glanceLimit(c.v / c.stats.vmax, c.stats.armor)) return     // too steep: it'll crash
     val gap = dist * into                                             // distance to the wall along its normal
-    // It ends up alongside with its side touching. The tightest arc that keeps a wheel [half] metres ahead
-    // of (or behind) the middle from swinging through the wall is [tight]; a steep hit starts early enough for it.
-    val side = Physics.BODY_HALF_WIDTH; val half = c.stats.half; val turn = (1 - cos(angle)).coerceAtLeast(1e-6)
-    val tight = (half * half - side * side) / (2 * side)
-    if (gap > max(Physics.GLANCE_SKIN, side + tight * turn) + c.v * Physics.TICK * into) return
+    if (gap > Physics.GLANCE_SKIN + c.v * Physics.TICK * into) return
     // the arc that turns the heading alongside over exactly that distance
-    val r = max(2.0, (gap - side) / turn)
+    val r = max(2.0, (gap - 0.15) / (1 - cos(angle)).coerceAtLeast(1e-6))
     var tx = -hit.nz; var tz = hit.nx
     if (tx * hx + tz * hz < 0) { tx = -tx; tz = -tz }
     c.arc = 1; c.arcTo = atan2(tz, tx); c.arcNx = hit.nx; c.arcNz = hit.nz; c.arcBy = hit.by; c.arcInto = into; c.arcT = 0.0; c.arcR = r

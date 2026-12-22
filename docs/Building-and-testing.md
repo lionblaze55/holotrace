@@ -47,8 +47,7 @@ runs the tests in `core/src/test/`. They need no phone and take about a minute:
 - **GlanceTest** rides a cycle into a wake at different angles, speeds and weights and checks it
   glances or shatters as it should, stays on its own side, and leaves at an angle (and speed) that
   follows from how it hit; throws riders into a corner from every angle to check nobody gets
-  through a wall; checks the front wheel stays on its own side for every cycle, speed and angle; and checks head-on
-  rams go to the harder hitter.
+  through a wall; and checks head-on rams go to the harder hitter.
 - **BumpTest** checks that wakes start at the back tyre, and what a shove, a side ram and riding into
   a wake each do.
 - **LevelsTest** checks the Oval's diamond throws you into the air, launch pads reach the tallest
