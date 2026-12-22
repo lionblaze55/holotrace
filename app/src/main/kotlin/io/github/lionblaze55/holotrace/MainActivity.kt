@@ -34,7 +34,6 @@ import io.github.lionblaze55.holotrace.store.SaveStore
 import io.github.lionblaze55.holotrace.ui.AppModel
 import io.github.lionblaze55.holotrace.ui.HolotraceUi
 import io.github.lionblaze55.holotrace.ui.Screen
-import io.github.lionblaze55.holotrace.update.AppUpdater
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 import kotlin.math.roundToInt
@@ -99,7 +98,7 @@ class MainActivity : ComponentActivity() {
         })
         app.applySettings()
         app.go(Screen.MAIN)
-        if (AppUpdater.shouldAutoCheck(this, store.data.settings.autoUpdate)) app.checkUpdates(false)
+        app.autoCheckUpdates()
     }
 
     /**

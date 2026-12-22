@@ -83,7 +83,7 @@ private fun UpdateDialog(app: AppModel, r: Release) {
                 progress = 0f
                 scope.launch {
                     try { app.platform.update(r) { progress = it }; app.update = null }
-                    catch (e: Exception) { app.say("Download failed. Try again later."); progress = null }
+                    catch (e: Exception) { app.say("The update failed. Try again later."); progress = null }
                 }
             }
         }

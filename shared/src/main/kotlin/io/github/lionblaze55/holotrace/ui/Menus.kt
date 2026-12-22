@@ -147,12 +147,12 @@ fun SettingsScreen(app: AppModel) {
             Text(when (s.quality) { "low" -> "Fastest: lower resolution and no smoothing of edges. For older phones and laptops."; "med" -> "Recommended."; else -> "Full resolution and reflections in the arena deck. Needs a fast GPU." } + " The frame rate is kept steady by lowering the resolution a little when needed.", style = Holo.hint)
             LabeledSlider("Camera distance", s.camDist.toFloat(), 0.75f..1.5f, "%.2f".format(s.camDist)) { v -> app.setSettings { it.copy(camDist = v.toDouble()) } }
             if (!app.platform.touch) Choice("Menu and text size", listOf("0.8" to "Small", "1.0" to "Normal", "1.25" to "Large", "1.5" to "Huge"), s.menuScale.toString()) { v -> app.setSettings { it.copy(menuScale = v.toDouble()) } }
-            if (app.platform.updates) {
+            if (app.platform.updateFile != null) {
                 FieldLabel("Updates")
                 LabeledSwitch("Check for updates when the app opens", s.autoUpdate, "Asks GitHub at most every few hours") { v -> app.setSettings { it.copy(autoUpdate = v) } }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     HoloButton("Check for updates now", small = true) { app.checkUpdates(true) }
-                    Text("Version ${app.platform.version}" + (app.platform.lastUpdateCheck?.let { " · last checked $it" } ?: ""), style = Holo.hint)
+                    Text("Version ${app.platform.version}" + (if (app.save.updateCheck > 0) " · last checked ${ago(app.save.updateCheck)}" else ""), style = Holo.hint)
                 }
             } else Text("Version ${app.platform.version}", style = Holo.hint)
             FieldLabel("Custom TURN relay (advanced)")
@@ -273,3 +273,9 @@ private fun TouchSettings(app: AppModel, s: Settings) {
     LabeledSwitch("High refresh rate", s.highFps, "Run at your screen's top refresh rate (90, 120 or 144 Hz) if it has one. Smoother, but uses more battery") { v -> app.setSettings { it.copy(highFps = v) } }
 }
 
+/** How long ago [time] (epoch ms) was, in words. */
+private fun ago(time: Long): String {
+    fun of(n: Long, unit: String) = "$n $unit${if (n == 1L) "" else "s"} ago"
+    val min = (System.currentTimeMillis() - time) / 60_000
+    return when { min < 1 -> "just now"; min < 60 -> of(min, "minute"); min < 48 * 60 -> of(min / 60, "hour"); else -> of(min / (24 * 60), "day") }
+}

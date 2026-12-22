@@ -24,16 +24,25 @@ A version that already has a release is never published twice.
 
 ## The built-in updater
 
-`update/AppUpdater.kt` checks `api.github.com/repos/lionblaze55/holotrace/releases/latest` and offers
-the first `.apk` on it. For that to keep working:
+`net/Updates.kt` asks `api.github.com/repos/lionblaze55/holotrace/releases/latest` for the newest release
+and downloads the file for this device: the one ending in `.apk`, or in `-linux-x64.tar.gz`
+(`Platform.updateFile`). For that to keep working:
 
 - tag releases `v<versionName>`, like `v2.1.0`;
-- attach exactly one APK, signed with the same key as before (other files are fine);
+- attach one APK, signed with the same key as before, and one Linux build, each with its `.sha256` next
+  to it: a download that doesn't match its checksum is thrown away;
 - the release text becomes the popup's notes (the `**Install:**` footer is dropped).
 
 It checks when the app opens (at most every 6 hours) if Settings › Check for updates when the
-app opens is on, and whenever you tap Check for updates now. Downloads go to the app's cache and
-are handed to Android's installer through the FileProvider.
+app opens is on, and whenever you tap Check for updates now.
+
+Installing is different on each. Android downloads to the app's cache and hands the APK to the system's
+installer through the FileProvider. Linux (`:pc`, `Updater.kt`) unpacks into `.update` inside the game's
+folder, closes, and a short shell script swaps `bin` and `lib` for the new ones and starts the game. If the
+swap fails, the old ones go back. So those two folders must stay the only things in the Linux download.
+
+To try it, set `versionName` to something old, build with `./gradlew :pc:createDistributable`, and run
+the result: it should offer the latest release.
 
 ## Signing
 
@@ -50,7 +59,7 @@ Keep a backup of the keystore.
 Locally, `./gradlew assembleRelease` reads the same names from environment variables, with
 `HOLOTRACE_KEYSTORE` as the path to the file. Without them, release builds use the debug key.
 
-The Linux version isn't signed and doesn't update itself; players download the new one.
+The Linux version isn't signed.
 
 ## The website
 

@@ -5,6 +5,7 @@ package io.github.lionblaze55.holotrace.pc
 
 import io.github.lionblaze55.holotrace.platform.Buzzer
 import io.github.lionblaze55.holotrace.platform.Platform
+import io.github.lionblaze55.holotrace.platform.Release
 import io.github.lionblaze55.holotrace.platform.clockMs
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Runnable
@@ -47,6 +48,11 @@ class PcPlatform(private val win: Long) : Platform {
     override val rtc get() = PcRtc
 
     override val version: String = System.getProperty("jpackage.app-version") ?: "dev"
+
+    private val updater = Updater.forThisGame()
+    override val updateFile = if (updater != null) "-linux-x64.tar.gz" else null
+    /** Gets the new version ready, then closes the game so it can be swapped in and started. */
+    override suspend fun update(r: Release, progress: (Float) -> Unit) { updater!!.prepare(r, progress); updater.restart(); quit() }
 }
 
 /** Computers don't vibrate. */

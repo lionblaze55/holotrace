@@ -15,8 +15,8 @@ import kotlinx.coroutines.CoroutineDispatcher
 /** Milliseconds on a clock that only ever goes forward, for timing things (it isn't the time of day). */
 fun clockMs(): Long = System.nanoTime() / 1_000_000
 
-/** A newer version on GitHub. [url] is the download, [page] the release's page. */
-data class Release(val version: String, val notes: String, val url: String, val page: String, val size: Long)
+/** A newer version on GitHub. [url] is the download for this kind of device, [size] bytes long. */
+data class Release(val version: String, val notes: String, val url: String, val size: Long)
 
 /** Your own TURN relay for online rooms (Settings), or blanks. */
 data class Turn(val url: String, val user: String, val pass: String)
@@ -49,13 +49,9 @@ interface Platform {
 
     /** The installed version, like "2.9.1". */
     val version: String
-    /** The game can update itself here. */
-    val updates: Boolean get() = false
-    /** When GitHub was last asked for a newer version, in words ("3 hours ago"), or null if never. */
-    val lastUpdateCheck: String? get() = null
-    /** The newer release on GitHub, or null if this is the latest. Throws if GitHub can't be reached. */
-    suspend fun newerRelease(): Release? = null
-    /** Downloads and installs [r], calling [progress] with 0 to 1 as it goes. */
+    /** What the name of this device's download on a release ends in, or null if the game can't update itself here. */
+    val updateFile: String? get() = null
+    /** Downloads and installs [r], calling [progress] with 0 to 1 as it goes. Throws if that fails. */
     suspend fun update(r: Release, progress: (Float) -> Unit) {}
 }
 

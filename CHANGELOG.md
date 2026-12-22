@@ -5,6 +5,10 @@
 - **Your front wheel can't go through a wake or a wall any more.** You shatter as it touches, where you
   used to ride halfway through first, and a glance turns you away before it gets there.
 - In a jump, your wake stays on the back tyre as the cycle tilts.
+- **Linux: the game updates itself.** When there's a new version it shows what changed. Press **Update**
+  and it downloads it, closes, and starts again as the new one. (If you have 2.9.3 or older, unpack this one
+  over it by hand.)
+- Downloads are checked against their published checksum before they're installed.
 
 ## 2.9.3
 

@@ -11,11 +11,12 @@ import android.content.Intent
 import android.net.wifi.WifiManager
 import android.os.Handler
 import android.os.Looper
-import android.text.format.DateUtils
+import androidx.core.content.FileProvider
 import io.github.lionblaze55.holotrace.BuildConfig
 import io.github.lionblaze55.holotrace.net.AndroidRtc
-import io.github.lionblaze55.holotrace.update.AppUpdater
+import io.github.lionblaze55.holotrace.net.Updates
 import kotlinx.coroutines.Dispatchers
+import java.io.File
 
 /** [onRefreshRate] changes its display mode. */
 class AndroidPlatform(private val ctx: Activity, private val onRefreshRate: (high: Boolean) -> Unit) : Platform {
@@ -46,8 +47,15 @@ class AndroidPlatform(private val ctx: Activity, private val onRefreshRate: (hig
     override val rtc = AndroidRtc(ctx)
 
     override val version: String get() = BuildConfig.VERSION_NAME
-    override val updates = true
-    override val lastUpdateCheck: String? get() = AppUpdater.lastChecked(ctx).takeIf { it > 0 }?.let { DateUtils.getRelativeTimeSpanString(it).toString() }
-    override suspend fun newerRelease() = AppUpdater.newer(ctx)
-    override suspend fun update(r: Release, progress: (Float) -> Unit) = AppUpdater.install(ctx, AppUpdater.download(ctx, r, progress))
+
+    override val updateFile = ".apk"
+    /** Hands the new APK to Android's installer, which asks the player to confirm (and, the first time, to allow installs from Holotrace). */
+    override suspend fun update(r: Release, progress: (Float) -> Unit) {
+        val dir = File(ctx.cacheDir, "updates").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
+        val apk = File(dir, "Holotrace-${r.version}.apk")
+        Updates.download(r, apk, progress)
+        val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", apk)
+        ctx.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
 }

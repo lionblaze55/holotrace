@@ -19,6 +19,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import kotlin.random.Random
 
@@ -51,6 +52,7 @@ data class Stats(val matches: Int = 0, val wins: Int = 0, val shatters: Int = 0)
 /**
  * The whole save.
  * @property campaign best place in each cleared event, by mode ("arena"/"race") then event id.
+ * @property updateCheck when GitHub was last asked for a newer version (epoch ms), 0 if never.
  */
 data class SaveData(
     val name: String,
@@ -59,6 +61,7 @@ data class SaveData(
     val campaign: Map<String, Map<String, Int>> = mapOf("arena" to emptyMap(), "race" to emptyMap()),
     val settings: Settings = Settings(),
     val stats: Stats = Stats(),
+    val updateCheck: Long = 0,
 ) {
     /** Whether campaign event [id] in [mode] has been cleared. */
     fun cleared(mode: String, id: String): Boolean = campaign[mode]?.containsKey(id) == true
@@ -71,6 +74,7 @@ data class SaveData(
         put("campaign", JsonObject(campaign.mapValues { (_, m) -> JsonObject(m.mapValues { JsonPrimitive(it.value) }) }))
         put("settings", settingsJson(settings))
         put("stats", buildJsonObject { put("matches", stats.matches); put("wins", stats.wins); put("shatters", stats.shatters) })
+        put("updateCheck", updateCheck)
     }
 
     companion object {
@@ -121,6 +125,7 @@ data class SaveData(
                 campaign = listOf("arena", "race").associateWith { m -> ((o["campaign"] as? JsonObject)?.get(m) as? JsonObject)?.mapNotNull { (k, v) -> (v as? JsonPrimitive)?.intOrNull?.let { k to it } }?.toMap() ?: emptyMap() },
                 settings = settingsFrom(o["settings"] as? JsonObject),
                 stats = (o["stats"] as? JsonObject).let { s -> Stats(s?.int("matches") ?: 0, s?.int("wins") ?: 0, s?.int("shatters") ?: 0) },
+                updateCheck = (o["updateCheck"] as? JsonPrimitive)?.longOrNull ?: 0,
             )
         }
 

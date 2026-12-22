@@ -57,6 +57,7 @@ fun main() {
     connectInput(win, app, keys, ui)
     app.go(Screen.MAIN)
     sound.start()
+    app.autoCheckUpdates()
 
     val w = IntArray(1); val h = IntArray(1)
     while (!glfwWindowShouldClose(win)) {

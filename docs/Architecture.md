@@ -10,8 +10,8 @@ the Linux version each wrap it all in a window, controls and sound of their own.
 | Module | What's in it |
 |---|---|
 | `:core` | The game: data (cycles, maps, campaign, story), the simulation, bots, match setup and results, the multiplayer protocol, the OpenGL ES 3 renderer and the synthesiser. JVM only, no Android. |
-| `:app` | The Android app: the activity, touch and controller input, sound output, WebRTC and the updater. |
-| `:pc` | The Linux version: the window, keyboard and mouse, sound output. See [Linux](Linux.md). |
+| `:app` | The Android app: the activity, touch and controller input, sound output and WebRTC. |
+| `:pc` | The Linux version: the window, keyboard and mouse, sound output and updating itself. See [Linux](Linux.md). |
 | `:desktop` | Draws game scenes with the real renderer to PNG files on a computer. See [Desktop preview](Desktop-preview.md). |
 | `:shots` | Draws some of the menus to PNG files on a computer with Compose for Desktop. |
 
@@ -40,7 +40,8 @@ shared/src/main/kotlin/io/github/lionblaze55/holotrace/
   game/      Engine (the game loop), Hud (the numbers the HUD shows)
   session/   Session: one offline match, a hosted room or a joined room
   net/       Transport (what carries a room's messages), Online (room codes), Rtc (what Online needs
-             from WebRTC) and Lan (TCP and UDP discovery)
+             from WebRTC), Lan (TCP and UDP discovery) and Updates (newer releases
+             on GitHub)
   ui/        every screen, in Compose
   store/     SaveStore (the save file)
 app/src/main/kotlin/io/github/lionblaze55/holotrace/
@@ -49,7 +50,6 @@ app/src/main/kotlin/io/github/lionblaze55/holotrace/
   game/      ControlsView, Tilt, Shake, Haptics
   net/       AndroidRtc (WebRTC on Android)
   audio/     AudioOut (plays the synthesiser through AudioTrack)
-  update/    AppUpdater (checks GitHub releases)
 pc/src/main/kotlin/io/github/lionblaze55/holotrace/pc/
   Main       the window and the loop
   Keyboard   which key does what

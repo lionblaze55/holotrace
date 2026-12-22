@@ -7,8 +7,12 @@ bots, campaign and rooms.
 
 Get `Holotrace-<version>-linux-x64.tar.gz` from the
 [download page](https://lionblaze55.github.io/holotrace/download.html), unpack it and run
-`holotrace/bin/holotrace`. Java comes with it, so there's nothing to install. To update, unpack the new
-version over the old one.
+`holotrace/bin/holotrace`. Java comes with it, so there's nothing to install.
+
+When a new version comes out, the game shows what changed and offers to update. Press **Update** and it
+downloads it, closes, and starts again as the new version. Your save isn't touched. The game has to be in
+a folder you can write to, such as one in your home folder. Versions before 2.9.4 can't do this: unpack the
+new one over the old one.
 
 It needs a 64-bit Intel or AMD computer whose graphics can do OpenGL ES 3.0, which covers Intel
 graphics from about 2012 on. On a Wayland desktop it runs through XWayland, which nearly every
@@ -49,7 +53,6 @@ smaller.
 
 - Changing the keys
 - Controllers
-- Updating itself
 
 ## Your save
 

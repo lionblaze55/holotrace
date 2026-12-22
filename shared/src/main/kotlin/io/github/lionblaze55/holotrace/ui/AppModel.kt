@@ -14,6 +14,7 @@ import io.github.lionblaze55.holotrace.game.Engine
 import io.github.lionblaze55.holotrace.net.Lan
 import io.github.lionblaze55.holotrace.net.Online
 import io.github.lionblaze55.holotrace.net.RoomCode
+import io.github.lionblaze55.holotrace.net.Updates
 import io.github.lionblaze55.holotrace.platform.Buzzer
 import io.github.lionblaze55.holotrace.platform.Platform
 import io.github.lionblaze55.holotrace.platform.PlayerControls
@@ -145,11 +146,18 @@ class AppModel(val platform: Platform, val store: SaveStore, val engine: Engine,
         return true
     }
 
+    /** Looks for a newer version as the game opens, if that's on in Settings and it hasn't looked for a few hours (GitHub allows 60 requests an hour). */
+    fun autoCheckUpdates() {
+        if (platform.updateFile != null && save.settings.autoUpdate && System.currentTimeMillis() - save.updateCheck > 6 * 3_600_000L) checkUpdates(false)
+    }
+
     /** Checks GitHub for a newer version; [manual] reports "up to date" and errors too. */
     fun checkUpdates(manual: Boolean) {
+        val file = platform.updateFile ?: return
         scope.launch {
             try {
-                val r = platform.newerRelease()
+                val r = Updates.newer(platform.version, file)
+                store.update { it.copy(updateCheck = System.currentTimeMillis()) }
                 if (r != null) update = r else if (manual) say("You have the latest version")
             } catch (e: Exception) { if (manual) say("Couldn't reach GitHub") }
         }

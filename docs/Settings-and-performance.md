@@ -50,7 +50,9 @@ it shows what changed and offers to install it. Updates install over the top and
 - **Check for updates when the app opens** turns the automatic check on or off.
 - **Check for updates now** checks straight away.
 
-The first update asks Android for permission to install apps from Holotrace. That's a one-time
+On Linux, the game downloads the new version, closes and starts again by itself.
+
+On Android, the first update asks for permission to install apps from Holotrace. That's a one-time
 setting.
 
 ## Custom TURN relay (advanced)

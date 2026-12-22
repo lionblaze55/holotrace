@@ -68,6 +68,7 @@ runs the tests in `core/src/test/`. They need no phone and take about a minute:
 Android app:
 
 - **KeyboardTest** checks what each key does.
+- **UpdateTest** finds a newer release, turns down a damaged download, and swaps a new version in.
 - **LanTest** opens a LAN room and joins it over real sockets.
 - **OnlineTest** hosts and joins with a room code over real WebRTC, with a stand-in for the public
   room server.
