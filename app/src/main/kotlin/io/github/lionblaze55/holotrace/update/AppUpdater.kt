@@ -14,6 +14,7 @@ package io.github.lionblaze55.holotrace.update
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.FileProvider
+import io.github.lionblaze55.holotrace.platform.Release
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -29,9 +30,6 @@ object AppUpdater {
 
     /** Shortest time between automatic checks. */
     const val AUTO_CHECK_GAP_MS = 6 * 3_600_000L
-
-    /** A release on GitHub. [apkUrl] is its APK download, [pageUrl] its release page. */
-    data class Release(val version: String, val notes: String, val apkUrl: String, val pageUrl: String, val size: Long)
 
     private const val PREFS = "updater"
 
@@ -68,8 +66,8 @@ object AppUpdater {
                 return Release(
                     version = json.optString("tag_name").removePrefix("v"),
                     notes = cleanNotes(json.optString("body")),
-                    apkUrl = a.getString("browser_download_url"),
-                    pageUrl = json.optString("html_url"),
+                    url = a.getString("browser_download_url"),
+                    page = json.optString("html_url"),
                     size = a.optLong("size"),
                 )
             }
@@ -104,7 +102,7 @@ object AppUpdater {
     suspend fun download(ctx: Context, r: Release, progress: (Float) -> Unit): File = withContext(Dispatchers.IO) {
         val dir = File(ctx.cacheDir, "updates").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
         val out = File(dir, "Holotrace-${r.version}.apk")
-        val conn = URL(r.apkUrl).openConnection() as HttpURLConnection
+        val conn = URL(r.url).openConnection() as HttpURLConnection
         try {
             conn.connectTimeout = 15_000; conn.readTimeout = 30_000; conn.instanceFollowRedirects = true
             conn.setRequestProperty("User-Agent", USER_AGENT)

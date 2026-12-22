@@ -1,9 +1,8 @@
 /*
- * Keeps the save on disk (files/save.json) and in memory for the UI.
+ * Keeps the save on disk (save.json) and in memory for the UI.
  */
 package io.github.lionblaze55.holotrace.store
 
-import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -11,8 +10,9 @@ import io.github.lionblaze55.holotrace.core.match.SaveData
 import java.io.File
 import java.util.concurrent.Executors
 
-class SaveStore(ctx: Context) {
-    private val file = File(ctx.filesDir, "save.json")
+/** The save in [dir]/save.json. */
+class SaveStore(dir: File) {
+    private val file = File(dir, "save.json")
     private val writer = Executors.newSingleThreadExecutor()
 
     /** The current save. Compose screens that read it recompose when it changes. */
@@ -32,4 +32,7 @@ class SaveStore(ctx: Context) {
             runCatching { tmp.writeText(text); tmp.renameTo(file) }
         }
     }
+
+    /** Waits for the last change to reach the disk. Call before the program ends. */
+    fun close() { writer.shutdown(); writer.awaitTermination(2, java.util.concurrent.TimeUnit.SECONDS) }
 }

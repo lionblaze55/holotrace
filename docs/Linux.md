@@ -1,0 +1,48 @@
+# Linux
+
+An early version of Holotrace for Linux. It's the same game as on Android: the same bikes, maps,
+bots, campaign and rooms.
+
+## Running it
+
+Unpack the download and run `holotrace/bin/holotrace`. Java comes with it, so there's nothing to
+install. It needs a 64-bit Intel or AMD computer whose graphics can do OpenGL ES 3.0, which covers
+Intel graphics from about 2012 on. On a Wayland desktop it runs through XWayland, which nearly every
+desktop includes.
+
+## Keys
+
+| Key | Does |
+|---|---|
+| A / D | Steer left and right |
+| J / L | Instant 90° turn left or right |
+| W or I | Boost |
+| S | Slow down; hold it to brake |
+| Space | Jump |
+| K | Use the item you're holding |
+| Esc | Pause, or go back in the menus |
+| F11 | Full screen |
+
+You ride at top speed by yourself, as on the phone. The arrow keys also steer, boost and slow down.
+
+## Playing with others
+
+Rooms on your own network work: one player hosts, the others press **Find games** or type the
+address the host sees. If others can't find your room, your firewall may be blocking TCP port 47730
+or UDP port 47731. Phones and computers use the same rooms.
+
+## How fast it runs
+
+The game runs at your screen's refresh rate. If the computer can't keep up, it lowers the resolution
+of the game a little at a time; menus and text stay sharp. On an older laptop, set Graphics to Low.
+
+## Not there yet
+
+- Changing the keys
+- Controllers
+- Online room codes
+- Updating itself
+
+## Your save
+
+It's one file, `~/.local/share/holotrace/save.json`.

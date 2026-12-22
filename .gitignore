@@ -9,3 +9,4 @@ _site/
 *.jks
 /desktop/out/
 shots/out/
+.lwjgl/

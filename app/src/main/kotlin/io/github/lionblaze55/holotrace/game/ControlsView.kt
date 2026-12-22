@@ -34,6 +34,7 @@ import io.github.lionblaze55.holotrace.core.input.Controls
 import io.github.lionblaze55.holotrace.core.input.Stick
 import io.github.lionblaze55.holotrace.core.match.Settings
 import io.github.lionblaze55.holotrace.core.sim.Input
+import io.github.lionblaze55.holotrace.platform.PlayerControls
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.hypot
@@ -42,9 +43,9 @@ import kotlin.math.min
 import kotlin.math.sign
 
 @SuppressLint("ViewConstructor")
-class ControlsView(ctx: Context, private val tilt: Tilt, private val haptics: Haptics) : View(ctx) {
+class ControlsView(ctx: Context, private val tilt: Tilt, private val haptics: Haptics) : View(ctx), PlayerControls {
     private val dp = resources.displayMetrics.density
-    var settings = Settings(); set(v) { field = v; shake.wanted = v.shakeJump; invalidate() }
+    override var settings = Settings(); set(v) { field = v; shake.wanted = v.shakeJump; invalidate() }
     /** Shake to jump (if it's on in Settings): a shake is a press of JUMP. */
     private val shake = Shake(ctx) { post { input.jumps++; tap("jump") } }
     /** Call when the app comes to the front or goes to the back, so the shake sensor only runs while playing is possible. */
@@ -62,13 +63,14 @@ class ControlsView(ctx: Context, private val tilt: Tilt, private val haptics: Ha
 
     // ---- HUD state drawn on the buttons
     /** Boost charge 0..1, drawn round the boost button. */
-    var charge = 0f; set(v) { if (abs(v - field) > 0.02f) { field = v; invalidate() }; if (v <= 0.005f && input.boostOn) { input.boostOn = false; invalidate() } }
+    private var charge = 0f; set(v) { if (abs(v - field) > 0.02f) { field = v; invalidate() }; if (v <= 0.005f && input.boostOn) { input.boostOn = false; invalidate() } }
     /** Whether a jump is ready. */
-    var jumpReady = true; set(v) { if (v != field) { field = v; invalidate() } }
+    private var jumpReady = true; set(v) { if (v != field) { field = v; invalidate() } }
     /** The held item's name and colour, or null. */
-    var item: Pair<String, Int>? = null; set(v) { if (v != field) { field = v; invalidate() } }
+    private var item: Pair<String, Int>? = null; set(v) { if (v != field) { field = v; invalidate() } }
+    override fun show(charge: Float, jumpReady: Boolean, item: Pair<String, Int>?) { this.charge = charge; this.jumpReady = jumpReady; this.item = item }
     /** Show the controls (hidden in menus and results). */
-    var active = false; set(v) { field = v; if (!v) reset(); invalidate() }
+    override var active = false; set(v) { field = v; if (!v) reset(); invalidate() }
 
     // ---- touch tracking
     private var steerId = -1; private var sx = 0f; private var sy = 0f; private var cur = 0f
@@ -82,7 +84,7 @@ class ControlsView(ctx: Context, private val tilt: Tilt, private val haptics: Ha
     private var hintUntil = 0L
 
     /** Takes a new reading of the controls. Call once per game tick (any thread). */
-    fun poll(dt: Double): Input {
+    override fun poll(dt: Double): Input {
         val s = settings
         if (s.control != "tilt") return input.poll(dt)
         var d = tilt.angle - tiltNeutral
@@ -94,10 +96,10 @@ class ControlsView(ctx: Context, private val tilt: Tilt, private val haptics: Ha
     }
 
     /** Makes the current tilt "straight ahead". */
-    fun calibrateTilt() { tiltNeutral = tilt.angle }
+    override fun calibrateTilt() { tiltNeutral = tilt.angle }
 
     /** Lets go of everything (between matches). */
-    fun reset() {
+    override fun reset() {
         input.reset(); keys.clear(); steerId = -1
         brakeIds.clear(); boostIds.clear(); swipes.clear(); sync()
         hintUntil = System.currentTimeMillis() + 6000

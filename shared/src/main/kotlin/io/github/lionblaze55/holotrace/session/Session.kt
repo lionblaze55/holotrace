@@ -6,9 +6,6 @@
  */
 package io.github.lionblaze55.holotrace.session
 
-import android.os.Handler
-import android.os.Looper
-import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +40,8 @@ import io.github.lionblaze55.holotrace.net.ClientEvents
 import io.github.lionblaze55.holotrace.net.ClientTransport
 import io.github.lionblaze55.holotrace.net.HostEvents
 import io.github.lionblaze55.holotrace.net.HostTransport
+import io.github.lionblaze55.holotrace.platform.Platform
+import io.github.lionblaze55.holotrace.platform.clockMs
 import io.github.lionblaze55.holotrace.store.SaveStore
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -50,9 +49,8 @@ import kotlinx.serialization.json.JsonPrimitive
 /** Who runs the match. */
 enum class Kind { OFFLINE, HOST, CLIENT }
 
-class Session(val kind: Kind, private val store: SaveStore, private val engine: Engine) {
-    private val main = Handler(Looper.getMainLooper())
-    private fun ui(f: () -> Unit) { main.post(f) }
+class Session(val kind: Kind, private val platform: Platform, private val store: SaveStore, private val engine: Engine) {
+    private fun ui(f: () -> Unit) { platform.post(f = f) }
 
     /** This player's id in the lobby and the match. */
     var myId by mutableStateOf(if (kind == Kind.CLIENT) "" else "me"); private set
@@ -169,24 +167,22 @@ class Session(val kind: Kind, private val store: SaveStore, private val engine: 
         val cands = Maps.candidates(race, lobby.mapPool)
         if (cands.size <= 1) { cands.firstOrNull()?.let { m -> lobby = lobby.copy(map = m) }; startMatch(); return }
         val v = MapVote(race, cands, lobby.players.map { it.id }, seconds = MapVote.secondsFor(cands.size))
-        vote = v; voteEndsAt = SystemClock.elapsedRealtime() + v.seconds * 1000L
+        vote = v; voteEndsAt = clockMs() + v.seconds * 1000L
         sendVote()
-        main.postDelayed(voteTick, 250)
+        platform.post(250, ::voteTick)
     }
 
     /** Checks the vote four times a second: it ends when everyone has voted or time is up. */
-    private val voteTick: Runnable = object : Runnable {
-        override fun run() {
-            val v = vote ?: return
-            if (v.over) return
-            if (v.allIn || SystemClock.elapsedRealtime() >= voteEndsAt) finishVote() else main.postDelayed(this, 250)
-        }
+    private fun voteTick() {
+        val v = vote ?: return   // the vote was called off
+        if (v.over) return
+        if (v.allIn || clockMs() >= voteEndsAt) finishVote() else platform.post(250, ::voteTick)
     }
 
     /** Tells the room where the vote stands. */
     private fun sendVote() {
         val v = vote ?: return
-        host?.broadcast(Codec.msg(MsgType.VOTE) { it["vote"] = v.toJson((voteEndsAt - SystemClock.elapsedRealtime()).coerceAtLeast(0)) })
+        host?.broadcast(Codec.msg(MsgType.VOTE) { it["vote"] = v.toJson((voteEndsAt - clockMs()).coerceAtLeast(0)) })
     }
 
     /** Votes for [map]. A rider who joined sends it to the host; the host counts it at once. */
@@ -214,12 +210,12 @@ class Session(val kind: Kind, private val store: SaveStore, private val engine: 
         vote = v; sendVote()
         val w = v.winner ?: return
         val spin = if (v.tied.size > 1) TieSpin.totalMs(v.tied.size, v.tied.indexOf(w)) else 0L
-        main.postDelayed({
-            if (vote !== v) return@postDelayed
+        platform.post(spin + revealMs) {
+            if (vote !== v) return@post
             lobby = lobby.copy(map = w); broadcastLobby()
             vote = null
             startMatch()
-        }, spin + revealMs)
+        }
     }
 
     /** A voter left the room. */
@@ -278,7 +274,6 @@ class Session(val kind: Kind, private val store: SaveStore, private val engine: 
     /** Leaves for good: closes the room or the connection and stops the match. */
     fun close() {
         playing = false; vote = null
-        main.removeCallbacks(voteTick)
         engine.post { stopMatch() }
         runCatching { host?.close() }; runCatching { client?.close() }
         host = null; client = null
@@ -371,7 +366,7 @@ class Session(val kind: Kind, private val store: SaveStore, private val engine: 
             override fun onMessage(o: JsonObject) {
                 when (o.s("t")) {
                     MsgType.SNAP -> engine.snapshot(o)
-                    MsgType.PONG -> { val rtt = (SystemClock.elapsedRealtime() - pingT) / 1000.0; engine.post { setRtt(rtt) } }
+                    MsgType.PONG -> { val rtt = (clockMs() - pingT) / 1000.0; engine.post { setRtt(rtt) } }
                     else -> ui { clientMessage(o) }
                 }
             }
@@ -390,7 +385,7 @@ class Session(val kind: Kind, private val store: SaveStore, private val engine: 
                 // keep this phone's own pick showing until the host's count includes it
                 val mine = vote?.votes?.get(myId)
                 vote = if (mine != null && v.votes[myId] == null && !v.over) v.cast(myId, mine) else v
-                if (!v.over) voteEndsAt = SystemClock.elapsedRealtime() + MapVote.leftMs(it)
+                if (!v.over) voteEndsAt = clockMs() + MapVote.leftMs(it)
             }
             MsgType.START -> {
                 vote = null
@@ -401,7 +396,7 @@ class Session(val kind: Kind, private val store: SaveStore, private val engine: 
                 val w = ClientWorld(cfg, myId)
                 val c = client
                 engine.post { startRemote(w, ClientLink { c?.send(it) }) }
-                pingT = SystemClock.elapsedRealtime(); client?.send(Codec.msg(MsgType.PING) { it["c"] = JsonPrimitive(pingT) })
+                pingT = clockMs(); client?.send(Codec.msg(MsgType.PING) { it["c"] = JsonPrimitive(pingT) })
             }
             MsgType.RESULTS -> (o["r"] as? JsonObject)?.let { val r = Results.fromJson(it); r.champ?.let { c -> champ = c }; showResults(r) }
             MsgType.KICK -> { ended = o.s("why") ?: "Removed from the room"; close() }

@@ -2,16 +2,24 @@
 
 Holotrace is plain Kotlin all the way down. There's no game engine. The game logic, the renderer and
 the sound synthesiser are ordinary Kotlin with no Android code, so they build and test on any
-computer. The Android app wraps them in a view, touch controls, menus and networking.
+computer. The menus, match loop and networking are written once in `shared/`, and the Android app and
+the Linux version each wrap it all in a window, controls and sound of their own.
 
 ## Modules
 
 | Module | What's in it |
 |---|---|
 | `:core` | The game: data (cycles, maps, campaign, story), the simulation, bots, match setup and results, the multiplayer protocol, the OpenGL ES 3 renderer and the synthesiser. JVM only, no Android. |
-| `:app` | The Android app: the activity, the game loop, touch and controller input, the HUD and menus in Jetpack Compose, multiplayer transports, saving and the updater. |
+| `:app` | The Android app: the activity, touch and controller input, sound output, online rooms and the updater. |
+| `:pc` | The Linux version: the window, keyboard and mouse, sound output. See [Linux](Linux.md). |
 | `:desktop` | Draws game scenes with the real renderer to PNG files on a computer. See [Desktop preview](Desktop-preview.md). |
-| `:shots` | Draws some of the app's menus to PNG files on a computer with Compose for Desktop. |
+| `:shots` | Draws some of the menus to PNG files on a computer with Compose for Desktop. |
+
+`shared/` isn't a module. It's a folder of code that `:app`, `:pc` and `:shots` each compile
+themselves, because Android's Compose and the desktop one are different libraries with the same names
+in them. It can't use anything that only Android or only a computer has. When it needs something from
+the device (the clipboard, a delay, vibration), it asks through the interfaces in
+`platform/Platform.kt`, which each side implements.
 
 ## Where things are
 
@@ -27,21 +35,32 @@ core/src/main/kotlin/io/github/lionblaze55/holotrace/core/
   gfx/       Renderer and everything it draws; gfx/world (decks, skyways, sky), gfx/model (cycles, riders)
   audio/     Synth (voices, motor, mixer), Sfx (every effect), Music and Songs (the soundtrack),
              Dsp (oscillators, filters, echo, reverb)
+shared/src/main/kotlin/io/github/lionblaze55/holotrace/
+  platform/  Platform: everything the shared code asks of the device
+  game/      Engine (the game loop), Hud (the numbers the HUD shows)
+  session/   Session: one offline match, a hosted room or a joined room
+  net/       Transport (what carries a room's messages) and Lan (TCP and UDP discovery)
+  ui/        every screen, in Compose
+  store/     SaveStore (the save file)
 app/src/main/kotlin/io/github/lionblaze55/holotrace/
   MainActivity.kt   the three layers: game view, Compose UI, touch controls
-  game/      Engine (the game loop on the GL thread), ControlsView, Hud, Tilt, Haptics
-  session/   Session: one offline match, a hosted room or a joined room
-  net/       Online (room codes over WebRTC) and Lan (TCP and UDP discovery)
-  ui/        every screen, in Compose
+  platform/  AndroidPlatform
+  game/      ControlsView, Tilt, Shake, Haptics
+  net/       Online (room codes over WebRTC)
   audio/     AudioOut (plays the synthesiser through AudioTrack)
-  store/     SaveStore (the save file)
   update/    AppUpdater (checks GitHub releases)
+pc/src/main/kotlin/io/github/lionblaze55/holotrace/pc/
+  Main       the window and the loop
+  Keyboard   which key does what
+  UiLayer    draws the menus over the game, and sends them the mouse and keyboard
+  GameTarget the picture the game draws into, which can be smaller than the window
+  JavaSound, PcPlatform
 ```
 
 ## How a frame runs
 
-The game view is a `GLSurfaceView`, and `Engine` is its renderer, so everything below runs on the GL
-thread, once per display frame:
+`Engine.frame` does everything below, once per display frame. On Android a `GLSurfaceView` calls it on
+the GL thread; on Linux the main loop does:
 
 1. Commands posted from the UI thread (start a match, pause, skip the intro) run first.
 2. **Simulate.** The match advances in fixed steps of 1/60 s, however long the frame was, so the
@@ -51,10 +70,15 @@ thread, once per display frame:
 5. **Sound.** The motor sound follows your speed; events from the step (crashes, pickups) queue
    sounds on the synthesiser, which renders on its own audio thread.
 6. **HUD.** A small `HudFrame` is published for Compose to draw over the game.
-7. **Resolution.** `ResolutionGovernor` watches frame times and asks the activity to resize the
-   drawing surface if the phone is falling behind.
+7. **Resolution.** `ResolutionGovernor` watches frame times and asks for a smaller picture to draw
+   (`Engine.onScale`) if the device is falling behind.
 
 Compose never touches the game directly. It reads `Engine.hud` once per frame and posts commands.
+
+On Android, Compose draws in a view of its own above the game. On Linux both draw into one window with
+one OpenGL context, one after the other, and each leaves OpenGL set up its own way. `UiLayer.draw` puts
+that right both ways: it tells Skia (which Compose draws with) to forget what it knew before drawing,
+and resets what the game's renderer relies on afterwards.
 
 ## The renderer
 
@@ -185,7 +209,7 @@ nose by a short arm of hull that stays behind the tyre (`pod`). Check a change w
 
 ## Saving
 
-`SaveStore` keeps one JSON file in the app's private storage, written atomically (to a temporary
+`SaveStore` keeps one JSON file in the app's private storage (on Linux, `~/.local/share/holotrace`), written atomically (to a temporary
 file, then renamed) so a crash can't corrupt it. `core/.../match/Save.kt` defines what's in it.
 
 ## Conventions
@@ -193,4 +217,5 @@ file, then renamed) so a crash can't corrupt it. `core/.../match/Save.kt` define
 - Every file starts with a comment saying what it's for. Public classes and functions have KDoc.
 - Distances are metres, angles radians, times seconds, unless a name says otherwise (`ms`, `deg`).
 - Colours are `0xRRGGBB` ints in data and `#rrggbb` strings in designs.
-- Nothing in `:core` may import Android. The build would fail anyway, since `:core` is a plain JVM module.
+- Nothing in `:core` or `shared/` may import Android. The build would fail anyway: `:core` is a plain
+  JVM module, and `shared/` is compiled for Linux too.

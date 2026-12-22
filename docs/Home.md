@@ -14,6 +14,7 @@ internet or on the same Wi-Fi.
 - [Garage](Garage.md): cycles, bodies, paint and sharing designs.
 - [Multiplayer](Multiplayer.md): room codes, LAN, bots, teams.
 - [Settings and performance](Settings-and-performance.md): graphics quality, frame rate, updates.
+- [Linux](Linux.md): the early Linux version, its keys and what's missing.
 - [Troubleshooting](Troubleshooting.md)
 
 ## Working on the code

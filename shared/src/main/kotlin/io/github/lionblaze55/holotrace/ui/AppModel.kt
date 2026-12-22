@@ -1,33 +1,36 @@
 /*
  * The app's state above the screens: which screen is showing, the play session, the update
- * popup, and the links to the game engine, sound and save. MainActivity makes one.
+ * popup, and the links to the game engine, sound and save. Each platform's
+ * start-up code makes one.
  */
 package io.github.lionblaze55.holotrace.ui
 
-import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import io.github.lionblaze55.holotrace.audio.AudioOut
 import io.github.lionblaze55.holotrace.core.data.Design
 import io.github.lionblaze55.holotrace.core.match.Settings
-import io.github.lionblaze55.holotrace.game.ControlsView
 import io.github.lionblaze55.holotrace.game.Engine
-import io.github.lionblaze55.holotrace.game.Haptics
+import io.github.lionblaze55.holotrace.net.Lan
+import io.github.lionblaze55.holotrace.net.RoomCode
+import io.github.lionblaze55.holotrace.platform.Buzzer
+import io.github.lionblaze55.holotrace.platform.Platform
+import io.github.lionblaze55.holotrace.platform.PlayerControls
+import io.github.lionblaze55.holotrace.platform.Release
+import io.github.lionblaze55.holotrace.platform.Sound
+import io.github.lionblaze55.holotrace.platform.Turn
 import io.github.lionblaze55.holotrace.session.Kind
 import io.github.lionblaze55.holotrace.session.Session
 import io.github.lionblaze55.holotrace.store.SaveStore
-import io.github.lionblaze55.holotrace.update.AppUpdater
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 /** The screens. */
 enum class Screen { MAIN, GARAGE, CAMPAIGN, MULTI, LOBBY, SETTINGS, HOWTO, PLAY }
 
-class AppModel(val ctx: Context, val store: SaveStore, val engine: Engine, val audio: AudioOut, val haptics: Haptics, val controls: ControlsView) {
-    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+class AppModel(val platform: Platform, val store: SaveStore, val engine: Engine, val audio: Sound, val haptics: Buzzer, val controls: PlayerControls) {
+    val scope = CoroutineScope(SupervisorJob() + platform.ui)
 
     var screen by mutableStateOf(Screen.MAIN); private set
     var session by mutableStateOf<Session?>(null); private set
@@ -36,7 +39,7 @@ class AppModel(val ctx: Context, val store: SaveStore, val engine: Engine, val a
     /** The pause menu is open. */
     var paused by mutableStateOf(false)
     /** A newer release found on GitHub, for the update popup. */
-    var update by mutableStateOf<AppUpdater.Release?>(null)
+    var update by mutableStateOf<Release?>(null)
     /** The campaign tab last viewed. */
     var campaignMode by mutableStateOf("arena")
 
@@ -61,13 +64,10 @@ class AppModel(val ctx: Context, val store: SaveStore, val engine: Engine, val a
     /** Changes settings and passes them to everything that uses them. */
     fun setSettings(f: (Settings) -> Settings) { store.update { it.copy(settings = f(it.settings)) }; applySettings() }
 
-    /** Asks the screen for its highest refresh rate, or for 60 Hz (set by the activity). */
-    var onRefreshRate: ((high: Boolean) -> Unit)? = null
-
     /** Sends the saved settings to the screen, the engine, the controls and the sound. */
     fun applySettings() {
         val s = save.settings
-        onRefreshRate?.invoke(s.highFps)
+        platform.refreshRate(s.highFps)
         engine.settings = s; controls.settings = s; haptics.enabled = s.haptics
         audio.synth.setVolumes(s.music.toFloat(), s.sfx.toFloat(), s.engine.toFloat())
     }
@@ -83,7 +83,7 @@ class AppModel(val ctx: Context, val store: SaveStore, val engine: Engine, val a
 
     private fun newSession(kind: Kind): Session {
         endSession()
-        val s = Session(kind, store, engine)
+        val s = Session(kind, platform, store, engine)
         session = s
         engine.onMatchOver = { r -> session?.matchOver(r); controls.active = false }
         return s
@@ -100,22 +100,19 @@ class AppModel(val ctx: Context, val store: SaveStore, val engine: Engine, val a
     /** Hosts a room (online with a code, or on the LAN). */
     fun host(online: Boolean) {
         val s = newSession(Kind.HOST)
-        val set = save.settings
-        if (online) {
-            val code = io.github.lionblaze55.holotrace.net.RoomCode.make()
-            s.host { ev -> io.github.lionblaze55.holotrace.net.Online.Host(ctx, code, io.github.lionblaze55.holotrace.net.Online.Turn(set.turnUrl, set.turnUser, set.turnPass), ev) }
-        } else s.host { ev -> io.github.lionblaze55.holotrace.net.Lan.Host(ctx, save.name + "'s room", ev) }
+        if (online) { val code = RoomCode.make(); s.host { ev -> platform.hostOnline(code, turn(), ev) } }
+        else s.host { ev -> Lan.Host(platform, save.name + "'s room", ev) }
         go(Screen.LOBBY)
     }
 
     /** Joins a room: [code] is a room code (online) or an address (LAN). */
     fun join(online: Boolean, code: String) {
         val s = newSession(Kind.CLIENT)
-        val set = save.settings
-        if (online) s.join(code) { ev -> io.github.lionblaze55.holotrace.net.Online.Client(ctx, code, io.github.lionblaze55.holotrace.net.Online.Turn(set.turnUrl, set.turnUser, set.turnPass), ev) }
-        else s.join(code) { ev -> io.github.lionblaze55.holotrace.net.Lan.Client(code, ev) }
+        s.join(code) { ev -> if (online) platform.joinOnline(code, turn(), ev) else Lan.Client(code, ev) }
         go(Screen.LOBBY)
     }
+
+    private fun turn() = save.settings.let { Turn(it.turnUrl, it.turnUser, it.turnPass) }
 
     /** Starts the lobby's match (host or offline). */
     fun startFromLobby() { val s = session ?: return; s.startFromLobby(); if (s.playing) startPlay() }
@@ -133,7 +130,7 @@ class AppModel(val ctx: Context, val store: SaveStore, val engine: Engine, val a
     /** Leaves the session: closes rooms and connections. */
     fun endSession() { session?.close(); session = null; paused = false; controls.active = false }
 
-    /** Android's back button. Returns true if the app used it. */
+    /** Android's back button, or Esc. Returns true if the app used it. */
     fun back(): Boolean {
         when (screen) {
             Screen.MAIN -> return false
@@ -149,7 +146,7 @@ class AppModel(val ctx: Context, val store: SaveStore, val engine: Engine, val a
     fun checkUpdates(manual: Boolean) {
         scope.launch {
             try {
-                val r = AppUpdater.newer(ctx)
+                val r = platform.newerRelease()
                 if (r != null) update = r else if (manual) say("You have the latest version")
             } catch (e: Exception) { if (manual) say("Couldn't reach GitHub") }
         }

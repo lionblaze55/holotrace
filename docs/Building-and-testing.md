@@ -16,6 +16,13 @@ Gradle itself comes with the project (`./gradlew`).
 | `./gradlew assembleDebug` | A debug APK in `app/build/outputs/apk/debug/` |
 | `./gradlew assembleRelease` | A minified release APK in `app/build/outputs/apk/release/` (signing below) |
 | `./gradlew installDebug` | Builds and installs on a phone connected over USB |
+| `./gradlew :pc:run` | Builds and runs the Linux version |
+| `./gradlew :pc:createDistributable` | The Linux version with Java inside it, in `pc/build/compose/binaries/main/app/` |
+| `./gradlew :pc:packageUberJarForCurrentOS` | The Linux version as one jar that needs Java 17 or newer, in `pc/build/compose/jars/` |
+
+`createDistributable` packs the Java it was built with, and that decides which systems the result runs
+on. Use [Temurin](https://adoptium.net), which runs on old distributions; a distribution's own Java
+only runs on that release or newer.
 
 Release builds are signed with the key named by these environment variables. Without them they're
 signed with the debug key, which is fine for testing but can't update a release install.
@@ -54,6 +61,8 @@ runs the tests in `core/src/test/`. They need no phone and take about a minute:
 - **WheelClearTest** builds every cycle at several lengths, widths and wheel sizes and checks no
   part of the body sits inside the open middle of a wheel, where it would show through.
 
+`./gradlew :pc:test` runs **KeyboardTest**, which checks what each key does on Linux.
+
 The GitHub **Build** workflow runs `assembleDebug` and every test on each push and keeps the debug
 APK as a download.
 
@@ -66,7 +75,7 @@ APK as a download.
 ## Code style
 
 Kotlin, four spaces, lines up to about 160 characters. Every file starts with a comment saying what
-it's for, and public classes and functions have KDoc. Keep `:core` free of Android imports.
+it's for, and public classes and functions have KDoc. Keep `:core` and `shared/` free of Android imports.
 
 ## Balance check
 

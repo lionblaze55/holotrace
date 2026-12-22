@@ -49,6 +49,8 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+    // the screens, match loop and networking, which the Linux version is built from too
+    sourceSets["main"].kotlin.srcDir("../shared/src/main/kotlin")
     buildFeatures { compose = true; buildConfig = true }
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
     testOptions {

@@ -55,7 +55,7 @@ fun MultiScreen(app: AppModel) {
     DisposableEffect(Unit) { onDispose { stop?.invoke() } }
     ScreenFrame("Multiplayer", { app.go(Screen.MAIN) }) {
         Column(Modifier.widthIn(max = 720.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Panel {
+            if (app.platform.online) Panel {
                 Text("ONLINE", style = Holo.label)
                 Text("Play anyone over the internet with a five-letter room code. Add bots to fill the room.", style = Holo.hint)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -71,8 +71,8 @@ fun MultiScreen(app: AppModel) {
                     HoloButton("Host on LAN", primary = true) { app.host(false) }
                     HoloButton(if (looking) "Looking…" else "Find games") {
                         found.clear(); looking = true; stop?.invoke()
-                        stop = Lan.discover(app.ctx, 8000) { f -> app.controls.post { if (found.none { it.host == f.host && it.port == f.port }) found += f } }
-                        app.controls.postDelayed({ looking = false }, 8000)
+                        stop = Lan.discover(app.platform, 8000) { f -> app.platform.post { if (found.none { it.host == f.host && it.port == f.port }) found += f } }
+                        app.platform.post(8000) { looking = false }
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -4,7 +4,6 @@
  */
 package io.github.lionblaze55.holotrace.ui
 
-import android.os.SystemClock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -17,6 +16,7 @@ import androidx.compose.runtime.withFrameMillis
 import io.github.lionblaze55.holotrace.core.data.Maps
 import io.github.lionblaze55.holotrace.core.match.MapVote
 import io.github.lionblaze55.holotrace.core.match.TieSpin
+import io.github.lionblaze55.holotrace.platform.clockMs
 import io.github.lionblaze55.holotrace.session.Session
 import kotlinx.coroutines.delay
 
@@ -45,8 +45,8 @@ fun MapVoteScreen(app: AppModel, s: Session, v: MapVote) {
     }
 
     // the clock, counted down on this phone
-    var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
-    LaunchedEffect(Unit) { while (true) { withFrameMillis { now = SystemClock.elapsedRealtime() } } }
+    var now by remember { mutableLongStateOf(clockMs()) }
+    LaunchedEffect(Unit) { while (true) { withFrameMillis { now = clockMs() } } }
 
     MapVoteView(
         v, maps, previews, s.lobby.players.associate { it.id to it.name }, s.myId,

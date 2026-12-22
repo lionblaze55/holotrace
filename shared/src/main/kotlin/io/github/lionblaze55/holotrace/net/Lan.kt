@@ -5,8 +5,7 @@
  */
 package io.github.lionblaze55.holotrace.net
 
-import android.content.Context
-import android.net.wifi.WifiManager
+import io.github.lionblaze55.holotrace.platform.Platform
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import java.io.BufferedReader
@@ -33,7 +32,7 @@ object Lan {
     private const val ASK = "HOLOTRACE?"
     private const val TAG = "HOLOTRACE|"
 
-    /** This phone's Wi-Fi address, or null when not on a network. */
+    /** This device's address on the local network, or null when not on a network. */
     fun localAddress(): String? = NetworkInterface.getNetworkInterfaces().toList()
         .filter { it.isUp && !it.isLoopback }
         .flatMap { it.inetAddresses.toList() }
@@ -61,13 +60,13 @@ object Lan {
     }
 
     /** Hosting on the local network. */
-    class Host(ctx: Context, private var name: String, private val ev: HostEvents) : HostTransport {
+    class Host(platform: Platform, private var name: String, private val ev: HostEvents) : HostTransport {
         override val kind = "lan"
         private val conns = ConcurrentHashMap<String, Conn>()
         private val next = AtomicInteger(1)
         private val server: ServerSocket = try { ServerSocket(PORT) } catch (e: Exception) { ServerSocket(0) }
         private val udp: DatagramSocket? = runCatching { DatagramSocket(null).apply { reuseAddress = true; broadcast = true; bind(InetSocketAddress(DISCOVERY_PORT)) } }.getOrNull()
-        private val lock: WifiManager.MulticastLock? = (ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager)?.createMulticastLock("holotrace")?.apply { setReferenceCounted(false); acquire() }
+        private val hearing = platform.hearBroadcasts()
         @Volatile private var players = 1
         @Volatile private var open = true
 
@@ -100,7 +99,7 @@ object Lan {
         override fun broadcast(o: JsonObject) { val s = o.toString(); for (c in conns.values) c.send(s) }
         override fun kick(id: String) { conns.remove(id)?.close() }
         override fun advertise(name: String, players: Int) { this.name = name; this.players = players }
-        override fun close() { open = false; for (c in conns.values) c.close(); conns.clear(); runCatching { server.close() }; runCatching { udp?.close() }; runCatching { lock?.release() } }
+        override fun close() { open = false; for (c in conns.values) c.close(); conns.clear(); runCatching { server.close() }; runCatching { udp?.close() }; runCatching { hearing.close() } }
     }
 
     /** Joining a LAN room at [address] ("192.168.1.20:47730"). */
@@ -125,9 +124,9 @@ object Lan {
      * Looks for rooms on the network for [ms] milliseconds and reports each one found. Runs on its
      * own thread; returns a function that stops it early.
      */
-    fun discover(ctx: Context, ms: Long, onFound: (Found) -> Unit): () -> Unit {
+    fun discover(platform: Platform, ms: Long, onFound: (Found) -> Unit): () -> Unit {
         val on = java.util.concurrent.atomic.AtomicBoolean(true)
-        val lock = (ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager)?.createMulticastLock("holotrace-find")?.apply { setReferenceCounted(false); acquire() }
+        val hearing = platform.hearBroadcasts()
         val pool = Executors.newSingleThreadExecutor()
         pool.execute {
             try {
@@ -153,7 +152,7 @@ object Lan {
                     }
                 }
             } catch (e: Exception) {
-            } finally { runCatching { lock?.release() } }
+            } finally { runCatching { hearing.close() } }
         }
         pool.shutdown()
         return { on.set(false) }

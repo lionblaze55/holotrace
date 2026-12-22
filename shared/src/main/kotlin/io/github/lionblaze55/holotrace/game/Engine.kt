@@ -1,5 +1,5 @@
 /*
- * The game loop. It runs on the GL thread (GLSurfaceView calls onDrawFrame for every frame) and
+ * The game loop. It runs on the thread that draws (the window calls [frame] for every frame) and
  * owns everything that changes during a match: the simulation (or, for a rider who joined
  * someone else's room, the mirror of it), the renderer, and the HUD's numbers.
  *
@@ -12,15 +12,11 @@
  */
 package io.github.lionblaze55.holotrace.game
 
-import android.opengl.GLSurfaceView
-import android.os.Handler
-import android.os.Looper
-import android.os.SystemClock
-import io.github.lionblaze55.holotrace.audio.AudioOut
 import io.github.lionblaze55.holotrace.core.data.mapShapes
 import io.github.lionblaze55.holotrace.core.data.Design
 import io.github.lionblaze55.holotrace.core.data.Paints
 import io.github.lionblaze55.holotrace.core.data.Pickups
+import io.github.lionblaze55.holotrace.core.gfx.Gl
 import io.github.lionblaze55.holotrace.core.gfx.Quality
 import io.github.lionblaze55.holotrace.core.gfx.Renderer
 import io.github.lionblaze55.holotrace.core.gfx.ResolutionGovernor
@@ -38,12 +34,14 @@ import io.github.lionblaze55.holotrace.core.sim.MatchConfig
 import io.github.lionblaze55.holotrace.core.sim.Phase
 import io.github.lionblaze55.holotrace.core.sim.Physics
 import io.github.lionblaze55.holotrace.core.sim.SceneState
-import io.github.lionblaze55.holotrace.gl.AndroidGl
+import io.github.lionblaze55.holotrace.platform.Buzzer
+import io.github.lionblaze55.holotrace.platform.Platform
+import io.github.lionblaze55.holotrace.platform.PlayerControls
+import io.github.lionblaze55.holotrace.platform.Sound
+import io.github.lionblaze55.holotrace.platform.clockMs
 import kotlinx.serialization.json.JsonObject
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
-import javax.microedition.khronos.egl.EGLConfig
-import javax.microedition.khronos.opengles.GL10
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
@@ -54,8 +52,7 @@ fun interface HostLink { fun broadcast(o: JsonObject) }
 /** Sends a message to the host (a joined rider's side). Must be safe to call from any thread. */
 fun interface ClientLink { fun send(o: JsonObject) }
 
-class Engine(private val audio: AudioOut, private val haptics: Haptics, private val controls: ControlsView) : GLSurfaceView.Renderer {
-    private val main = Handler(Looper.getMainLooper())
+class Engine(private val platform: Platform, private val audio: Sound, private val haptics: Buzzer, private val controls: PlayerControls) {
     private val commands = ConcurrentLinkedQueue<Engine.() -> Unit>()
 
     /** Runs [cmd] on the game thread at the start of the next frame. */
@@ -106,7 +103,7 @@ class Engine(private val audio: AudioOut, private val haptics: Haptics, private 
     fun remoteInput(id: String, i: Input, since: Double = -1.0) { remoteInputs[id] = RemoteIn(i, since) }
     /** Queues a snapshot from the host (joined). Any thread. */
     fun snapshot(o: JsonObject) { snapshots += o to now() }
-    private fun now() = SystemClock.elapsedRealtimeNanos() / 1e9
+    private fun now() = System.nanoTime() / 1e9
 
     // ------------------------------------------------------------------ commands (run on the game thread through post)
 
@@ -169,10 +166,10 @@ class Engine(private val audio: AudioOut, private val haptics: Haptics, private 
     private val gov = ResolutionGovernor()
     private var fpsN = 0; private var fpsT = 0.0; private var fpsText: String? = null
 
-    override fun onSurfaceCreated(unused: GL10?, config: EGLConfig?) {
-        // a new GL context: everything on the GPU is gone, so build it all again
+    /** Starts drawing through [gl], a new GL context: anything on the GPU before is gone, so it all gets built again. */
+    fun start(gl: Gl) {
         val q = when (settings.quality) { "low" -> Quality.LOW; "high" -> Quality.HIGH; else -> Quality.MEDIUM }
-        val r = Renderer(AndroidGl(), q)
+        val r = Renderer(gl, q)
         renderer = r
         state?.let { r.setVenue(it) }
         showroomDesign?.let { r.setShowroom(it) }
@@ -183,15 +180,18 @@ class Engine(private val audio: AudioOut, private val haptics: Haptics, private 
     private var rezSounded = false
     private var wasBoosting = false
 
-    override fun onSurfaceChanged(unused: GL10?, width: Int, height: Int) { w = width; h = height }
+    /** The size of the picture to draw, in pixels. */
+    fun resize(width: Int, height: Int) { w = width; h = height }
 
-    override fun onDrawFrame(unused: GL10?) {
+    /** Runs the match up to now and draws a frame, into framebuffer [target] (0 is the screen). */
+    fun frame(target: Int = 0) {
         val t = System.nanoTime()
         val dtRaw = if (last == 0L) 1 / 60.0 else (t - last) / 1e9
         last = t
         val dt = min(0.1, dtRaw)
         while (true) { val c = commands.poll() ?: break; c(this) }
         val r = renderer ?: return
+        r.targetFb = target
         r.cameraOpts.dist = settings.camDist.toFloat(); r.nameTagsOn = settings.nameTags
         val q = when (settings.quality) { "low" -> Quality.LOW; "high" -> Quality.HIGH; else -> Quality.MEDIUM }
         if (q != r.quality) r.quality = q
@@ -211,7 +211,7 @@ class Engine(private val audio: AudioOut, private val haptics: Haptics, private 
         } else { audio.synth.motor(false, 0f, false); wasBoosting = false }
         publishHud(st, dt)
         if (settings.showFps) { fpsN++; fpsT += dtRaw; if (fpsT >= 0.5) { fpsText = "${(fpsN / fpsT).roundToInt()} fps · ${(gov.scale * 100).roundToInt()}% res"; fpsN = 0; fpsT = 0.0 } } else fpsText = null
-        if (st != null && gov.tick(dtRaw.toFloat())) { val s = gov.scale; main.post { onScale(s) } }
+        if (st != null && gov.tick(dtRaw.toFloat())) { val s = gov.scale; platform.post { onScale(s) } }
     }
 
     // ------------------------------------------------------------------ simulation
@@ -245,7 +245,7 @@ class Engine(private val audio: AudioOut, private val haptics: Haptics, private 
             g.interpolate(if (paused) 1.0 else min(1.0, acc / Physics.TICK))
             if (g.phase == Phase.MATCH_END && !l.reported) {
                 l.overT += dt0
-                if (l.overT > 2.2) { l.reported = true; val res = Results.of(g, l.champ); main.post { onMatchOver(res) } }
+                if (l.overT > 2.2) { l.reported = true; val res = Results.of(g, l.champ); platform.post { onMatchOver(res) } }
             }
             return g
         }
@@ -276,7 +276,7 @@ class Engine(private val audio: AudioOut, private val haptics: Haptics, private 
     private val feed = ArrayList<FeedLine>()
     private var flash: Triple<Int, Float, Long>? = null
     private var seq = 0L
-    private fun ms() = SystemClock.uptimeMillis()
+    private fun ms() = clockMs()
     private fun centreMsg(big: String, small: String? = null, seconds: Double = 1.2) { centre = if (big.isEmpty() && small == null) null else Center(++seq, big, small, ms() + (seconds * 1000).toLong()) }
     private fun feedLine(text: String, bold: String?, color: Int) { feed += FeedLine(++seq, text, bold, color); if (feed.size > 4) feed.removeAt(0) }
     private fun col(c: Cycle?) = if (c == null) 0xffffffff.toInt() else (0xff000000.toInt() or Paints.rgb(c.design.trail))
@@ -359,7 +359,8 @@ class Engine(private val audio: AudioOut, private val haptics: Haptics, private 
             jumpReady = (c?.jumpT ?: 0.0) <= 0, center = centre, feed = feed.toList(), map = map, flash = flash, fps = fpsText,
             tags = r?.nameTags?.toList() ?: emptyList(), bufW = w, bufH = h,
         )
-        controls.post { controls.charge = hud.charge; controls.jumpReady = hud.jumpReady; controls.item = hud.item?.let { it to hud.itemColor } }
+        val shown = hud
+        platform.post { controls.show(shown.charge, shown.jumpReady, shown.item?.let { it to shown.itemColor }) }
     }
 
     /** Titles, status and the score chips: they change a few times a minute, so they're worked out ten times a second. */

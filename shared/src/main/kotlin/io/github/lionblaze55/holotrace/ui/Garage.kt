@@ -4,10 +4,6 @@
  */
 package io.github.lionblaze55.holotrace.ui
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
-import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -42,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -195,7 +192,7 @@ private fun randomColours(): Map<String, Any?> {
 private fun ColourPicker(current: String?, done: (String?) -> Unit) {
     val start = remember { if (current != null && Paints.isHex(current)) toHsv(Paints.rgb(current)) else floatArrayOf(200f, 0.8f, 1f) }
     var h by remember { mutableStateOf(start[0]) }; var s by remember { mutableStateOf(start[1]) }; var v by remember { mutableStateOf(start[2]) }
-    val c = android.graphics.Color.HSVToColor(floatArrayOf(h, s, v))
+    val c = Color.hsv(h, s, v).toArgb()
     Modal({ done(null) }) {
         Text("CUSTOM COLOUR", style = Holo.label)
         Box(Modifier.fillMaxWidth().height(46.dp).background(Color(c)))
@@ -205,7 +202,13 @@ private fun ColourPicker(current: String?, done: (String?) -> Unit) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { HoloButton("Cancel", Modifier.weight(1f)) { done(null) }; HoloButton("Use colour", Modifier.weight(1f), primary = true) { done("#%06x".format(c and 0xffffff)) } }
     }
 }
-private fun toHsv(rgb: Int) = FloatArray(3).also { android.graphics.Color.colorToHSV(rgb or 0xff000000.toInt(), it) }
+/** 0xrrggbb as hue (0 to 360), saturation and brightness (0 to 1). */
+private fun toHsv(rgb: Int): FloatArray {
+    val r = (rgb shr 16 and 255) / 255f; val g = (rgb shr 8 and 255) / 255f; val b = (rgb and 255) / 255f
+    val top = maxOf(r, g, b); val range = top - minOf(r, g, b)
+    val hue = when { range == 0f -> 0f; top == r -> (g - b) / range; top == g -> 2 + (b - r) / range; else -> 4 + (r - g) / range } * 60
+    return floatArrayOf((hue + 360) % 360, if (top == 0f) 0f else range / top, top)
+}
 
 /** A design as JSON for sharing. */
 private fun designJson(name: String, d: Design) = Json { prettyPrint = true }.encodeToString(JsonObject.serializer(), buildJsonObject { put("app", "holotrace"); put("kind", "design"); put("v", 1); put("name", name); put("design", d.toJson()) })
@@ -228,15 +231,14 @@ private fun import(app: AppModel, text: String) {
 
 @Composable
 private fun Designs(app: AppModel, d: Design, save: SaveData) {
-    val clip = app.ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     var name by remember { mutableStateOf("") }
     Text("A design is everything in the Cycle, Body, Paint and Rider tabs. Share it as JSON, or keep a few here.", style = Holo.hint)
     Text("THIS DESIGN", style = Holo.label)
     val json = designJson(save.name, d)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        HoloButton("Copy", small = true) { clip.setPrimaryClip(ClipData.newPlainText("Holotrace design", json)); app.say("Design copied") }
-        HoloButton("Share", small = true) { app.ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, json), "Share design").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-        HoloButton("Paste and apply", small = true, primary = true) { val t = clip.primaryClip?.getItemAt(0)?.coerceToText(app.ctx)?.toString(); if (t.isNullOrBlank()) app.say("Copy a design first, then tap Paste") else import(app, t) }
+        HoloButton("Copy", small = true) { app.platform.clipboard = json; app.say("Design copied") }
+        app.platform.share?.let { share -> HoloButton("Share", small = true) { share(json) } }
+        HoloButton("Paste and apply", small = true, primary = true) { val t = app.platform.clipboard; if (t.isNullOrBlank()) app.say("Copy a design first, then tap Paste") else import(app, t) }
     }
     Text("SAVED DESIGNS", style = Holo.label)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -248,13 +250,13 @@ private fun Designs(app: AppModel, d: Design, save: SaveData) {
             Dot(rgb(Paints.rgb(sd.design.trail)))
             Column(Modifier.weight(1f)) { Text(sd.name, style = Holo.body.copy(fontWeight = FontWeight.Bold)); Text("${Cycles.byId(sd.design.chassis).name} · ${Paints.byId(sd.design.trail).name} wake", style = Holo.hint) }
             HoloButton("Use", small = true) { app.designChanged(sd.design) }
-            HoloButton("Copy", small = true) { clip.setPrimaryClip(ClipData.newPlainText("Holotrace design", designJson(sd.name, sd.design))); app.say("${sd.name} copied") }
+            HoloButton("Copy", small = true) { app.platform.clipboard = designJson(sd.name, sd.design); app.say("${sd.name} copied") }
             HoloButton("✕", small = true) { app.store.update { it.copy(designs = it.designs.filterIndexed { k, _ -> k != i }) } }
         }
     }
     if (save.designs.isNotEmpty()) HoloButton("Copy all", small = true) {
         val all = buildJsonObject { put("app", "holotrace"); put("kind", "designs"); put("v", 1); put("designs", JsonArray(save.designs.map { buildJsonObject { put("name", it.name); put("design", it.design.toJson()) } })) }
-        clip.setPrimaryClip(ClipData.newPlainText("Holotrace designs", all.toString())); app.say("All designs copied")
+        app.platform.clipboard = all.toString(); app.say("All designs copied")
     }
 }
 

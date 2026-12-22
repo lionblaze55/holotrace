@@ -24,7 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.lionblaze55.holotrace.update.AppUpdater
+import io.github.lionblaze55.holotrace.platform.Release
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -67,12 +67,12 @@ fun HolotraceUi(app: AppModel) {
 
 /** "A new version is out": notes, then download and install. */
 @Composable
-private fun UpdateDialog(app: AppModel, r: AppUpdater.Release) {
+private fun UpdateDialog(app: AppModel, r: Release) {
     var progress by remember { mutableStateOf<Float?>(null) }
     val scope = rememberCoroutineScope()
     Modal({ if (progress == null) app.update = null }) {
         Text("HOLOTRACE ${r.version} IS OUT", style = Holo.heading.copy(fontSize = 20.sp))
-        Text("You have ${AppUpdater.installedVersion(app.ctx)}.", style = Holo.hint)
+        Text("You have ${app.platform.version}.", style = Holo.hint)
         if (r.notes.isNotBlank()) Text(r.notes, style = Holo.body)
         val p = progress
         if (p != null) LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth(), color = Holo.cyan, trackColor = Holo.panel2)
@@ -82,7 +82,7 @@ private fun UpdateDialog(app: AppModel, r: AppUpdater.Release) {
             HoloButton("Update", Modifier.weight(1f), primary = true) {
                 progress = 0f
                 scope.launch {
-                    try { val f = AppUpdater.download(app.ctx, r) { progress = it }; AppUpdater.install(app.ctx, f); app.update = null }
+                    try { app.platform.update(r) { progress = it }; app.update = null }
                     catch (e: Exception) { app.say("Download failed. Try again later."); progress = null }
                 }
             }

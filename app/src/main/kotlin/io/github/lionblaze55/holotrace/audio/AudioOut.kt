@@ -10,12 +10,12 @@ import android.media.AudioManager
 import android.media.AudioTrack
 import android.os.Process
 import io.github.lionblaze55.holotrace.core.audio.Synth
+import io.github.lionblaze55.holotrace.platform.Sound
 
-class AudioOut(ctx: Context) {
+class AudioOut(ctx: Context) : Sound {
     private val rate: Int = (ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager)
         .getProperty(AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE)?.toIntOrNull()?.takeIf { it in 22050..96000 } ?: 48000
-    /** The synthesiser. Its sound methods can be called from any thread. */
-    val synth = Synth(rate)
+    override val synth = Synth(rate)
     @Volatile private var running = false
     @Volatile private var paused = false
     private var thread: Thread? = null

@@ -67,6 +67,7 @@ import io.github.lionblaze55.holotrace.core.match.Teams
 import io.github.lionblaze55.holotrace.game.Engine
 import io.github.lionblaze55.holotrace.game.HudFrame
 import io.github.lionblaze55.holotrace.game.MiniMap
+import io.github.lionblaze55.holotrace.platform.clockMs
 import io.github.lionblaze55.holotrace.session.Kind
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -80,7 +81,7 @@ fun PlayScreen(app: AppModel) {
     LaunchedEffect(Unit) { while (true) { withFrameMillis { hud = app.engine.hud } } }
     LaunchedEffect(s.ended) { s.ended?.let { app.say(it, 4000); app.endSession(); app.go(Screen.MULTI) } }
     Box(Modifier.fillMaxSize()) {
-        if (s.results == null) Hud(hud)
+        if (s.results == null) Hud(hud, keyboard = !app.platform.touch)
         hud.flash?.let { (c, k, t0) -> Flash(c, k, t0) }
         if (app.paused && s.results == null) PauseMenu(app)
         s.results?.let { ResultsPanel(app) }
@@ -91,7 +92,7 @@ fun PlayScreen(app: AppModel) {
 @Composable
 private fun Flash(c: Int, k: Float, t0: Long) {
     var a by remember(t0) { mutableStateOf(k) }
-    LaunchedEffect(t0) { while (a > 0f) { withFrameMillis { a = (k * (1f - (android.os.SystemClock.uptimeMillis() - t0) / 500f)).coerceAtLeast(0f) } } }
+    LaunchedEffect(t0) { while (a > 0f) { withFrameMillis { a = (k * (1f - (clockMs() - t0) / 500f)).coerceAtLeast(0f) } } }
     if (a > 0f) Box(Modifier.fillMaxSize().background(Color(c).copy(alpha = a)))
 }
 
@@ -99,7 +100,7 @@ private val glow = Shadow(Color(0xB3FF7A1A), Offset(0f, 0f), 14f)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Hud(h: HudFrame) {
+private fun Hud(h: HudFrame, keyboard: Boolean) {
     Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 14.dp, vertical = 10.dp)) {
         // top left: what's going on, the scores, the status line
         Column(Modifier.align(Alignment.TopStart).widthIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -128,6 +129,9 @@ private fun Hud(h: HudFrame) {
                 if (c.big.isNotEmpty()) Text(c.big.uppercase(), style = Holo.heading.copy(fontSize = 64.sp, fontWeight = FontWeight.Black, letterSpacing = 6.sp, shadow = Shadow(Color(0xE6FF7A1A), Offset.Zero, 34f)), textAlign = TextAlign.Center)
             }
         }
+        // bottom right, when there are no on-screen buttons to show it: the held item
+        if (keyboard) h.item?.let { Text(it.uppercase(), style = Holo.heading.copy(fontSize = 18.sp, fontWeight = FontWeight.Black, color = Color(h.itemColor)),
+            modifier = Modifier.align(Alignment.BottomEnd).background(Color(0xB3030914)).drawBehind { drawRect(Color(h.itemColor), size = Size(3.dp.toPx(), size.height)) }.padding(horizontal = 14.dp, vertical = 6.dp)) }
         // bottom centre: speed and boost charge
         Column(Modifier.align(Alignment.BottomCenter), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -196,8 +200,10 @@ private fun PauseMenu(app: AppModel) {
             Text(if (s.kind == Kind.OFFLINE) "PAUSED" else "MENU", style = Holo.heading.copy(fontSize = 22.sp))
             if (s.kind != Kind.OFFLINE) Text("The match keeps running.", style = Holo.hint)
             HoloButton("Resume", Modifier.fillMaxWidth(), primary = true) { app.setPause(false) }
-            Choice("Steering", listOf("stick" to "Stick", "drag" to "Wheel", "tilt" to "Tilt"), app.save.settings.control) { v -> app.setSettings { it.copy(control = v) }; if (v == "tilt") app.controls.calibrateTilt() }
-            if (app.save.settings.control == "tilt") HoloButton("Re-centre tilt", Modifier.fillMaxWidth()) { app.controls.calibrateTilt(); app.say("Tilt centred") }
+            if (app.platform.touch) {
+                Choice("Steering", listOf("stick" to "Stick", "drag" to "Wheel", "tilt" to "Tilt"), app.save.settings.control) { v -> app.setSettings { it.copy(control = v) }; if (v == "tilt") app.controls.calibrateTilt() }
+                if (app.save.settings.control == "tilt") HoloButton("Re-centre tilt", Modifier.fillMaxWidth()) { app.controls.calibrateTilt(); app.say("Tilt centred") }
+            }
             if (s.kind == Kind.HOST) HoloButton("End match, back to lobby", Modifier.fillMaxWidth()) { app.paused = false; s.backToLobby(); app.go(Screen.LOBBY) }
             HoloButton(if (s.kind == Kind.OFFLINE) "Quit to menu" else "Leave room", Modifier.fillMaxWidth()) {
                 val camp = s.campaign != null; val k = s.kind

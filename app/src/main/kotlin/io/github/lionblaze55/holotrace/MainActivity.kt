@@ -28,10 +28,15 @@ import io.github.lionblaze55.holotrace.game.Engine
 import io.github.lionblaze55.holotrace.game.Haptics
 import io.github.lionblaze55.holotrace.game.MsaaChooser
 import io.github.lionblaze55.holotrace.game.Tilt
+import io.github.lionblaze55.holotrace.gl.AndroidGl
+import io.github.lionblaze55.holotrace.platform.AndroidPlatform
 import io.github.lionblaze55.holotrace.store.SaveStore
 import io.github.lionblaze55.holotrace.ui.AppModel
 import io.github.lionblaze55.holotrace.ui.HolotraceUi
+import io.github.lionblaze55.holotrace.ui.Screen
 import io.github.lionblaze55.holotrace.update.AppUpdater
+import javax.microedition.khronos.egl.EGLConfig
+import javax.microedition.khronos.opengles.GL10
 import kotlin.math.roundToInt
 
 /** The one activity: see the file comment for its three layers. */
@@ -40,6 +45,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var surface: GLSurfaceView
     private lateinit var tilt: Tilt
     private lateinit var audio: AudioOut
+    private lateinit var controls: ControlsView
     private var fullW = 0
     private var fullH = 0
 
@@ -52,26 +58,30 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= 24) runCatching { window.setSustainedPerformanceMode(true) }
         WindowInsetsControllerCompat(window, window.decorView).apply { hide(WindowInsetsCompat.Type.systemBars()); systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE }
 
-        val store = SaveStore(this)
+        val store = SaveStore(filesDir)
         audio = AudioOut(this)
         val haptics = Haptics(this)
         tilt = Tilt(this)
-        val controls = ControlsView(this, tilt, haptics)
-        val engine = Engine(audio, haptics, controls)
+        controls = ControlsView(this, tilt, haptics)
+        val platform = AndroidPlatform(this, ::refreshRate)
+        val engine = Engine(platform, audio, haptics, controls)
         surface = GLSurfaceView(this).apply {
             setEGLContextClientVersion(3)
             // edge smoothing (4x MSAA) except on Low; a change applies the next time the app starts
             setEGLConfigChooser(MsaaChooser(if (store.data.settings.quality == "low") 0 else 4))
             preserveEGLContextOnPause = true
-            setRenderer(engine)
+            setRenderer(object : GLSurfaceView.Renderer {
+                override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) = engine.start(AndroidGl())
+                override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) = engine.resize(width, height)
+                override fun onDrawFrame(gl: GL10?) = engine.frame()
+            })
             renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
         }
-        app = AppModel(this, store, engine, audio, haptics, controls)
+        app = AppModel(platform, store, engine, audio, haptics, controls)
         controls.onPause = { app.setPause(true) }
         // A tap during the opening flyover skips to the rez-in (offline only; the engine checks).
         controls.onTap = { app.engine.skipIntro() }
         engine.onScale = { k -> resize(k) }
-        app.onRefreshRate = { high -> refreshRate(high) }
         // the frame rate wish has to be given to each new surface as it's made
         surface.holder.addCallback(object : SurfaceHolder.Callback {
             override fun surfaceCreated(holder: SurfaceHolder) { askFrameRate() }
@@ -88,7 +98,7 @@ class MainActivity : ComponentActivity() {
             override fun handleOnBackPressed() { if (!app.back()) finish() }
         })
         app.applySettings()
-        app.go(io.github.lionblaze55.holotrace.ui.Screen.MAIN)
+        app.go(Screen.MAIN)
         if (AppUpdater.shouldAutoCheck(this, store.data.settings.autoUpdate)) app.checkUpdates(false)
     }
 
@@ -135,18 +145,18 @@ class MainActivity : ComponentActivity() {
     }
 
     // lifecycle: the game view, sound and tilt sensor run only while the app is in front
-    override fun onResume() { super.onResume(); surface.onResume(); audio.start(); tilt.start(); if (::app.isInitialized) app.controls.setResumed(true) }
+    override fun onResume() { super.onResume(); surface.onResume(); audio.start(); tilt.start(); if (::app.isInitialized) controls.setResumed(true) }
     override fun onPause() {
         super.onPause()
         app.setPause(true)
-        surface.onPause(); audio.pause(); tilt.stop(); if (::app.isInitialized) app.controls.setResumed(false)
+        surface.onPause(); audio.pause(); tilt.stop(); if (::app.isInitialized) controls.setResumed(false)
     }
     override fun onDestroy() { super.onDestroy(); app.endSession(); audio.stop() }
 
     /** Keyboard and controller buttons go to the controls during play, and to the menus otherwise. */
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
-        if (app.screen == io.github.lionblaze55.holotrace.ui.Screen.PLAY && e.keyCode != KeyEvent.KEYCODE_BACK) {
-            val used = app.controls.key(e.keyCode, e.action == KeyEvent.ACTION_DOWN)
+        if (app.screen == Screen.PLAY && e.keyCode != KeyEvent.KEYCODE_BACK) {
+            val used = controls.key(e.keyCode, e.action == KeyEvent.ACTION_DOWN)
             if (used) return true
         }
         return super.dispatchKeyEvent(e)
@@ -155,7 +165,7 @@ class MainActivity : ComponentActivity() {
     /** A controller's left stick and left trigger (which comes as one of two axes, depending on the controller). */
     override fun dispatchGenericMotionEvent(e: MotionEvent): Boolean {
         if (e.source and InputDevice.SOURCE_JOYSTICK == InputDevice.SOURCE_JOYSTICK && e.action == MotionEvent.ACTION_MOVE) {
-            app.controls.stick(e.getAxisValue(MotionEvent.AXIS_X), e.getAxisValue(MotionEvent.AXIS_Y),
+            controls.stick(e.getAxisValue(MotionEvent.AXIS_X), e.getAxisValue(MotionEvent.AXIS_Y),
                 maxOf(e.getAxisValue(MotionEvent.AXIS_LTRIGGER), e.getAxisValue(MotionEvent.AXIS_BRAKE)))
             return true
         }

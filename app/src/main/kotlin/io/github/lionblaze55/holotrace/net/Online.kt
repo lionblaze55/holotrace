@@ -11,6 +11,7 @@
 package io.github.lionblaze55.holotrace.net
 
 import android.content.Context
+import io.github.lionblaze55.holotrace.platform.Turn
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -65,9 +66,6 @@ object Online {
         if (turnUrl.isNotBlank()) l += PeerConnection.IceServer.builder(turnUrl).setUsername(turnUser).setPassword(turnPass).createIceServer()
         return l
     }
-
-    /** TURN settings from the player's settings (an optional extra relay). */
-    data class Turn(val url: String = "", val user: String = "", val pass: String = "")
 
     /** The signalling connection to the PeerJS server under [id]. */
     private class Signal(val id: String, val onOpen: () -> Unit, val onMsg: (JsonObject) -> Unit, val onFail: (String) -> Unit) {
