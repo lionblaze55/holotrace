@@ -34,9 +34,11 @@ internal fun Game.probe(c: Cycle, steer: Double, horizon: Double, dtStep: Double
     while (t <= total + 1e-6) {
         if (t <= horizon) h += steer * tr * dtStep
         val nx = x + cos(h) * v * dtStep; val nz = z + sin(h) * v * dtStep
+        // its front wheel, which gets to a wall first
+        val fx = nx + cos(h) * c.stats.half; val fz = nz + sin(h) * c.stats.half
         val a = arena
         if (a != null) {
-            if (!pointInPoly(nx, nz, a.boundary, shrink * 0.985)) return Probe(t - dtStep, h, x, z, penalty)
+            if (!pointInPoly(fx, fz, a.boundary, shrink * 0.985)) return Probe(t - dtStep, h, x, z, penalty)
             for (o in a.obstacles) if (o.contains(nx, nz, 2.5)) return Probe(t - dtStep, h, x, z, penalty)
             if (a.decks.isNotEmpty()) {
                 val g = a.groundAt(nx, nz, yy)
@@ -56,12 +58,12 @@ internal fun Game.probe(c: Cycle, steer: Double, horizon: Double, dtStep: Double
         }
         if (c.phaseT <= dtStep * 2) {
             val x0 = x; val z0 = z
-            var hit = grid.query(min(x0, nx) - 1, min(z0, nz) - 1, max(x0, nx) + 1, max(z0, nz) + 1) { s ->
-                !(s.owner == c.id && s.n >= c.segN - 4) && abs(yy - (s.ay + s.by) / 2) < 1.4 && segHit(x0, z0, nx, nz, s.ax, s.az, s.bx, s.bz) >= 0
+            var hit = grid.query(min(x0, fx) - 1, min(z0, fz) - 1, max(x0, fx) + 1, max(z0, fz) + 1) { s ->
+                !(s.owner == c.id && s.n >= c.segN - 4) && abs(yy - (s.ay + s.by) / 2) < 1.4 && segHit(x0, z0, fx, fz, s.ax, s.az, s.bx, s.bz) >= 0
             }
             if (!hit) for (o in cycles) {
                 if (o === c || !o.alive || !o.emitting || abs(yy - o.y) > 1.4) continue
-                if (segHit(x0, z0, nx, nz, o.lpx, o.lpz, o.x, o.z) >= 0) { hit = true; break }
+                if (segHit(x0, z0, fx, fz, o.lpx, o.lpz, o.x, o.z) >= 0) { hit = true; break }
             }
             if (hit) return Probe(t - dtStep, h, x, z, penalty)
         }

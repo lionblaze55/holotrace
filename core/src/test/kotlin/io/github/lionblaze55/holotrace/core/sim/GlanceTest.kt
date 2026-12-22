@@ -127,6 +127,27 @@ class GlanceTest {
         assertTrue("the test should actually glance", glances > 15)
     }
 
+    /** Neither a glance nor a crash may show the front wheel on the far side of the wall. */
+    @Test fun theFrontWheelNeverGoesThrough() {
+        val bad = ArrayList<String>()
+        for (chassis in listOf("skiff", "dart", "glaive", "trike")) for (frac in listOf(0.3, 0.6, 1.0, 1.12)) for (deg in 5..90 step 5) {
+            val design = Design.DEFAULT.with("chassis", chassis)
+            val g = Game(MatchConfig(Mode.ARENA, "basin", listOf(PlayerSlot("r", "Rider", design), PlayerSlot("w", "Wall", Design.DEFAULT), PlayerSlot("o", "Other", Design.DEFAULT)), seed = 1, target = 3, introSeconds = 0.0))
+            var i = 0
+            while (g.phase != Phase.PLAY && i++ < 600) g.step()
+            g.cycle("o")!!.let { it.x = 0.0; it.z = 150.0; it.lpx = it.x; it.lpz = it.z }
+            val w = g.cycle("w")!!
+            w.alive = false; w.emitting = false; w.dissolve = false; w.lpx = -90.0; w.lpz = 0.0; w.lpy = 0.0
+            var x = -90.0; while (x < 90) { x += 1.6; g.pushSeg(w, x, 0.0, 0.0) }
+            val r = g.cycle("r")!!
+            r.h = Math.toRadians(deg.toDouble()); r.z = -8.0; r.x = -60.0; r.px = r.x; r.pz = r.z; r.lpx = r.x; r.lpz = r.z
+            r.invulnT = 0.0; r.phaseT = 0.0; r.emitting = false
+            var past = -9.0
+            for (k in 0 until 150) { if (r.alive) r.v = r.stats.vmax * frac; g.step(); if (!r.alive) break; past = maxOf(past, r.z + sin(r.h) * r.stats.half) }
+            if (past > 0.05) bad += "$chassis x$frac $deg°: %.2f m".format(past)
+        }
+        assertTrue("front wheel through the wall: $bad", bad.isEmpty())
+    }
     @Test fun armorWidensGlancing() {
         // heavier cycles can take a wall at a steeper angle, and keep that to higher speeds
         for (f in listOf(0.3, 0.7, 1.0, 1.3)) {

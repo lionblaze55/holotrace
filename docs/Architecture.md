@@ -119,6 +119,10 @@ Two transports carry the messages, both behind the same interfaces (`net/Transpo
 deck's side, or a wake. A shallow enough hit glances (the limit depends on speed and armor, see
 `Physics.glanceLimit`); anything steeper shatters the cycle, unless an Aegis shield takes it.
 
+The front wheel gets to a wall before the middle of the cycle does, and it's never allowed through. If the
+angle is too steep to glance, the cycle shatters as that wheel touches (`noseHit`). If it isn't, the curve
+below starts early enough to keep both wheels on the right side (`seeWallComing`).
+
 A glance is a bounce, not a corner: a cycle that sees a wall coming within its body's width starts
 curving in along an arc, touches alongside it, bounces off (the speed into the wall comes back out
 halved, friction scrubs speed along it) and curves out again. Wakes are laid only after every hit

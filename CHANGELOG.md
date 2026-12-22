@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.9.4
+
+- **Your front wheel can't go through a wake or a wall any more.** You shatter as it touches, where you
+  used to ride halfway through first, and a glance turns you away before it gets there.
+- In a jump, your wake stays on the back tyre as the cycle tilts.
+
 ## 2.9.3
 
 - **Wakes start at the back tyre.** They used to start in the middle of the cycle, so riding into

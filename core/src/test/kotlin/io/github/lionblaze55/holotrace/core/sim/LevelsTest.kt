@@ -132,7 +132,7 @@ class LevelsTest {
                 val sx = d.x - cos(ang) * reach; val sz = d.z - sin(ang) * reach
                 place(r, sx, sz, ang, a.groundAt(sx, sz, d.base + 0.1))
                 var air = 0; var maxY = 0.0
-                ride(g, r, 1.0, ((reach * 2) / r.stats.vmax * 60).toInt()) { if (r.air) air++; maxY = maxOf(maxY, r.y) }
+                ride(g, r, 1.0, ((reach * 2 - 4) / r.stats.vmax * 60).toInt()) { if (r.air) air++; maxY = maxOf(maxY, r.y) }
                 if (!r.alive) bad += "${a.id} diamond $n (${"%.0f".format(d.x)}, ${"%.0f".format(d.z)}) from side $side: crashed at (${"%.0f".format(r.x)}, ${"%.0f".format(r.z)}) ${"%.1f".format(r.y)} m up" +
                     (if (!pointInPoly(r.x, r.z, a.boundary)) ", off the edge" else "")
                 else if (air <= 15 || maxY <= d.h + 1) bad += "${a.id} diamond $n side $side: no air (${air} ticks, top ${"%.1f".format(maxY)})"

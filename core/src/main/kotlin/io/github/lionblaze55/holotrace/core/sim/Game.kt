@@ -406,7 +406,7 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
             for (i in cycles.indices) for (j in i + 1 until cycles.size) contact(cycles[i], cycles[j])
             for (c in cycles) {
                 if (!c.alive) continue
-                val hit = checkHit(c) ?: continue
+                val hit = checkHit(c) ?: noseHit(c) ?: continue
                 if (!glance(c, hit)) onHit(c, hit.by, ledge = false, at = hit)
             }
         }
