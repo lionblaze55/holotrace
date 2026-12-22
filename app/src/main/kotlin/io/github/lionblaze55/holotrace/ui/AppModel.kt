@@ -62,8 +62,12 @@ class AppModel(val ctx: Context, val store: SaveStore, val engine: Engine, val a
     fun setSettings(f: (Settings) -> Settings) { store.update { it.copy(settings = f(it.settings)) }; applySettings() }
 
     /** Sends the saved settings to the engine, the controls and the sound. */
+    /** Asks the screen for its highest refresh rate, or for 60 Hz (set by the activity). */
+    var onRefreshRate: ((high: Boolean) -> Unit)? = null
+
     fun applySettings() {
         val s = save.settings
+        onRefreshRate?.invoke(s.highFps)
         engine.settings = s; controls.settings = s; haptics.enabled = s.haptics
         audio.synth.setVolumes(s.music.toFloat(), s.sfx.toFloat(), s.engine.toFloat())
     }

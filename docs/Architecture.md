@@ -137,8 +137,18 @@ kickers and diamonds their real size so they're as steep everywhere. Then give i
   `./gradlew :shots:run --args="cards:<id>"` (its vote card), then run the tests: `MatchTest`
   plays bot matches on every arena.
 
-**A skyway** is a `TrackDef` in `Tracks.ALL`: control points the road runs through, a width, a lap
-count, and optional boost strips, gaps and tunnels. Its size comes from its lap length.
+**A skyway** is a `TrackDef` in `Tracks.ALL`, laid out with a `Course` (`data/Course.kt`): you describe
+the road piece by piece (`straight(220.0)`, `left(180.0, 14.0)` for a hairpin, `right(45.0, 26.0)`)
+with climbs and drops, drop named marks along the way, and `close()` finds the turn, straight, turn
+back to the start. Marks place the boost strips, gaps, tunnels, width changes and blockades
+(`block`, `gate`, `chicane`, `tall = true` for ones you can't jump). Then run:
+
+- `TrackLayoutTest`: the road never meets itself at the same height, no corner folds the road, and
+  every blockade fits and leaves a way past. `-Pholotrace.trackdump=<folder>` writes the layouts
+  out as JSON for plotting.
+- `MatchTest`: bots finish every track without falling into gaps or hitting too many blockades.
+- `RaceDiagTest` with `-Pholotrace.racediag=<id>` (or `all`): wins and places per bike, lead
+  changes, crashes per lap and where they happen, slipstream use, and each bike's solo lap time.
 
 ## Sound
 

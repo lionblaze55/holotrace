@@ -44,8 +44,8 @@ class GapAt(val i0: Int, val n: Int)
 /** A tunnel covering stations [i0] until [i0] + [n]. */
 class TunnelAt(val i0: Int, val n: Int)
 
-/** A block on the road at station [i], centred [lat] metres from the middle, [w] metres wide. */
-class BlockAt(val i: Int, val lat: Double, val w: Double)
+/** A blockade on the road at station [i], centred [lat] metres from the middle, [w] metres wide; [tall] ones can't be jumped. */
+class BlockAt(val i: Int, val lat: Double, val w: Double, val tall: Boolean = false)
 
 /** A track ready to race on. */
 class Track(val def: TrackDef) {
@@ -64,8 +64,6 @@ class Track(val def: TrackDef) {
     val tunnels: List<TunnelAt>
     /** Stations where rows of race pickups sit. */
     val pickupRows: List<Int>
-    /** Stations with a wall of light right across the road. */
-    val walls: List<Int>
     /** Blocks on the road, and for each station the blocks within a few metres of it. */
     val blocks: List<BlockAt>
     val blockNear: Array<List<BlockAt>>
@@ -150,24 +148,16 @@ class Track(val def: TrackDef) {
         pads = padList
         tunnels = def.tunnels.map { TunnelAt(at(it.at), (it.len / step).roundToInt()) }
         pickupRows = listOf(0.15, 0.4, 0.65, 0.9).map { f -> var i = (f * n).toInt(); while (s[i].gap || s[i].noSpawn) i = (i + 1) % n; i }
-        // walls: moved along until they're clear of gaps and their ramps, pads, the start and each
-        // other, so there's room to see one coming and land after jumping it
-        val taken = ArrayList<Int>()
-        fun clear(i: Int): Boolean {
-            fun far(j: Int, m: Int) = minOf((i - j + n) % n, (j - i + n) % n) > m
-            if (!far(0, 30)) return false
-            for (k in -25..25) { val q = s[(i + k + n) % n]; if (q.gap || q.noSpawn) return false }
-            return pads.all { far(it.i, 20) } && pickupRows.all { far(it, 12) } && taken.all { far(it, 40) }
-        }
-        fun place(f: Double): Int { var i = at(f); var k = 0; while (!clear(i) && k++ < n) i = (i + 1) % n; taken += i; return i }
-        walls = def.walls.map { place(it) }
-        // blocks sit where they're put, unless that's near a gap or its ramp, on a pad, at the start or by a wall
+        // blocks sit where they're put, unless that's near a gap or its ramp, on a pad or at the start
         blocks = def.blocks.mapNotNull { b ->
             val i = (at(b.at) + (b.afterM / step).roundToInt()) % n
             fun far(j: Int, m: Int) = minOf((i - j + n) % n, (j - i + n) % n) > m
             // well clear of gaps: you need full speed for the ramp and somewhere to land
-            val ok = far(0, 20) && (-45..45).none { k -> s[(i + k + n) % n].let { it.gap || it.noSpawn } } && pads.all { far(it.i, 10) } && walls.all { far(it, 12) }
-            if (ok) BlockAt(i, b.off * s[i].hw, b.w) else null
+            val ok = far(0, 20) && (-45..45).none { k -> s[(i + k + n) % n].let { it.gap || it.noSpawn } } && pads.all { far(it.i, 10) }
+            // a blockade grows out of the rail on its side and reaches part way across
+            if (!ok) return@mapNotNull null
+            val hwi = s[i].hw; val w = b.reach * 2 * hwi
+            BlockAt(i, b.side * (hwi - w / 2), w, b.tall)
         }
         val near = Array(n) { ArrayList<BlockAt>() }
         for (b in blocks) for (k in -2..2) near[(b.i + k + n) % n] += b

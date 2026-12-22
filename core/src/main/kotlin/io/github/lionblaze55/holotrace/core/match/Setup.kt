@@ -66,7 +66,7 @@ data class Lobby(
     val votes: Boolean get() = mapPool.isNotEmpty() && format == 1
 
     /** The wake length riders really get, for showing in the lobby: races use a short tail. */
-    fun wakeShown(): Int = if (mode == LobbyMode.RACE) (trailLen * 0.05).coerceIn(8.0, 70.0).roundToInt() else trailLen
+    fun wakeShown(): Int = if (mode == LobbyMode.RACE) (trailLen * 0.02).coerceIn(4.0, 16.0).roundToInt() else trailLen
 
     /** Teams on or off. Turning them on puts everyone on the smaller side, in join order. */
     fun withTeams(on: Boolean): Lobby {

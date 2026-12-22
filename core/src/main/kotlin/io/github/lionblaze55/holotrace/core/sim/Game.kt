@@ -50,7 +50,7 @@ enum class Phase { INTRO, COUNTDOWN, PLAY, ROUND_END, MATCH_END }
  * @property map an arena id for [Mode.ARENA], a track id for [Mode.RACE].
  * @property seed for the random numbers that place pickups and respawns.
  * @property trail a preset wake length id (data/Cycles.kt TRAIL_LENGTHS).
- * @property trailLen a custom arena wake length in metres; overrides [trail]. Races use a twentieth of it.
+ * @property trailLen a custom arena wake length in metres; overrides [trail]. Races use a fiftieth of it, 4 to 16 m.
  * @property laps race laps; 0 uses the track's default.
  * @property speedMul the speed class multiplier.
  * @property target arena: rounds needed to win the match.
@@ -104,8 +104,9 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
     val timeLimit = cfg.timeLimit
 
     /**
-     * Wake length in metres. In a race the wake is a short tail: enough to block the rider right
-     * behind, gone before the pack comes round again.
+     * Wake length in metres. In a race the wake is a short tail, 6 m unless set otherwise: enough
+     * to catch a rider who cuts in too close, short enough that the one behind can sit in your
+     * slipstream just past its end (Physics.SLIP_NEAR).
      */
     val trailLen: Double = run {
         val tl = Rules.TRAIL_LENGTHS.firstOrNull { it.id == cfg.trail } ?: Rules.TRAIL_LENGTHS[1]
@@ -113,8 +114,8 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
         when {
             !race && custom != null -> custom
             !race -> tl.len
-            custom != null -> clamp(custom * 0.05, 8.0, 70.0)
-            else -> when (tl.id) { "short" -> 10.0; "long" -> 32.0; "endless" -> 70.0; else -> 18.0 }
+            custom != null -> clamp(custom * 0.02, 4.0, 16.0)
+            else -> when (tl.id) { "short" -> 4.0; "long" -> 10.0; "endless" -> 16.0; else -> 6.0 }
         }
     }
 
@@ -320,29 +321,24 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
      * (but clear of their short wake, or just beside it) pulls you along faster, so a leader can't
      * simply ride away from the pack.
      */
-    /** Races: [c] moved from station [from] this tick; did it ride into a wall across the road or a block? */
+    /** Races: [c] moved from station [from] this tick; did it ride into a blockade? */
     private fun crossGates(c: Cycle, from: Int) {
         val tr = track!!; val to = c.si
         val fwd = (to - from + tr.n) % tr.n
         if (fwd == 0 || fwd > tr.n / 2) return
         fun passed(i: Int) = (i - from + tr.n) % tr.n in 1..fwd
-        for (i in tr.walls) if (passed(i)) gateHit(c, i)
-        for (b in tr.blocks) if (passed(b.i) && abs(tr.lat(c.x, c.z, b.i) - b.lat) < b.w / 2 + 0.6) gateHit(c, b.i)
+        for (b in tr.blocks) if (passed(b.i) && abs(tr.lat(c.x, c.z, b.i) - b.lat) < b.w / 2 + 0.6) gateHit(c, b.i, b.tall)
     }
 
     /**
-     * [c] reached a wall at station [i]. Over it if high enough; heavy plating smashes through at
-     * a cost; an Aegis or Phase gets you through; otherwise you shatter.
+     * [c] reached a blockade ([tall] for one too high to jump) at station [i]. Over it if
+     * high enough; an Aegis or Phase gets you through; otherwise you shatter, whatever you ride.
      */
-    private fun gateHit(c: Cycle, i: Int) {
+    private fun gateHit(c: Cycle, i: Int, tall: Boolean = false) {
         if (!c.alive || c.phaseT > 0 || c.invulnT > 0) return
         val tr = track!!
-        if (c.y - tr.groundAt(i, 0.0, tr.lat(c.x, c.z, i)) > Physics.WALL_CLEAR) return
-        if (c.stats.armor >= Physics.BREAK_ARMOR) {
-            c.v *= 1 - Physics.BREAK_LOSS; c.invulnT = 0.3
-            emit(GameEvent.Collapse(c.id, c.x, c.z, 3.0, emptyList()))
-            return
-        }
+        val clear = if (tall) Physics.TALL_CLEAR else Physics.LOW_CLEAR
+        if (c.y - tr.groundAt(i, 0.0, tr.lat(c.x, c.z, i)) > clear) return
         onHit(c, "gate", ledge = false)
     }
 
@@ -363,6 +359,9 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
 
     // ------------------------------------------------------------------ movement and collisions
 
+    /** How quickly cycles roll to a stop between rounds and after the match, m/s per second. */
+    private val COAST_DECEL = 14.0
+
     private fun moveAll(dt: Double, coast: Boolean) {
         if (race) slipstreams()
         for (c in cycles) {
@@ -373,7 +372,10 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
             }
             c.px = c.x; c.pz = c.z; c.py = c.y; c.ph = c.h
             if (coast) { c.input.steer *= 0.3; c.input.boost = false; c.input.brake = false }
+            val v0 = c.v
             stepMotion(c, dt, race, this, bank, ground)
+            // between rounds and after the match, everyone rolls to a stop rather than riding on at cruising speed
+            if (coast) c.v = min(c.v, max(0.0, v0 - COAST_DECEL * dt))
             if (!race) underBridge(c)
             if (c.glanceT > 0) c.glanceT -= dt
             if (c.pushX != 0.0 || c.pushZ != 0.0) {
@@ -395,6 +397,11 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
                     c.vy = Physics.PAD_V; c.air = true; c.airT = 0.0; c.jumpT = 1.0; emit(GameEvent.Launch(c.id)); break
                 }
             }
+        }
+        if (coast && !race) {
+            // nothing shatters now, but walls and wakes still stop you: a coasting cycle that
+            // reaches one halts against it instead of rolling through the edge into the void
+            for (c in cycles) if (c.alive && checkHit(c) != null) { c.x = c.px; c.z = c.pz; c.y = c.py; c.v = 0.0 }
         }
         if (!coast) {
             for (i in cycles.indices) for (j in i + 1 until cycles.size) contact(cycles[i], cycles[j])
@@ -438,7 +445,7 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
     fun shatter(c: Cycle, by: String?) {
         c.alive = false; c.dissolve = true; c.deaths++; c.emitting = false
         var byName: String? = null
-        if (by != null && by != "wall" && by != "gate" && by != c.id) cycle(by)?.let { it.kills++; byName = it.name }
+        if (by != null && by != "wall" && by != "gate" && by != "rail" && by != c.id) cycle(by)?.let { it.kills++; byName = it.name }
         emit(GameEvent.Shatter(c.id, by, byName, c.x, c.z, c.y, c.h, c.v))
         if (race) c.respawnT = 1.6
         if (dm) c.respawnT = 2.4
@@ -494,8 +501,14 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
         if (abs(lat) > lim) {
             val sg = sign(lat); val over = abs(lat) - lim
             c.x -= s.nx * over * sg; c.z -= s.nz * over * sg
-            // steer back along the road and lose a little speed
+            // the rails work like an arena's walls: ride into one too steeply for your speed and
+            // you shatter (armor lets you take it more directly); shallower, you scrape along it,
+            // steered back along the road and a little slower
             val vn = cos(c.h) * s.nx + sin(c.h) * s.nz
+            if (vn * sg > 0 && !c.air && c.phaseT <= 0 && c.invulnT <= 0 &&
+                Math.asin((vn * sg).coerceIn(0.0, 1.0)) > Physics.glanceLimit(c.v / c.stats.vmax, c.stats.armor)) {
+                onHit(c, "rail", ledge = false); if (!c.alive) return
+            }
             if (vn * sg > 0) { c.h = s.h + wrapAng(c.h - s.h) * 0.35; c.v *= 0.94 }
             val kn = c.kx * s.nx + c.kz * s.nz
             if (kn * sg > 0) { c.kx -= s.nx * kn * 1.5; c.kz -= s.nz * kn * 1.5 }

@@ -301,6 +301,7 @@ class Engine(private val audio: AudioOut, private val haptics: Haptics, private 
                 when (e.by) {
                     "wall" -> feedLine("$nm hit the edge", null, col(c))
                     "gate" -> feedLine("$nm hit a wall", null, col(c))
+                    "rail" -> feedLine("$nm hit the rail", null, col(c))
                     e.id -> feedLine("$nm hit their own wake", null, col(c))
                     else -> feedLine("$nm shattered by", e.byName ?: "?", col(c))
                 }

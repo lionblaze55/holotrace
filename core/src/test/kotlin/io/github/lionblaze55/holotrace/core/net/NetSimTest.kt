@@ -72,13 +72,12 @@ class NetSimTest {
 
     /**
      * A plain player: in races it follows the road, keeps clear of blocks, brakes for tight bits
-     * and jumps walls; in arenas it steers wherever stays clear longest. It only uses [s] and [me],
+     * in arenas it steers wherever stays clear longest. It only uses [s] and [me],
      * which for a remote rider is exactly what their screen shows.
      */
     class Driver(val id: String, seed: Int) {
         private val rnd = Random(seed)
         val inp = Input()
-        private var lastWall = -1
         private var wander = 0.0
         /** Where on the track this player last was (its own idea, not the game's). */
         private var at = -1
@@ -116,11 +115,6 @@ class NetSimTest {
                 inp.boost = !inp.brake && tight < 0.02 && !blocksAhead
                 // never lift on the run-up to a gap: too slow and the ramp won't launch you
                 if ((0 until (70 / tr.step).toInt()).any { tr.s[(si + it) % tr.n].gap }) { inp.brake = false; inp.boost = true }
-                for (w in tr.walls) {
-                    val d = ((w - si + tr.n) % tr.n) * tr.step
-                    if (d in 7.0..13.0 && lastWall != w && !me.air) { inp.jump++; lastWall = w }
-                    if (d > 40) { if (lastWall == w) lastWall = -1 }
-                }
             } else {
                 val a = s.arena!!
                 // try a few steers and keep the one that stays clear longest (with a little wandering)

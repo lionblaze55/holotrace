@@ -69,27 +69,11 @@ object Physics {
      */
     fun cornerSpeed(st: Stats, curv: Double): Double = 1.15 * st.turn / (maxOf(abs(curv), 1e-4) + 0.35 * st.turn / st.ref)
 
-    /**
-     * Races: the share of full acceleration left at [r] of the speed you're heading for. Full pull
-     * from a standstill, a third of it at 80%, and a little at the very top.
-     */
-    fun accelCurve(r: Double): Double = maxOf(ACCEL_FLOOR, 1 - r * sqrt(r))
+    /** Races: how high your wheels must be over a low blockade to clear it. */
+    const val LOW_CLEAR = 1.2
 
-    /** The least acceleration left near top speed in a race (see [accelCurve]). */
-    const val ACCEL_FLOOR = 0.05
-
-    /**
-     * Races: armor this heavy smashes through another rider's wake instead of shattering, losing
-     * [BREAK_LOSS] of its speed.
-     */
-    const val BREAK_ARMOR = 7
-    const val BREAK_LOSS = 0.75
-
-    /** Races: how high your wheels must be over a wall of light across the road to clear it. */
-    const val WALL_CLEAR = 1.2
-
-    /** Races: the share of speed a landing costs, so acceleration counts after every jump. */
-    const val LAND_LOSS = 0.1
+    /** Races: a tall blockade's height, above anything a jump or a ramp reaches. */
+    const val TALL_CLEAR = 7.0
 
     /** How much faster a cycle right in another's slipstream goes. */
     const val SLIP = 0.12
@@ -98,7 +82,13 @@ object Physics {
     const val SLIP_RANGE = 30.0
 
     /**
-     * How deep [c] is in the slipstream of any of [all]: 1 right behind another rider, falling to 0
+     * Where a slipstream is strongest, in metres behind the rider: just past the end of a race
+     * wake at its usual length (6 m; see Game.trailLen), so you can sit right on someone's tail.
+     */
+    const val SLIP_NEAR = 8.0
+
+    /**
+     * How deep [c] is in the slipstream of any of [all]: 1 just behind another rider's wake, falling to 0
      * at [SLIP_RANGE] metres back or 4.5 metres to the side. Nothing in the air or across levels.
      * The simulation uses it for speed and the renderer for the slipstream bubble.
      */
@@ -110,8 +100,8 @@ object Physics {
             if (o === c || !o.alive || abs(o.y - c.y) > 3) continue
             val dx = o.x - c.x; val dz = o.z - c.z
             val ahead = dx * fx + dz * fz; val side = abs(dx * fz - dz * fx)
-            if (ahead < 4 || ahead > SLIP_RANGE || side > 4.5) continue
-            d = maxOf(d, 1 - (ahead - 4) / (SLIP_RANGE - 4))
+            if (ahead < SLIP_NEAR || ahead > SLIP_RANGE || side > 4.5) continue
+            d = maxOf(d, 1 - (ahead - SLIP_NEAR) / (SLIP_RANGE - SLIP_NEAR))
         }
         return d
     }
@@ -170,7 +160,8 @@ interface MotionHost {
  * off the button. The analog throttle covers the same range without the kick: 0 is cruising
  * speed, +1 top speed, -1 brake speed.
  *
- * @param race true on race tracks (higher cruising speed, faster boost, no climbing check).
+ * @param race true on race tracks: the road carries you up and down its hills, and slipstreams
+ *   pull. Speed, boost, acceleration and turning are exactly as in the arena.
  * @param host the match, for wake segments, events and items; null when predicting.
  * @param ground the floor height under the cycle.
  */
@@ -213,7 +204,7 @@ fun stepMotion(c: Cycle, dt: Double, race: Boolean, host: MotionHost?, bank: ((C
     if (inp.brake) tr *= 1.35
     c.h = wrapAng(c.h + c.steer * tr * (if (air) 0.35 else 1.0) * dt)
 
-    val cruise = if (race) 0.72 else 0.6
+    val cruise = 0.6
     val slow = 0.36
     val thr = clamp(inp.thr, -1.0, 1.0)
     var target = st.vmax * (if (thr >= 0) cruise + (1 - cruise) * thr else cruise + (cruise - slow) * thr)
@@ -221,17 +212,15 @@ fun stepMotion(c: Cycle, dt: Double, race: Boolean, host: MotionHost?, bank: ((C
     if (inp.brake && !air) target = st.vmax * slow
     else if (inp.boost) {
         target = st.vmax
-        if (c.boost > 0) { target = st.vmax * (if (race) 1.2 else 1.12); c.boost -= 34 * dt; c.boosting = true }
+        if (c.boost > 0) { target = st.vmax * 1.12; c.boost -= 34 * dt; c.boosting = true }
     }
-    if (!inp.boost || inp.brake) c.boost = min(st.boostCap, c.boost + (if (race) 7 else 9) * st.boostRefill * dt)
+    if (!inp.boost || inp.brake) c.boost = min(st.boostCap, c.boost + 9 * st.boostRefill * dt)
     if (c.surgeT > 0) { target *= 1.18; c.surgeT -= dt }
     // a slipstream pulls you along (races only; see Game.slipstreams)
     if (race && c.draft > 0) target *= 1 + Physics.SLIP * c.draft
     target *= 1 - 0.1 * abs(c.steer) * sf
     if (!air) {
-        // in a race the pull fades as you near the speed you're after, so the last of a top speed
-        // takes a long straight to reach, and quick acceleration wins back more after every corner
-        val acc = if (target <= c.v) st.accel * 1.5 else if (race) st.accel * Physics.accelCurve(c.v / target) else st.accel
+        val acc = if (target <= c.v) st.accel * 1.5 else st.accel
         c.v += clamp(target - c.v, -acc * dt, acc * dt)
     }
     val kd = exp(-4.5 * dt); c.kx *= kd; c.kz *= kd
@@ -259,7 +248,7 @@ fun stepMotion(c: Cycle, dt: Double, race: Boolean, host: MotionHost?, bank: ((C
             else {
                 if (s.isNaN() && g - c.y > (if (race) 2.2 else 0.95)) c.ledge = true
                 c.y = g; c.air = false; c.vy = 0.0; c.gvy = 0.0
-                if (c.airT > 0.2) { host?.emit(GameEvent.Land(c.id)); if (race) c.v *= 1 - Physics.LAND_LOSS }
+                if (c.airT > 0.2) { host?.emit(GameEvent.Land(c.id)) }
             }
         }
     } else {

@@ -55,6 +55,7 @@ class Venue(val isArena: Boolean, val parts: List<Part>, val glows: FloatArray, 
 
 /** Builds venues. */
 object VenueBuilder {
+
     /** Sides on a pillar: enough that its faces sit within a few centimetres of the circle the game collides with. */
     private const val PILLAR_SIDES = 24
 
@@ -268,11 +269,6 @@ object VenueBuilder {
 
         // rails: walls of light along both edges, carried across the gaps
         val rails = UvBatch()
-        // walls right across the road: jump them or shatter
-        for (i in t.walls) {
-            val a = edge(S[i], 1); val b = edge(S[i], -1); val l = hypot(b[0] - a[0], b[2] - a[2])
-            rails.quad(a, b, v(b[0], b[1] + 1.6f, b[2]), v(a[0], a[1] + 1.6f, a[2]), floatArrayOf(0f, 0f), floatArrayOf(l, 0f), floatArrayOf(l, 1f), floatArrayOf(0f, 1f))
-        }
         for (side in intArrayOf(1, -1)) {
             var acc = 0f
             for (i in 0 until N) {
@@ -296,12 +292,64 @@ object VenueBuilder {
         }
 
         // blocks on the road: dark slabs edged in orange light
+        // blocks: spurs of the rail reaching into the road: a dark solid lined with glowing rails along
+        // every edge, with a kerb round the foot like the bends have. Collision is a line across the
+        // road at the block's station, from its tip out to the edge; the spur is 1.4 m thick at the
+        // tip and flares to 4 m where it meets the rail, so it reads as part of the barrier.
+        val rail = 0.16f; val glow = CYAN * EDGE_GLOW
         for (b in t.blocks) {
-            val q = S[b.i]; val x = q.x + q.nx * b.lat; val z = q.z + q.nz * b.lat; val y = q.y + b.lat * q.bank
-            val placed = at(Prims.box(1.4f, 1.6f, b.w.toFloat()).translate(0f, 0.8f, 0f), x.toFloat(), y.toFloat(), z.toFloat(), ry = (-q.h).toFloat())
-            k.lit().add(placed, Col.hex(0x0e1c36), ORANGE * 0.35f)
-            k.lines.addPositions(edges(placed), ORANGE * 1.4f)
-            k.glow(x.toFloat(), y.toFloat() + 1.6f, z.toFloat(), b.w.toFloat() * 0.8f, ORANGE, 0.25f)
+            // a tall one stands well above anything a jump reaches
+            val spurH = if (b.tall) 7.5f else 2.2f
+            val q = S[b.i]; val side = if (b.lat >= 0) 1 else -1
+            val tip = b.lat - side * b.w / 2; val root = side * q.hw
+            fun p(a: Double, l: Double) = v(q.x + q.tx * a + q.nx * l, q.y + l * q.bank, q.z + q.tz * a + q.nz * l)
+            fun up(p0: FloatArray, h: Float) = v(p0[0], p0[1] + h, p0[2])
+            // the outline in plan, going round from the rail on the near side to the rail on the far side
+            val path = listOf(p(-2.0, root), p(-0.7, tip), p(0.7, tip), p(2.0, root))
+            // the solid: three faces and a top, both sides wound so none is culled
+            val cv = FloatList()
+            fun quad(a: FloatArray, b2: FloatArray, c: FloatArray, d: FloatArray) { for (p3 in listOf(a, b2, c, a, c, d, a, c, b2, a, d, c)) cv.addP(p3) }
+            for (e in 0 until path.size - 1) quad(path[e], path[e + 1], up(path[e + 1], spurH), up(path[e], spurH))
+            quad(up(path[0], spurH), up(path[1], spurH), up(path[2], spurH), up(path[3], spurH))
+            k.lit().add(Geo.flat(cv.toArray()), Col.hex(0x060d1a))
+            // glowing rails: along the foot, along the top, and up every corner. Each sits
+            // a few centimetres proud of its face so the dark solid never hides it.
+            val mx = path.sumOf { it[0].toDouble() }.toFloat() / 4; val mz = path.sumOf { it[2].toDouble() }.toFloat() / 4
+            for (e in 0 until path.size - 1) {
+                val a0 = path[e]; val c0 = path[e + 1]
+                val dx = c0[0] - a0[0]; val dz = c0[2] - a0[2]; val l = hypot(dx, dz)
+                var ox = dz / l; var oz = -dx / l
+                if (ox * ((a0[0] + c0[0]) / 2 - mx) + oz * ((a0[2] + c0[2]) / 2 - mz) < 0) { ox = -ox; oz = -oz }
+                fun out(p0: FloatArray) = v(p0[0] + ox * 0.03f, p0[1], p0[2] + oz * 0.03f)
+                val a = out(a0); val c = out(c0)
+                for ((p0, p1) in listOf(a to c, c to a)) {
+                    band(k, up(p0, 0.24f), up(p1, 0.24f), 0.22f, glow)
+                    band(k, up(p0, spurH), up(p1, spurH), rail, glow)
+                }
+                // a strip up each end of this face
+                val ux = dx / l * rail; val uz = dz / l * rail
+                for ((p0, sx, sz) in listOf(Triple(a, ux, uz), Triple(c, -ux, -uz))) {
+                    val p1 = v(p0[0] + sx, p0[1], p0[2] + sz)
+                    band(k, up(p0, spurH), up(p1, spurH), spurH, glow); band(k, up(p1, spurH), up(p0, spurH), spurH, glow)
+                }
+            }
+            // the top's edges, seen from above (the far camera and the jumps)
+            for (e in 0 until path.size - 1) strip(k, up(path[e], spurH - 0.04f), up(path[e + 1], spurH - 0.04f), rail * 1.5f, glow)  // lies on the top, lifted by strip()
+            // kerb: orange and white along the foot, just outside the spur
+            val white = Col.hex(0xeef6ff)
+            for (k2 in 0 until path.size - 1) {
+                val a0 = path[k2]; val a1 = path[k2 + 1]
+                val dx = a1[0] - a0[0]; val dz = a1[2] - a0[2]; val l = hypot(dx, dz); val n = maxOf(1, (l / 1.6f).toInt())
+                var ox = dz / l; var oz = -dx / l
+                val midx = (a0[0] + a1[0]) / 2 - mx; val midz = (a0[2] + a1[2]) / 2 - mz
+                if (ox * midx + oz * midz < 0f) { ox = -ox; oz = -oz }
+                for (j in 0 until n) {
+                    val f0 = j / n.toFloat(); val f1 = (j + 1) / n.toFloat()
+                    val s0 = v(a0[0] + dx * f0, a0[1] + (a1[1] - a0[1]) * f0 + 0.04f, a0[2] + dz * f0); val s1 = v(a0[0] + dx * f1, a0[1] + (a1[1] - a0[1]) * f1 + 0.04f, a0[2] + dz * f1)
+                    val t0 = v(s0[0] + ox * 1.2f, s0[1], s0[2] + oz * 1.2f); val t1 = v(s1[0] + ox * 1.2f, s1[1], s1[2] + oz * 1.2f)
+                    k.flat().addPositions(floatArrayOf(*s0, *t0, *t1, *s0, *t1, *s1, *s0, *t1, *t0, *s0, *s1, *t1), if (j % 2 == 0) ORANGE else white)
+                }
+            }
         }
 
         // pads: boost strips and jump ramps

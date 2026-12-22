@@ -127,6 +127,7 @@ fun SettingsScreen(app: AppModel) {
             LabeledSwitch("Pickups in campaign events", s.campPickups) { v -> app.setSettings { it.copy(campPickups = v) } }
             LabeledSwitch("Vibration", s.haptics) { v -> app.setSettings { it.copy(haptics = v) } }
             LabeledSwitch("Name tags over riders", s.nameTags) { v -> app.setSettings { it.copy(nameTags = v) } }
+            LabeledSwitch("High refresh rate", s.highFps, "Run at your screen's top refresh rate (90, 120 or 144 Hz) if it has one. Smoother, but uses more battery") { v -> app.setSettings { it.copy(highFps = v) } }
             LabeledSwitch("Show frame rate", s.showFps) { v -> app.setSettings { it.copy(showFps = v) } }
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Box(Modifier.weight(1f)) { LabeledSlider("Music", s.music.toFloat(), 0f..1f, "${(s.music * 100).toInt()}%") { v -> app.setSettings { it.copy(music = v.toDouble()) } } }

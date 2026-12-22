@@ -13,6 +13,11 @@ Controls are covered in [Controls](Controls.md). This page is about the rest of 
 Whatever you pick, Holotrace keeps the frame rate steady by lowering the resolution a little when
 the phone falls behind, and raising it again when there's room. You'll rarely notice it happen.
 
+**High refresh rate** (on by default) runs the game at your screen's top refresh rate, such as 90,
+120 or 144 Hz, where it has one. Many phones keep apps at 60 Hz unless they ask. Turn it off to
+save battery; the game then runs at 60. Riding feels the same either way: the game works in fixed
+steps of 1/60 s and draws smoothly in between them, so it also stays correct if a phone can't keep up.
+
 **Show frame rate** puts the frames per second and the current resolution in the corner. Use it to
 compare settings on your phone.
 

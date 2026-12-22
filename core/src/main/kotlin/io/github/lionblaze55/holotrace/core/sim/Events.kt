@@ -22,7 +22,8 @@ sealed interface GameEvent {
     data class TimeLeft(val secondsLeft: Int) : GameEvent
     /**
      * Cycle [id] shattered. [by] is the id of the rider whose wake or ram did it, "wall" for the
-     * deck edge, an obstacle or a gap, "gate" for a wall across a race track, or its own id. [byName]
+     * deck edge, an obstacle or a gap, "gate" for a wall or blockade across a race track, "rail" for
+     * riding into a race track's edge too steeply, or its own id. [byName]
      * is that rider's name.
      */
     data class Shatter(val id: String, val by: String?, val byName: String?, val x: Double, val z: Double, val y: Double, val h: Double, val v: Double) : GameEvent

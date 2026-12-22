@@ -310,8 +310,6 @@ internal fun Game.rayHit(c: Cycle, ex: Double, ez: Double): Pair<Hit, Double>? {
  * you shatter. Armor never absorbs a hit; it makes glancing more forgiving instead.
  */
 internal fun Game.onHit(c: Cycle, by: String, ledge: Boolean, at: Hit? = null) {
-    // races: heavy plating smashes through a rival's wake, at a cost
-    if (race && at != null && by != "wall" && by != c.id && c.stats.armor >= Physics.BREAK_ARMOR) { breakThrough(c, at); return }
     if (c.shield) {
         c.shield = false; emit(GameEvent.ShieldHit(c.id))
         c.phaseT = 0.7
@@ -320,24 +318,6 @@ internal fun Game.onHit(c: Cycle, by: String, ledge: Boolean, at: Hit? = null) {
         return
     }
     shatter(c, by)
-}
-
-/**
- * Cycle [c] smashes through the wake it hit at [h]: the wake within a few metres shatters, [c]
- * loses some speed and can't be hit again for a moment.
- */
-internal fun Game.breakThrough(c: Cycle, h: Hit) {
-    val r = 4.0; val removed = ArrayList<Pair<String, Int>>()
-    grid.query(h.px - r, h.pz - r, h.px + r, h.pz + r) { s ->
-        if (s.owner != c.id) {
-            val mx = (s.ax + s.bx) / 2; val mz = (s.az + s.bz) / 2
-            if ((mx - h.px) * (mx - h.px) + (mz - h.pz) * (mz - h.pz) < r * r) { s.dead = true; removed += s.owner to s.n }
-        }
-        false
-    }
-    for (o in cycles) if (o.segs.any { s -> s.dead }) { o.segs.removeAll { s -> s.dead }; o.trailTotal = o.segs.sumOf { s -> s.len } }
-    c.v *= 1 - Physics.BREAK_LOSS; c.invulnT = maxOf(c.invulnT, 0.3)
-    emit(GameEvent.Collapse(c.id, h.px, h.pz, r, removed))
 }
 
 /**

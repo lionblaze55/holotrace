@@ -1,5 +1,24 @@
 # Changelog
 
+## 2.9.0
+
+- **Every race track rebuilt.** Twistier and harder: tight 14 m hairpins where the road narrows,
+  switchback stacks, S-bends, a figure of eight that bridges over itself and a helix on Updraft.
+- **Blockades instead of brick walls.** The faint walls across the road are gone. Blockades grow
+  out of the rails part way across the road, drawn as dark solids with glowing edges and a kerb.
+  Low ones can be jumped; new tall ones can't, so you have to ride round them.
+- **Races ride like the arena.** Same speed, boost and acceleration as the arena, and the Bastion
+  no longer smashes through wakes and blocks. The rails work like arena walls: scrape along at a
+  shallow angle, crash if you hit them too steeply. Armor lets you take steeper hits, so heavy
+  cycles survive more bumps.
+- **Shorter race wakes, real slipstreaming.** Race wakes are 6 m long by default (were 18 m), and
+  the slipstream is strongest just past the end of one, so you can sit on someone's tail.
+- **High refresh rate.** On screens that go above 60 Hz the game now runs at the screen's top rate
+  (90, 120, 144 Hz...). Turn it off in Settings to save battery.
+- **Fix:** after a round or match ended, riders kept going and rode out through the arena edge.
+  They now roll to a stop, and halt against walls instead of passing through them.
+- Known: the Glaive is still the race favourite; balance is next.
+
 ## 2.8.3
 
 - **Tilt steering the right way round.** Tilt was backwards on most phones, so you had to turn on

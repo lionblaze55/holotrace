@@ -5,10 +5,6 @@
 package io.github.lionblaze55.holotrace.core.data
 
 import io.github.lionblaze55.holotrace.core.util.P3
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.roundToInt
-import kotlin.math.sin
 
 /** A strip on the road: [kind] "boost" speeds you up, "jump" launches you. [at] is 0..1 round the lap, [off] metres sideways. */
 data class TrackPad(val at: Double, val off: Double, val kind: String)
@@ -20,11 +16,11 @@ data class TrackGap(val at: Double, val len: Double)
 data class TrackTunnel(val at: Double, val len: Double)
 
 /**
- * A block of light on the road at [at] (0..1 round the lap) plus [afterM] metres, centred [off] of
- * the way from the middle to an edge (-1..1), [w] metres wide. Ride round it, jump it, or (heavy
- * plating) smash it.
+ * A blockade at [at] (0..1 round the lap) plus [afterM] metres: it grows out of the rail on [side]
+ * (1 the left, -1 the right) and reaches [reach] of the way across the road. Ride round it or jump
+ * it; a [tall] one is too high to jump, so you have to ride round.
  */
-data class TrackBlock(val at: Double, val off: Double, val w: Double, val afterM: Double = 0.0)
+data class TrackBlock(val at: Double, val side: Int, val reach: Double, val afterM: Double = 0.0, val tall: Boolean = false)
 
 /**
  * A race track definition.
@@ -38,100 +34,154 @@ data class TrackDef(
     val id: String, val name: String, val desc: String, val width: Double, val laps: Int,
     val pts: List<P3>, val pads: List<TrackPad> = emptyList(), val widths: List<Pair<Double, Double>> = emptyList(),
     val gaps: List<TrackGap> = emptyList(), val tunnels: List<TrackTunnel> = emptyList(),
-    /** Walls of light right across the road at these positions (0..1): jump them or shatter. */
-    val walls: List<Double> = emptyList(),
     /** Blocks on the road to weave round (see [Tracks.slalom] and [Tracks.gate]). */
     val blocks: List<TrackBlock> = emptyList(),
 )
 
 /** The track list. */
 object Tracks {
-    private fun pts(vararg v: Int): List<P3> = v.toList().chunked(3).map { P3(it[0].toDouble(), it[1].toDouble(), it[2].toDouble()) }
-    private fun r1(v: Double) = (v * 10).roundToInt() / 10.0
+    /** Width multipliers at points round the lap: the road narrows and widens smoothly between them. */
+    private fun w(vararg v: Pair<Double, Double>) = v.map { (((it.first % 1) + 1) % 1) to it.second }
 
-    /** A road that spirals up two turns of a tower. */
-    private fun spiral() = (0..16).map { k -> val t = k / 16.0 * PI * 4 - PI / 2; val r = 170 - 80.0 * k / 16; P3(Math.round(r * cos(t)).toDouble(), Math.round(r * sin(t)).toDouble(), r1(30.0 * k / 16)) }
+    /** A blockade from the left rail (side 1) or the right (-1) at [at], reaching [reach] of the way across. */
+    private fun block(at: Double, side: Int, reach: Double = 0.5, tall: Boolean = false, afterM: Double = 0.0) = TrackBlock(at, side, reach, afterM, tall)
 
-    /** A figure of eight that bridges over itself. */
-    private fun eight() = (0 until 16).map { k -> val t = PI / 2 + k / 16.0 * PI * 2; P3(Math.round(250 * sin(t)).toDouble(), Math.round(150 * sin(2 * t)).toDouble(), r1(6 + 6 * cos(t))) }
-
-    /** Three outer lobes, each with a tighter turn the other way between them. */
-    private fun trefoil() = (0 until 24).map { k -> val t = k / 24.0 * PI * 2 - PI / 2; val r = 232 + 68 * cos(3 * t + PI / 2); P3(Math.round(r * cos(t)).toDouble(), Math.round(r * sin(t)).toDouble(), r1(8 + 8 * sin(2 * t))) }
-
-    private fun w(vararg v: Double) = v.toList().chunked(2).map { it[0] to it[1] }
-
-    /** [n] blocks from [at], [gap] of the lap apart (about 40 m works), alternating sides: weave through. */
-    fun slalom(at: Double, n: Int, gap: Double, w: Double = 9.0) = (0 until n).map { TrackBlock(at + it * gap, if (it % 2 == 0) 0.45 else -0.45, w) }
+    /** Two low blockades facing each other at [at], leaving a gap down the middle. */
+    fun gate(at: Double, reach: Double = 0.3) = listOf(block(at, 1, reach), block(at, -1, reach))
 
     /**
-     * A chicane: three long blocks [gapM] metres apart, from the left edge, the right, then the
-     * left again, leaving a lane down one side each time. Too tight to take flat out: brake for
-     * it, or swipe through.
+     * A chicane: [n] blockades [gapM] metres apart, from alternate sides starting with [first],
+     * each reaching just past the middle, so you weave from one lane to the other. [tall] ones
+     * can't be jumped.
      */
-    fun chicane(at: Double, gapM: Double = 26.0) = (0 until 3).map { TrackBlock(at, if (it % 2 == 0) 0.5 else -0.5, 12.0, it * gapM) }
-
-    /** Two blocks at [at] leaving a gap in the middle (or off to one side with [shift]). */
-    fun gate(at: Double, shift: Double = 0.0) = listOf(TrackBlock(at, -0.66 + shift, 6.0), TrackBlock(at, 0.66 + shift, 6.0))
+    fun chicane(at: Double, n: Int = 3, gapM: Double = 40.0, tall: Boolean = false, first: Int = 1, reach: Double = 0.56) =
+        (0 until n).map { block(at, if (it % 2 == 0) first else -first, reach, tall, it * gapM) }
 
     /** Every track. Sunfall Loop is the default. */
-    val ALL: List<TrackDef> = listOf(
-        TrackDef("sunfall", "Sunfall Loop", "A sweeping banked loop over the cloud sea, with one S-bend down the back. Learn it here.", 24.0, 3,
-            pts(0, -160, 0, 120, -150, 6, 210, -80, 14, 228, 30, 10, 185, 130, 4, 75, 182, 0, -55, 132, -4, -180, 166, 0, -244, 60, 8, -216, -72, 12, -120, -150, 4),
-            listOf(TrackPad(0.12, -5.0, "boost"), TrackPad(0.55, 5.0, "boost"), TrackPad(0.8, 0.0, "jump")),
-            w(0.0, 1.1, 0.3, 0.9, 0.5, 1.15, 0.8, 0.9), tunnels = listOf(TrackTunnel(0.38, 90.0)),
-            walls = listOf(0.5),
-            blocks = gate(0.62)),
-        TrackDef("switchback", "Cirrus Switchback", "Tight hairpins that punish greed, and one hole in the road.", 22.0, 3,
-            pts(0, -170, 0, 140, -170, 4, 200, -110, 10, 140, -50, 16, 40, -40, 18, 20, 20, 14, 110, 60, 8, 200, 90, 4, 190, 170, 0, 60, 190, -2, -80, 180, 2, -120, 100, 8, -60, 40, 12, -110, -20, 10, -200, -40, 6, -210, -130, 2, -120, -175, 0),
-            listOf(TrackPad(0.05, 0.0, "boost"), TrackPad(0.47, -4.0, "boost"), TrackPad(0.9, 0.0, "boost")),
-            w(0.0, 1.15, 0.2, 0.92, 0.6, 1.1, 0.75, 0.92), listOf(TrackGap(0.655, 16.0)), listOf(TrackTunnel(0.3, 70.0)),
-            walls = listOf(0.82)),
-        TrackDef("glasswater", "Glasswater Run", "Long fast straights, a cut back through the middle, a tunnel and two flying gaps.", 26.0, 3,
-            pts(0, -220, 0, 160, -220, 0, 300, -180, 10, 345, -60, 24, 300, 60, 30, 185, 95, 24, 110, 10, 18, 10, -40, 12, -80, 30, 8, -70, 140, 6, -160, 225, 0, -300, 195, -6, -345, 60, 0, -300, -80, 6, -180, -200, 2),
-            listOf(TrackPad(0.08, 0.0, "boost"), TrackPad(0.6, -6.0, "boost"), TrackPad(0.62, 6.0, "boost")),
-            w(0.0, 1.1, 0.25, 0.85, 0.45, 1.1, 0.7, 0.9), listOf(TrackGap(0.11, 20.0), TrackGap(0.87, 18.0)), listOf(TrackTunnel(0.6, 110.0)),
-            walls = listOf(0.5),
-            blocks = slalom(0.03, 4, 0.02) + gate(0.22) + slalom(0.4, 6, 0.02) + gate(0.68, -0.2) + slalom(0.8, 3, 0.02) + chicane(0.13) + chicane(0.58)),
-        TrackDef("ember", "Ember Coil", "A technical knot of esses and climbs.", 21.0, 3,
-            pts(0, -150, 0, 100, -160, 6, 170, -110, 14, 150, -40, 20, 80, -20, 22, 60, 50, 18, 130, 100, 12, 110, 170, 6, 20, 180, 2, -50, 130, 4, -30, 60, 8, -100, 20, 12, -170, 60, 10, -200, -20, 6, -160, -100, 2, -80, -150, 0),
-            listOf(TrackPad(0.18, 0.0, "boost"), TrackPad(0.5, 0.0, "jump"), TrackPad(0.78, -3.0, "boost")),
-            w(0.0, 1.15, 0.3, 0.9, 0.55, 1.05, 0.8, 0.9), tunnels = listOf(TrackTunnel(0.62, 60.0), TrackTunnel(0.9, 60.0)),
-            walls = listOf(0.92),
-            blocks = gate(0.08) + slalom(0.34, 4, 0.03) + gate(0.72, 0.25)),
-        TrackDef("lattice", "Lattice Eight", "A figure of eight. The bridge crosses right over the road you were just on.", 23.0, 3, eight(),
-            listOf(TrackPad(0.02, 0.0, "boost"), TrackPad(0.36, 4.0, "boost"), TrackPad(0.52, 0.0, "boost"), TrackPad(0.86, -4.0, "boost")),
-            w(0.0, 1.1, 0.25, 0.95, 0.5, 1.1, 0.75, 0.95), listOf(TrackGap(0.62, 16.0)), listOf(TrackTunnel(0.12, 70.0)),
-            walls = listOf(0.45)),
-        TrackDef("updraft", "Updraft", "Two tightening turns up the spire, a bridge out over the coils, then a weaving run back down.", 22.0, 2,
-            spiral() + pts(150, -100, 30, 300, -60, 28, 400, 40, 24, 385, 180, 18, 255, 285, 13, 95, 235, 9, -70, 335, 6, -235, 265, 3, -345, 150, 1, -308, 10, 0, -326, -120, 0, -200, -200, 0),
-            listOf(TrackPad(0.03, 0.0, "boost"), TrackPad(0.5, 0.0, "boost"), TrackPad(0.86, 5.0, "boost"), TrackPad(0.88, -5.0, "boost")),
-            w(0.0, 1.1, 0.3, 0.9, 0.55, 1.1, 0.8, 1.0), listOf(TrackGap(0.74, 18.0)), listOf(TrackTunnel(0.6, 80.0)),
-            walls = listOf(0.25, 0.7),
-            blocks = chicane(0.8)),
-        TrackDef("breaker", "Breaker", "Flat out. Three holes in the road and nowhere to lift.", 25.0, 3,
-            pts(0, -200, 0, 200, -200, 0, 330, -120, 6, 340, 40, 10, 240, 120, 6, 120, 80, 2, 20, 140, 0, -80, 220, 4, -240, 230, 10, -340, 130, 12, -330, -20, 8, -230, -90, 4, -150, -170, 0),
-            listOf(TrackPad(0.04, 0.0, "boost"), TrackPad(0.3, 5.0, "boost"), TrackPad(0.58, -5.0, "boost"), TrackPad(0.82, 0.0, "boost")),
-            w(0.0, 1.1, 0.2, 0.9, 0.45, 1.1, 0.7, 0.88, 0.9, 1.05), listOf(TrackGap(0.1, 18.0), TrackGap(0.49, 16.0), TrackGap(0.72, 20.0)), listOf(TrackTunnel(0.2, 80.0)),
-            walls = listOf(0.9),
-            blocks = slalom(0.18, 5, 0.022) + gate(0.42) + slalom(0.52, 4, 0.022) + gate(0.66, 0.2) + gate(0.8, -0.2) + chicane(0.3) + chicane(0.92)),
-        TrackDef("meridian", "Meridian", "The championship skyway. Everything at once.", 23.0, 3,
-            pts(0, -240, 0, 180, -250, 8, 320, -190, 18, 360, -60, 26, 280, 20, 30, 200, -20, 24, 130, 40, 16, 190, 130, 10, 300, 170, 6, 260, 260, 2, 100, 280, 0, -60, 250, 4, -140, 160, 12, -260, 200, 8, -350, 110, 2, -330, -40, 6, -230, -90, 12, -170, -180, 6, -90, -240, 2),
-            listOf(TrackPad(0.06, 0.0, "boost"), TrackPad(0.44, 5.0, "boost"), TrackPad(0.63, -5.0, "boost"), TrackPad(0.93, 0.0, "boost")),
-            w(0.0, 1.12, 0.15, 0.9, 0.4, 1.1, 0.6, 0.88, 0.85, 1.05), listOf(TrackGap(0.205, 18.0), TrackGap(0.805, 18.0)), listOf(TrackTunnel(0.3, 90.0), TrackTunnel(0.68, 70.0)),
-            walls = listOf(0.36, 0.7),
-            blocks = slalom(0.07, 3, 0.017) + gate(0.26) + slalom(0.42, 4, 0.017) + gate(0.56, 0.25) + slalom(0.74, 4, 0.017) + gate(0.95) + chicane(0.34)),
-        TrackDef("serpent", "Serpentine", "Four long rows joined by sweeping switchbacks. Left, right, left, right, all the way down.", 23.0, 2,
-            pts(0, -260, 0, 150, -262, 2, 262, -200, 6, 255, -105, 10, 150, -55, 12, 40, -92, 12, -70, -42, 12, -185, -62, 10, -250, 25, 8, -170, 105, 6, -40, 82, 5, 80, 128, 4, 195, 122, 2,
-                262, 205, 0, 180, 292, 0, -40, 302, 2, -240, 285, 4, -348, 195, 6, -362, 40, 6, -345, -120, 4, -262, -232, 2, -120, -265, 0),
-            listOf(TrackPad(0.03, 0.0, "boost"), TrackPad(0.34, 0.0, "boost"), TrackPad(0.63, 0.0, "boost"), TrackPad(0.86, 0.0, "boost")),
-            w(0.0, 1.1, 0.2, 0.92, 0.5, 1.08, 0.75, 0.92), tunnels = listOf(TrackTunnel(0.8, 80.0)),
-            walls = listOf(0.4, 0.9),
-            blocks = gate(0.3) + gate(0.65, 0.2) + chicane(0.12) + chicane(0.85)),
-        TrackDef("trefoil", "Trefoil", "Three fast outer sweepers with a tighter turn the other way between each.", 23.0, 3, trefoil(),
-            listOf(TrackPad(0.02, 0.0, "boost"), TrackPad(0.35, 0.0, "boost"), TrackPad(0.68, 0.0, "boost")),
-            w(0.0, 1.12, 0.17, 0.9, 0.33, 1.12, 0.5, 0.9, 0.67, 1.12, 0.83, 0.9), listOf(TrackGap(0.335, 16.0)), listOf(TrackTunnel(0.66, 70.0)),
-            walls = listOf(0.65)),
-    )
+    val ALL: List<TrackDef> = listOf(sunfall(), switchback(), glasswater(), ember(), lattice(), updraft(), breaker(), meridian(), serpent(), trefoil())
+
+    /** The learner: broad sweepers, an S-bend and one pair of hairpins to brake for. */
+    private fun sunfall(): TrackDef {
+        val c = Course(-150.0, -170.0).straight(260.0).mark("gate").left(90.0, 48.0, 4.0).straight(100.0, 4.0).left(55.0, 36.0).mark("s").right(55.0, 36.0)
+            .straight(70.0).left(90.0, 40.0, 4.0).mark("tun").straight(130.0).mark("hp").left(180.0, 14.0).mark("hpx").straight(110.0).right(180.0, 14.0, -4.0)
+            .mark("back").straight(190.0, -4.0).left(90.0, 40.0, -4.0).close(40.0)
+        return TrackDef("sunfall", "Sunfall Loop", "Broad sweepers over the cloud sea, an S-bend and one pair of hairpins to brake for. Learn it here.", 24.0, 3, c.pts,
+            listOf(TrackPad(c.at("gate", -150.0), -5.0, "boost"), TrackPad(c.at("tun", 40.0), 5.0, "boost")),
+            w(c.at("hp", -110.0) to 1.0, c.at("hp", -50.0) to 0.62, c.at("back", 30.0) to 0.62, c.at("back", 90.0) to 1.0),
+            tunnels = listOf(TrackTunnel(c.at("tun"), 90.0)),
+            blocks = gate(c.at("gate", -40.0)) + chicane(c.at("hpx", 30.0), n = 2, gapM = 40.0, first = -1))
+    }
+
+    /** Three hairpins stacked up the hill punish greed; then a hole in the road on the way down. */
+    private fun switchback(): TrackDef {
+        val c = Course(-100.0, -190.0).straight(220.0, 2.0).mark("h1").left(180.0, 14.0, 2.0).straight(200.0, 4.0).mark("h2").right(180.0, 14.0, 2.0)
+            .straight(200.0, 4.0).mark("h3").left(180.0, 14.0, 2.0).mark("top").straight(150.0, -2.0).mark("gap").straight(120.0, -8.0)
+            .left(90.0, 30.0, -4.0).straight(30.0, -2.0).close(30.0)
+        return TrackDef("switchback", "Cirrus Switchback", "Three hairpins stacked up the hill punish greed. Then a hole in the road on the way down.", 22.0, 3, c.pts,
+            listOf(TrackPad(c.at("h1", -170.0), 0.0, "boost")),
+            w(c.at("h1", -30.0) to 1.0, c.at("h1") to 0.62, c.at("top", 30.0) to 0.62, c.at("top", 80.0) to 1.0),
+            listOf(TrackGap(c.at("gap", 10.0), 16.0)), listOf(TrackTunnel(c.at("h1", 70.0), 80.0)),
+            blocks = listOf(block(c.at("h2", -100.0), -1, 0.5, tall = true), block(c.at("h3", -100.0), 1, 0.5, tall = true)))
+    }
+
+    /** Long fast straights and two flying gaps, cut up by chicanes and a stadium pair of hairpins. */
+    private fun glasswater(): TrackDef {
+        val c = Course(-100.0, -230.0).straight(330.0).mark("ch1").left(90.0, 60.0).straight(240.0).mark("g1").left(90.0, 30.0, 4.0).straight(300.0, 8.0)
+            .mark("hp").left(180.0, 14.0).straight(140.0).right(180.0, 14.0).mark("hpx").straight(230.0).left(90.0, 40.0, -6.0).mark("g2").straight(120.0, -6.0)
+            .close(40.0)
+        return TrackDef("glasswater", "Glasswater Run", "Long fast straights and two flying gaps, cut up by chicanes and a stadium pair of hairpins.", 26.0, 3, c.pts,
+            listOf(TrackPad(c.at("ch1", -30.0), 0.0, "boost"), TrackPad(c.at("hp", -40.0), -6.0, "boost"), TrackPad(c.at("hpx", 40.0), 6.0, "boost")),
+            w(c.at("hp", -200.0) to 1.0, c.at("hp", -155.0) to 0.62, c.at("hpx", 150.0) to 0.62, c.at("hpx", 200.0) to 1.0),
+            listOf(TrackGap(c.at("g1", -100.0), 20.0), TrackGap(c.at("hpx", 130.0), 18.0)), listOf(TrackTunnel(c.at("hp", -120.0), 70.0)),
+            blocks = gate(c.at("ch1", -200.0)) + chicane(c.at("hp", -250.0), n = 2, gapM = 44.0, tall = true, first = -1) + gate(c.at("hp", 120.0), 0.25))
+    }
+
+    /** A technical knot of esses and climbs: never straight for long. */
+    private fun ember(): TrackDef {
+        val c = Course(-60.0, -150.0).straight(140.0).mark("e1").left(80.0, 22.0, 3.0).right(110.0, 20.0, 3.0).left(130.0, 21.0, 4.0).straight(60.0, 4.0)
+            .mark("e2").left(60.0, 24.0).right(150.0, 14.0, 3.0).left(120.0, 24.0).straight(70.0).mark("e3").left(150.0, 14.0, -4.0).right(60.0, 22.0, -4.0)
+            .straight(60.0, -6.0).mark("e4").left(40.0, 26.0).right(80.0, 22.0, -3.0).left(40.0, 26.0).close(24.0)
+        return TrackDef("ember", "Ember Coil", "A technical knot of esses and climbs. Never straight for long.", 21.0, 3, c.pts,
+            listOf(TrackPad(c.at("e1", -110.0), 0.0, "boost")),
+            w(c.at("e2", -20.0) to 1.0, c.at("e2", 20.0) to 0.85, c.at("e3", 20.0) to 0.85, c.at("e4") to 1.0),
+            tunnels = listOf(TrackTunnel(c.at("e2", -70.0), 60.0)),
+            blocks = gate(c.at("e1", -70.0)) + listOf(block(c.at("e2", -20.0), 1, 0.45, tall = true), block(c.at("e4", -30.0), -1, 0.5)))
+    }
+
+    /** A figure of eight: the second diagonal bridges over the first, and each end is a tight stadium turn. */
+    private fun lattice(): TrackDef {
+        val a = Math.toRadians(18.0); val r = 30.0; val x = 60.0; val d = (2 * r * kotlin.math.cos(a) + x) / (2 * kotlin.math.sin(a))
+        val c = Course(-d * kotlin.math.cos(a), -d * kotlin.math.sin(a), 0.0, a).straight(2 * d).mark("x1")
+            .right(108.0, r, 5.0).straight(x, 2.0).right(108.0, r, 5.0).mark("xb").straight(2 * d).mark("x2")
+            .left(108.0, r, -5.0).straight(x, -2.0).left(108.0, r, -5.0).close(40.0)
+        return TrackDef("lattice", "Lattice Eight", "A figure of eight. The bridge crosses right over the road you were just on.", 23.0, 3, c.pts,
+            listOf(TrackPad(c.at("xb", 40.0), 0.0, "boost")),
+            w(c.at("x1", -10.0) to 1.0, c.at("x1", 20.0) to 0.85, c.at("xb", -10.0) to 0.85, c.at("xb", 20.0) to 1.0,
+                c.at("x2", -10.0) to 1.0, c.at("x2", 20.0) to 0.85, c.at("x2", 170.0) to 0.85, c.at("x2", 200.0) to 1.0),
+            listOf(TrackGap(c.at("x1", -120.0), 16.0)), listOf(TrackTunnel(c.at("x2", 30.0), 70.0)),
+            blocks = chicane(c.at("x2", -160.0), tall = true, gapM = 44.0))
+    }
+
+    /** Two tight turns up a helix, a bridge out over it, then hairpins all the way down. */
+    private fun updraft(): TrackDef {
+        val c = Course(-60.0, -230.0).straight(160.0).mark("up").left(720.0, 46.0, 30.0).mark("top").straight(220.0, -2.0).right(90.0, 30.0, -3.0)
+            .straight(130.0, -4.0).mark("d1").right(180.0, 14.0, -4.0).straight(100.0, -3.0).mark("d2").left(180.0, 14.0, -4.0).straight(140.0, -5.0)
+            .right(90.0, 30.0, -3.0).mark("low").straight(160.0, -5.0).close(34.0)
+        return TrackDef("updraft", "Updraft", "Two tight turns up the helix, a bridge out over it, then hairpins all the way down.", 22.0, 2, c.pts,
+            listOf(TrackPad(c.at("up", -100.0), 0.0, "boost"), TrackPad(c.at("top", 160.0), 0.0, "boost")),
+            w(c.at("d1", -30.0) to 1.0, c.at("d1") to 0.62, c.at("d2", 160.0) to 0.62, c.at("d2", 200.0) to 1.0),
+            listOf(TrackGap(c.at("low", 60.0), 18.0)), listOf(TrackTunnel(c.at("d1", 70.0), 80.0)),
+            blocks = chicane(c.at("top", 80.0), n = 2, gapM = 44.0, tall = true) + listOf(block(c.at("d2", -70.0), 1, 0.5)))
+    }
+
+    /** Flat out with three holes in the road, and every hole lands you into a corner. */
+    private fun breaker(): TrackDef {
+        val c = Course(-220.0, -200.0).straight(260.0).mark("g1").left(90.0, 30.0).straight(210.0).mark("g2").right(60.0, 28.0).left(150.0, 22.0, 6.0)
+            .straight(290.0, -6.0).mark("g3").left(90.0, 30.0).straight(140.0).mark("ch").close(30.0)
+        return TrackDef("breaker", "Breaker", "Flat out with three holes in the road, and every hole lands you into a corner.", 25.0, 3, c.pts,
+            listOf(TrackPad(c.at("g1", -220.0), 0.0, "boost"), TrackPad(c.at("g3", -225.0), 0.0, "boost")),
+            w(c.at("g2", 10.0) to 1.0, c.at("g2", 40.0) to 0.82, c.at("g2", 100.0) to 0.82, c.at("g2", 140.0) to 1.0),
+            listOf(TrackGap(c.at("g1", -70.0), 18.0), TrackGap(c.at("g2", -70.0), 16.0), TrackGap(c.at("g3", -70.0), 20.0)), listOf(TrackTunnel(c.at("g2", -190.0), 70.0)),
+            blocks = chicane(c.at("ch", -110.0), n = 2, tall = true, gapM = 44.0) + gate(c.at("g3", -270.0)))
+    }
+
+    /** The championship skyway: everything at once. */
+    private fun meridian(): TrackDef {
+        val c = Course(-150.0, -250.0).straight(240.0).mark("a").left(90.0, 40.0, 6.0).straight(120.0, 6.0).mark("sw").left(180.0, 14.0, 4.0).straight(80.0, 2.0)
+            .right(180.0, 14.0, 4.0).mark("swx").straight(200.0).mark("g1").left(90.0, 30.0).straight(60.0).right(45.0, 26.0).left(45.0, 26.0).straight(100.0)
+            .mark("hp").left(90.0, 30.0, -6.0).straight(60.0, -6.0).left(180.0, 14.0, -6.0).straight(60.0, -4.0).right(180.0, 14.0, -4.0).mark("hpx")
+            .straight(120.0, -6.0).close(40.0)
+        return TrackDef("meridian", "Meridian", "The championship skyway. Everything at once.", 23.0, 3, c.pts,
+            listOf(TrackPad(c.at("a", -100.0), 0.0, "boost"), TrackPad(c.at("swx", 40.0), -5.0, "boost")),
+            w(c.at("sw", -30.0) to 1.0, c.at("sw") to 0.62, c.at("swx", 20.0) to 0.62, c.at("swx", 70.0) to 1.0,
+                c.at("hp", 30.0) to 1.0, c.at("hp", 60.0) to 0.62, c.at("hpx", 20.0) to 0.62, c.at("hpx", 70.0) to 1.0),
+            listOf(TrackGap(c.at("g1", -70.0), 18.0)), listOf(TrackTunnel(c.at("g1", 50.0), 70.0)),
+            blocks = gate(c.at("a", -60.0)) + gate(c.at("hp", -50.0), 0.28) + chicane(c.at("hpx", 30.0), n = 2, gapM = 44.0, tall = true, first = -1))
+    }
+
+    /** Four rows joined by tight switchbacks: left, right, left, right, all the way down. */
+    private fun serpent(): TrackDef {
+        val c = Course(-150.0, -230.0).straight(260.0).mark("r1").left(180.0, 14.0, -3.0).straight(240.0, -2.0).mark("r2").right(180.0, 14.0, -3.0)
+            .straight(240.0, -2.0).mark("r3").left(180.0, 14.0, -3.0).straight(240.0, -2.0).mark("r4").straight(20.0).mark("back")
+            .left(90.0, 24.0).straight(36.0).left(90.0, 24.0).close(24.0)
+        return TrackDef("serpent", "Serpentine", "Four rows joined by tight switchbacks. Left, right, left, right, all the way down.", 23.0, 2, c.pts,
+            listOf(TrackPad(c.at("r1", -225.0), 0.0, "boost"), TrackPad(c.at("r2", -40.0), 0.0, "boost")),
+            w(c.at("r1", -30.0) to 1.0, c.at("r1") to 0.68, c.at("back") to 0.68, c.at("back", 40.0) to 1.0),
+            tunnels = listOf(TrackTunnel(c.at("r3", -230.0), 80.0)),
+            blocks = chicane(c.at("r2", -170.0), n = 2, gapM = 44.0, tall = true) + chicane(c.at("r3", -130.0), n = 3, first = -1) + chicane(c.at("r4", -170.0), n = 2, gapM = 44.0, tall = true, first = -1))
+    }
+
+    /** Three fast lobes, each cut by a hairpin the other way. */
+    private fun trefoil(): TrackDef {
+        val c = Course(0.0, -260.0)
+        for (k in 0 until 3) c.straight(150.0).mark("s$k").left(100.0, 40.0, if (k == 1) 8.0 else 4.0).mark("h$k").right(160.0, 14.0).left(180.0, 34.0, if (k == 2) -14.0 else -2.0)
+        val b = c.close(34.0)
+        return TrackDef("trefoil", "Trefoil", "Three fast lobes, each cut by a hairpin the other way.", 23.0, 3, b.pts,
+            listOf(TrackPad(b.at("s0", -140.0), 0.0, "boost"), TrackPad(b.at("s2", -140.0), 0.0, "boost")),
+            w(*(0 until 3).flatMap { listOf(b.at("h$it", -20.0) to 1.0, b.at("h$it") to 0.62, b.at("h$it", 60.0) to 0.62, b.at("h$it", 100.0) to 1.0) }.toTypedArray()),
+            listOf(TrackGap(b.at("s1", -80.0), 16.0)), listOf(TrackTunnel(b.at("s2", -60.0), 60.0)),
+            blocks = gate(b.at("s0", -60.0)) + chicane(b.at("s2", -115.0), n = 2, gapM = 44.0, tall = true, first = -1))
+    }
 
     /** The track with [id], or Sunfall Loop. */
     fun byId(id: String?): TrackDef = ALL.firstOrNull { it.id == id } ?: ALL[0]

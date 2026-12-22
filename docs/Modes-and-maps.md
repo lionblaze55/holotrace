@@ -14,17 +14,20 @@ orange ramps for big air. In a race your wake is short, so it's about racing lin
 
 Races are built to stay close, whatever cycle you ride:
 
-- **Slipstream.** Ride close behind another rider, clear of their wake or just beside it, and you
-  get pulled along faster (up to 12% in their tow). A halo bubble in your colour shows while
-  you're in it. A leader can't simply ride away.
-- **Corners, blocks and walls.** Races steer just like the arena, but the tracks tighten in
-  places, and some have road blocks (slaloms, gates and tight chicanes) and jump walls right
-  across the road. Hit a block or a wall and you crash and respawn; jump the walls. Flat out you
-  won't thread a chicane, so the fastest cycle has to brake.
-- **Acceleration tails off near top speed.** Quick cycles get back up to speed fastest after a
-  corner; the Glaive takes longest to reach its high top speed. Landing a jump costs a little speed.
-- **Armor smashes through.** In races the Bastion ploughs through wakes, walls and blocks instead
-  of crashing, but loses most of its speed doing it.
+- **Same bikes as the arena.** Speed, boost, acceleration and turning work exactly as they do in
+  the arena. Nothing smashes through anything.
+- **Slipstream.** Ride close behind another rider and you get pulled along faster (up to 12% in
+  their tow). Race wakes are short (6 m unless you change it in the lobby), and the pull is
+  strongest just past the end of one, so you can sit right on someone's tail. A halo bubble in
+  your colour shows while you're in it. A leader can't simply ride away.
+- **Hairpins and switchbacks.** Every track has tight 14 m hairpins where the road narrows, plus
+  S-bends and sweepers. Brake for them or run wide.
+- **Rails.** The barriers along the edges work like arena walls: scrape along one at a shallow
+  angle and you lose a little speed, ride into it too steeply and you shatter. Armor lets you take
+  it more directly, so the Bastion survives bumps that would crash a Razor.
+- **Blockades.** Glowing barriers grow out of the rails part way across the road: single ones,
+  gates down the middle and chicanes you weave through. Low ones can be jumped; tall ones can't, so
+  you have to ride round. Hit one and you crash and respawn.
 - **Catch-up surges.** A Surge lasts 2 seconds for the leader and up to 4.5 seconds for last place.
 - **Pickups** sit in four rows each lap.
 
@@ -55,8 +58,7 @@ cycle; a heavy one can take a wall at a steeper angle and keeps that to higher s
 | Boosting | about 12° |
 
 Anything steeper than that, and anything over 70° at any speed, shatters you (unless an Aegis
-shield takes the hit). In the arena, armor never absorbs a hit; in races the Bastion's armor smashes
-through instead (see above).
+shield takes the hit). Armor never absorbs a hit. Race rails follow the same angles.
 
 Once an arena round's deck starts closing in, its edge no longer bounces you: touching it
 shatters you. That's what makes sure every round ends.

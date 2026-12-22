@@ -12,6 +12,8 @@ import android.os.Bundle
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.Surface
+import android.view.SurfaceHolder
 import android.view.WindowManager
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
@@ -69,6 +71,13 @@ class MainActivity : ComponentActivity() {
         // A tap during the opening flyover skips to the rez-in (offline only; the engine checks).
         controls.onTap = { app.engine.skipIntro() }
         engine.onScale = { k -> resize(k) }
+        app.onRefreshRate = { high -> refreshRate(high) }
+        // the frame rate wish has to be given to each new surface as it's made
+        surface.holder.addCallback(object : SurfaceHolder.Callback {
+            override fun surfaceCreated(holder: SurfaceHolder) { askFrameRate() }
+            override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) { askFrameRate() }
+            override fun surfaceDestroyed(holder: SurfaceHolder) {}
+        })
         surface.addOnLayoutChangeListener { _, l, t, r, b, _, _, _, _ -> if (r - l != fullW || b - t != fullH) { fullW = r - l; fullH = b - t; resize(1f) } }
 
         val ui = ComposeView(this).apply { setContent { HolotraceUi(app) } }
@@ -95,6 +104,34 @@ class MainActivity : ComponentActivity() {
         val base = (when (q) { "low" -> 1f; "high" -> 2f; else -> 1.5f } / dpr).coerceAtMost(1f)
         val s = (base * k).coerceIn(0.3f, 1f)
         surface.holder.setFixedSize((fullW * s).roundToInt(), (fullH * s).roundToInt())
+    }
+
+    /** The refresh rate the game wants, in Hz; 0 until the settings are applied. */
+    private var wantHz = 0f
+
+    /**
+     * Picks the screen's display mode for the game: the highest refresh rate it offers at the
+     * current resolution when [high] is on, otherwise the one nearest 60 Hz. Android runs apps at
+     * 60 Hz on many phones unless they ask, whatever the screen can do. The game simulates in fixed
+     * 1/60 s ticks and draws in between them, so any rate works; the resolution governor still
+     * keeps frames under about 18 ms whatever the rate.
+     */
+    private fun refreshRate(high: Boolean) {
+        if (Build.VERSION.SDK_INT < 23) return
+        val d = (if (Build.VERSION.SDK_INT >= 30) display else @Suppress("DEPRECATION") windowManager.defaultDisplay) ?: return
+        val cur = d.mode
+        val same = d.supportedModes.filter { it.physicalWidth == cur.physicalWidth && it.physicalHeight == cur.physicalHeight }.ifEmpty { listOf(cur) }
+        val mode = if (high) same.maxBy { it.refreshRate } else same.minBy { kotlin.math.abs(it.refreshRate - 60f) }
+        wantHz = mode.refreshRate
+        window.attributes = window.attributes.apply { preferredDisplayModeId = mode.modeId }
+        askFrameRate()
+    }
+
+    /** Tells the system the game surface's frame rate too (Android 11 and up), so it isn't held at 60. */
+    private fun askFrameRate() {
+        if (Build.VERSION.SDK_INT < 30 || wantHz <= 0f) return
+        val s = surface.holder.surface ?: return
+        if (s.isValid) runCatching { s.setFrameRate(wantHz, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT) }
     }
 
     // lifecycle: the game view, sound and tilt sensor run only while the app is in front

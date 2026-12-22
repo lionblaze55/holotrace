@@ -46,10 +46,13 @@ internal fun Game.probe(c: Cycle, steer: Double, horizon: Double, dtStep: Double
         } else {
             val trk = track!!
             si = trk.nearest(nx, nz, si)
-            if (abs(trk.lat(nx, nz, si)) > trk.s[si].hw - 2.2) penalty += dtStep * 1.5
-            // blocks on the road count as walls, unless we're already in the air over them
-            // (heavy cycles steer round them too: smashing through costs most of your speed)
-            if (!c.air) for (b in trk.blockNear[si]) if (abs(trk.lat(nx, nz, b.i) - b.lat) < b.w / 2 + 2.2) return Probe(t - dtStep, h, x, z, penalty)
+            // the rails crash you like a wall if you hit them too steeply: riding into one ends the path,
+            // and running close along it counts against it
+            val lat = abs(trk.lat(nx, nz, si))
+            if (lat > trk.s[si].hw - 1.1) return Probe(t - dtStep, h, x, z, penalty)
+            if (lat > trk.s[si].hw - 2.2) penalty += dtStep * 1.5
+            // blockades count as walls, unless we're already in the air over a low one
+            for (b in trk.blockNear[si]) if ((!c.air || b.tall) && abs(trk.lat(nx, nz, b.i) - b.lat) < b.w / 2 + 2.2) return Probe(t - dtStep, h, x, z, penalty)
         }
         if (c.phaseT <= dtStep * 2) {
             val x0 = x; val z0 = z
@@ -90,6 +93,15 @@ internal fun Game.botThink(c: Cycle, dt: Double) {
             val off = clamp(ai.lane * s.hw - curv * 40 * sk * s.hw, -s.hw * 0.6, s.hw * 0.6)
             aimX = s.x + s.nx * off; aimZ = s.z + s.nz * off; aimW = 1.4; hasAim = true
             ai.curv = abs(curv)
+            // a blockade coming up: head for the middle of the open lane beside it instead
+            val near = (c.v * 1.4 + 10) / tr.step
+            var nb: BlockAt? = null; var nd = 1e9
+            for (b in tr.blocks) { val d = ((b.i - c.si + tr.n) % tr.n).toDouble(); if (d in 1.0..near && d < nd) { nd = d; nb = b } }
+            if (nb != null) {
+                val q = tr.s[nb.i]; val side = if (nb.lat >= 0) 1.0 else -1.0
+                val lane = (-side * q.hw + (nb.lat - side * nb.w / 2)) / 2
+                aimX = q.x + q.nx * lane; aimZ = q.z + q.nz * lane; aimW = 2.2
+            }
         } else {
             // hunt: cut across the nearest opponent's path (with a slight preference for people over bots)
             var tgt: Cycle? = null; var td = 1e9
@@ -166,7 +178,7 @@ internal fun Game.botThink(c: Cycle, dt: Double) {
 }
 
 /**
- * Races: jumps a wall across the road (or a block it's about to hit) coming up, checked every
+ * Races: jumps a low blockade it's about to hit and can't steer round, checked every
  * tick so the take-off is on time.
  * Each one is decided once; weaker bots sometimes miss the moment.
  */
@@ -174,11 +186,11 @@ internal fun Game.gateJump(c: Cycle) {
     val tr = track!!; val ai = c.ai
     fun ahead(i: Int) = ((i - c.si + tr.n) % tr.n) * tr.step
     var gate = -1
-    for (i in tr.walls) if (ahead(i) in 6.0..16.0) gate = i
     // a block dead ahead that steering won't get round in time: jump it
     // (only at the last moment: a jump lasts about 40 m, so jumping early in a slalom lands on the next block)
-    for (b in tr.blocks) if (ahead(b.i) in 5.0..8.0 && abs(tr.lat(c.x, c.z, b.i) - b.lat) < b.w / 2 + 0.8) gate = b.i
-    // forget the last one once it's behind, so the same wall gets jumped again next lap
+    // (a tall one can't be jumped: steering round it is the only way)
+    for (b in tr.blocks) if (!b.tall && ahead(b.i) in 5.0..8.0 && abs(tr.lat(c.x, c.z, b.i) - b.lat) < b.w / 2 + 0.8) gate = b.i
+    // forget the last one once it's behind, so the same blockade gets jumped again next lap
     if (gate < 0) { ai.gate = -1; return }
     if (gate == ai.gate) return
     ai.gate = gate

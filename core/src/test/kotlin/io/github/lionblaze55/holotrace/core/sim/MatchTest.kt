@@ -27,6 +27,20 @@ class MatchTest {
         return all
     }
 
+    /** Between rounds and after the match, the survivors roll to a stop inside the arena instead of riding off its edge. */
+    @Test fun winnersStayInsideAfterARound() {
+        for (a in Arenas.ALL) {
+            val g = Game(MatchConfig(Mode.ARENA, a.id, bots(4, 0.6), seed = 9, target = 1, introSeconds = 0.0))
+            var i = 0
+            while (g.phase != Phase.MATCH_END && i < 600 * 60) { g.step(); g.drainEvents(); i++ }
+            repeat(10 * 60) { g.step(); g.drainEvents() }
+            for (c in g.cycles.filter { it.alive }) {
+                assertTrue("${a.id}: ${c.id} rode out of the arena after the match", pointInPoly(c.x, c.z, g.arena!!.boundary, 1.0))
+                assertTrue("${a.id}: ${c.id} is still moving at ${c.v} m/s", c.v < 1.0)
+            }
+        }
+    }
+
     @Test fun everyArenaFinishesAMatch() {
         for (a in Arenas.ALL) for (skill in listOf(0.3, 0.9)) {
             val g = Game(MatchConfig(Mode.ARENA, a.id, bots(6, skill), seed = 5, target = 2, introSeconds = 0.0))
@@ -57,14 +71,15 @@ class MatchTest {
             val finishers = g.cycles.count { it.finished }
             val falls = ev.count { it is GameEvent.Shatter && it.by == "wall" }
             val gates = ev.count { it is GameEvent.Shatter && it.by == "gate" }
-            println("race ${t.id} skill $skill: ${"%.0f".format(g.t)} s, finishers $finishers/8, falls $falls, walls and blocks hit $gates, launches ${ev.count { it is GameEvent.Launch }}")
+            println("race ${t.id} skill $skill: ${"%.0f".format(g.t)} s, finishers $finishers/8, falls $falls, blockades hit $gates, launches ${ev.count { it is GameEvent.Launch }}")
             assertEquals("race ${t.id} never ended", Phase.MATCH_END, g.phase)
             assertTrue("race ${t.id}: only $finishers finished", finishers >= 5)
             // bot decisions are random, so allow a rare slip; before the port the same check usually gave 0
             if (skill > 0.5) assertTrue("race ${t.id}: good bots fell into gaps $falls times", falls <= 1)
-            // walls and blocks are meant to catch the careless: good bots get past at least 95% of the time (bots never swipe-turn through chicanes)
-            val passes = (g.track!!.walls.size + g.track!!.blocks.size) * 8 * 2
-            if (skill > 0.5) assertTrue("race ${t.id}: good bots hit walls and blocks $gates times in $passes", gates <= maxOf(6, passes * 5 / 100))
+            // blockades are meant to catch the careless, and tall chicanes are hard: good bots
+            // still get past at least 92% of the time (bots never swipe-turn through chicanes)
+            val passes = g.track!!.blocks.size * 8 * 2
+            if (skill > 0.5) assertTrue("race ${t.id}: good bots hit blockades $gates times in $passes", gates <= maxOf(6, passes * 8 / 100))
         }
     }
 
