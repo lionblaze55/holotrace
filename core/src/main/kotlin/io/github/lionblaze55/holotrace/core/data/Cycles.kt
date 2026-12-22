@@ -9,10 +9,12 @@ package io.github.lionblaze55.holotrace.core.data
  * best at something and worst at something else. A bar is scaled so its length shows how much the
  * stat really differs on the track (see [Rules.computeStats]).
  * @property wheels 2 or 3.
+ * @property half half its length in metres: from its middle to the back of the rear tyre, where its wake
+ *   starts, and about as far to the front. (A test checks it against the model.)
  */
 data class Chassis(
     val id: String, val name: String, val wheels: Int, val desc: String,
-    val top: Int, val accel: Int, val handling: Int, val armor: Int, val boost: Int, val recharge: Int,
+    val top: Int, val accel: Int, val handling: Int, val armor: Int, val boost: Int, val recharge: Int, val half: Double,
 ) {
     /** The bar for stat [id] (see [Cycles.STATS]). */
     operator fun get(id: String): Int = when (id) {
@@ -44,10 +46,10 @@ object Cycles {
      * Every stat is 7 on one cycle, 3 on another and 5 on the other two.
      */
     val ALL: List<Chassis> = listOf(
-        Chassis("dart", "Dart", 2, "The all-rounder: even in everything.", 5, 5, 5, 5, 5, 5),
-        Chassis("skiff", "Razor", 2, "Featherweight. Quick off the line and turns inside anything, but slowest flat out and folds in a ram.", 3, 7, 7, 3, 5, 5),
-        Chassis("glaive", "Glaive", 2, "Long blade frame: the fastest flat out, with a huge capacitor, but slow to get there and slow to recharge.", 7, 3, 5, 5, 7, 3),
-        Chassis("trike", "Bastion", 3, "Two wheels up front and heavy plating. Shrugs off walls it would kill others on and recharges fast, but turns wide.", 5, 5, 3, 7, 3, 7),
+        Chassis("dart", "Dart", 2, "The all-rounder: even in everything.", 5, 5, 5, 5, 5, 5, half = 1.9),
+        Chassis("skiff", "Razor", 2, "Featherweight. Quick off the line and turns inside anything, but slowest flat out and folds in a ram.", 3, 7, 7, 3, 5, 5, half = 1.54),
+        Chassis("glaive", "Glaive", 2, "Long blade frame: the fastest flat out, with a huge capacitor, but slow to get there and slow to recharge.", 7, 3, 5, 5, 7, 3, half = 2.24),
+        Chassis("trike", "Bastion", 3, "Two wheels up front and heavy plating. Shrugs off walls it would kill others on and recharges fast, but turns wide.", 5, 5, 3, 7, 3, 7, half = 2.0),
     )
 
     /** The chassis with [id], or the Dart. */
@@ -73,10 +75,11 @@ data class TrailLength(val id: String, val name: String, val len: Double)
  *   from how fast a cycle goes compared with this (see Physics.turnRate).
  * @property cornerLoss the share of top speed that steering at full lock costs (from Handling).
  * @property snapLoss the share of its speed a sharp 90-degree turn costs (from Handling).
+ * @property half half the cycle's length in metres (see [Chassis.half]).
  * @property scrapeLoss races: the share of its speed lost each tick it's pressed into a rail (from Armor).
  */
 data class Stats(val armor: Int, val vmax: Double, val accel: Double, val turn: Double, val boostCap: Double, val boostRefill: Double, val mass: Double, val ref: Double,
-    val cornerLoss: Double, val snapLoss: Double, val scrapeLoss: Double)
+    val cornerLoss: Double, val snapLoss: Double, val scrapeLoss: Double, val half: Double)
 
 /** Stat formulas and other match options. */
 object Rules {
@@ -119,6 +122,7 @@ object Rules {
             snapLoss = 0.12 - off("handling") * 0.025,
             // a heavy cycle can lean on a race track's rails and hardly slow down
             scrapeLoss = 0.06 - maxOf(0.0, off("armor")) * 0.0225,
+            half = c.half,
         )
     }
 }

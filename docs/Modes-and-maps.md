@@ -71,10 +71,22 @@ over walls; your wake follows you through the air, so a jump leaves an arch othe
 under. Ride off an edge to drop down a level. Riding into the side of a raised level is like hitting
 a wall.
 
-Ram someone from the side to shove them; heavier cycles shove harder. Meet someone **head-on** at
-speed and whoever hits harder, weight times speed, rides through and shatters the other. A heavy
-cycle wins at the same speed, but a light one coming in much faster can still beat a slow heavy
-one. Two even hits shatter both.
+Your wake starts at your back tyre. Everything ahead of that is the cycle itself, and touching a
+cycle isn't like touching a wake:
+
+- **Shove.** Brush against someone, or run into them gently, and you bounce apart and turn onto a new
+  line. Nobody shatters, but the lighter cycle is thrown further, so you can push someone into a wake
+  or off an edge.
+- **Side ram.** Drive your nose hard into someone's side and they shatter, and you ride on, slowed
+  down. What counts is your speed straight into them, times how much heavier you are. Between two of
+  the same weight that's about 45 degrees flat out, or 60 at an ordinary pace. A Bastion can do it to
+  a Razor at 30; a Razor needs boost and close to a right angle to do it to a Bastion.
+- **Head-on.** Whoever hits harder, weight times speed, rides through and shatters the other. A heavy
+  cycle wins at the same speed, but a light one coming in much faster can still beat a slow heavy
+  one. Two even hits shatter both.
+
+To get out of a side ram, jump, turn away so it only glances you, or turn into it and make it a
+head-on. An Aegis takes the hit for you. In races cycles only ever shove each other.
 
 Brake to tighten a turn. Boost burns the charge bar, which refills as you ride.
 

@@ -1,7 +1,7 @@
 /*
  * What cycles run into, and what happens when they do: the deck edge, raised decks, obstacles
  * and wakes (with glancing off them at a shallow enough angle), and cycles meeting each other
- * (shoves, and head-on rams). These are parts of the match (Game.kt), kept here so each file
+ * (bouncing off and shoving, and head-on rams). These are parts of the match (Game.kt), kept here so each file
  * stays about one thing; Game.moveAll calls them every tick.
  */
 package io.github.lionblaze55.holotrace.core.sim
@@ -70,24 +70,31 @@ internal fun Game.checkHit(c: Cycle): Hit? {
     }
     grid.query(min(px, x) - 0.1, min(pz, z) - 0.1, max(px, x) + 0.1, max(pz, z) + 0.1) { s ->
         // the newest bit of your own wake is right behind you; the oldest bit of any wake is sizzling away
-        if (!(s.owner == c.id && s.n >= c.segN - 3) && !fading(s) && inHeight((s.ay + s.by) / 2)) consider(s.owner, s.ax, s.az, s.bx, s.bz)
+        if (!(s.owner == c.id && s.n >= c.segN - 3) && inHeight((s.ay + s.by) / 2)) {
+            val f = solid(s); if (f > 0) consider(s.owner, s.ax, s.az, s.ax + (s.bx - s.ax) * f, s.az + (s.bz - s.az) * f)
+        }
         false
     }
     for (o in cycles) {
         if (o === c || !o.alive || !o.emitting || !inHeight((o.lpy + o.y) / 2)) continue
-        consider(o.id, o.lpx, o.lpz, o.px, o.pz)
+        val f = o.wakeStart - o.segN; if (f > 0) consider(o.id, o.lpx, o.lpz, o.lpx + (o.px - o.lpx) * f, o.lpz + (o.pz - o.lpz) * f)
     }
     return hit
 }
 
 /**
- * True for the oldest piece of a wake, which is already sizzling away on screen (the tail
- * effect in Trails.kt shows little of it), so it no longer counts as solid. Without this,
- * the end of a wall would be a short invisible stub.
+ * How much of wake segment [s] is solid, from its older end: 1 for all of it, 0 for none.
+ *
+ * The oldest piece of a wake is already sizzling away on screen (the tail effect in Trails.kt shows
+ * little of it), so it no longer counts; otherwise the end of a wall would be a short invisible stub.
+ * The newest metre or two is still under the cycle that's laying it, up to its back tyre: running
+ * into that is running into the cycle (see [contact]).
  */
-internal fun Game.fading(s: Seg): Boolean {
-    val first = cycle(s.owner)?.segs?.firstOrNull()?.n ?: return false
-    return s.n <= first
+internal fun Game.solid(s: Seg): Double {
+    val o = cycle(s.owner) ?: return 1.0
+    val first = o.segs.firstOrNull()?.n ?: return 1.0
+    if (s.n <= first) return 0.0
+    return if (o.alive) (o.wakeStart - s.n).coerceIn(0.0, 1.0) else 1.0
 }
 
 /** Hitting the deck edge: the nearest edge of the (possibly shrinking) boundary, or null if the cycle was already outside. */
@@ -271,10 +278,14 @@ internal fun Game.rayHit(c: Cycle, ex: Double, ez: Double): Pair<Hit, Double>? {
     val top = if (c.air) 0.9 else 1.4
     fun inHeight(sy: Double): Boolean { val d = c.y - sy; return d > -1.4 && d < top }
     grid.query(min(x0, ex) - 0.1, min(z0, ez) - 0.1, max(x0, ex) + 0.1, max(z0, ez) + 0.1) { s ->
-        if (!(s.owner == c.id && s.n >= c.segN - 3) && !fading(s) && inHeight((s.ay + s.by) / 2)) consider(s.owner, s.ax, s.az, s.bx, s.bz)
+        if (!(s.owner == c.id && s.n >= c.segN - 3) && inHeight((s.ay + s.by) / 2)) {
+            val f = solid(s); if (f > 0) consider(s.owner, s.ax, s.az, s.ax + (s.bx - s.ax) * f, s.az + (s.bz - s.az) * f)
+        }
         false
     }
-    for (o in cycles) if (o !== c && o.alive && o.emitting && inHeight((o.lpy + o.y) / 2)) consider(o.id, o.lpx, o.lpz, o.x, o.z)
+    for (o in cycles) if (o !== c && o.alive && o.emitting && inHeight((o.lpy + o.y) / 2)) {
+        val f = o.wakeStart - o.segN; if (f > 0) consider(o.id, o.lpx, o.lpz, o.lpx + (o.x - o.lpx) * f, o.lpz + (o.z - o.lpz) * f)
+    }
     val a = arena
     if (a != null) {
         val b = a.boundary
@@ -321,28 +332,91 @@ internal fun Game.onHit(c: Cycle, by: String, ledge: Boolean, at: Hit? = null) {
 }
 
 /**
- * Two cycles touching. A head-on ram at speed in an arena is settled by [headOn]; otherwise they push
- * apart by weight and get knocked sideways.
+ * Two cycles touching, anywhere from nose to back tyre. In an arena, meeting head-on at speed is settled
+ * by [headOn], and a nose driven hard into another's side shatters it (see [sideRam]). Otherwise they bounce off each other the way a cycle bounces off a wall: pushed apart,
+ * knocked away and turned onto the line that leaves them on, the lighter one more than the heavier.
  */
 internal fun Game.contact(a: Cycle, b: Cycle) {
     if (!a.alive || !b.alive) return
     if (abs(a.y - b.y) > 1.3) return
-    val dx = b.x - a.x; val dz = b.z - a.z; val d2 = dx * dx + dz * dz; val radius = 2.0
-    if (d2 > radius * radius || d2 < 1e-6) return
-    val d = sqrt(d2); val nx = dx / d; val nz = dz / d
-    val avx = cos(a.h) * a.v + a.kx; val avz = sin(a.h) * a.v + a.kz
-    val bvx = cos(b.h) * b.v + b.kx; val bvz = sin(b.h) * b.v + b.kz
-    val rel = (avx - bvx) * nx + (avz - bvz) * nz          // closing speed
-    val head = cos(a.h) * cos(b.h) + sin(a.h) * sin(b.h)
-    if (head < -0.75 && rel > 30 && !race && a.invulnT <= 0 && b.invulnT <= 0) { headOn(a, b); return }
-    val pen = radius - d; val ma = a.stats.mass; val mb = b.stats.mass; val tot = ma + mb
-    a.x -= nx * pen * mb / tot; a.z -= nz * pen * mb / tot; b.x += nx * pen * ma / tot; b.z += nz * pen * ma / tot
-    if (rel > 0) {
-        val imp = rel * 1.25 + 6
-        a.kx -= nx * imp * mb / tot; a.kz -= nz * imp * mb / tot; b.kx += nx * imp * ma / tot; b.kz += nz * imp * ma / tot
-        a.v *= 1 - 0.18 * mb / tot; b.v *= 1 - 0.18 * ma / tot
-        if (rel > 6) emit(GameEvent.Ram(a.id, b.id, (a.x + b.x) / 2, (a.z + b.z) / 2, min(1.0, rel / 30)))
+    val far = a.stats.half + b.stats.half
+    if (abs(b.x - a.x) > far || abs(b.z - a.z) > far) return
+    val ax = cos(a.h); val az = sin(a.h); val bx = cos(b.h); val bz = sin(b.h)
+    // each body is a line down its middle with half a cycle's width round it: find where the lines come closest
+    val w = Physics.BODY_HALF_WIDTH; val la = a.stats.half - w; val lb = b.stats.half - w
+    val (s, t) = closest(a.x, a.z, ax, az, la, b.x, b.z, bx, bz, lb)
+    val pax = a.x + ax * s; val paz = a.z + az * s; val pbx = b.x + bx * t; val pbz = b.z + bz * t
+    var nx = pbx - pax; var nz = pbz - paz; var d = hypot(nx, nz)
+    if (d > w * 2) return
+    val avx = ax * a.v + a.kx; val avz = az * a.v + a.kz
+    val bvx = bx * b.v + b.kx; val bvz = bz * b.v + b.kz
+    val side = abs((b.x - a.x) * az - (b.z - a.z) * ax)
+    if (ax * bx + az * bz < -0.75 && side < w * 2 && hypot(avx - bvx, avz - bvz) > 30 && !race && a.invulnT <= 0 && b.invulnT <= 0) { headOn(a, b); return }
+    if (d < 1e-3) {   // right on top of each other: part along the line between their middles
+        nx = b.x - a.x; nz = b.z - a.z; d = hypot(nx, nz)
+        if (d < 1e-3) { nx = -az; nz = ax; d = 1.0 }
+        nx /= d; nz /= d; d = 0.0
+    } else { nx /= d; nz /= d }
+    if (!race && a.invulnT <= 0 && b.invulnT <= 0 && a.phaseT <= 0 && b.phaseT <= 0) {
+        val byA = sideRam(a, b, nx, nz, s); val byB = sideRam(b, a, -nx, -nz, t)
+        if (byA >= 1 && byB >= 1) { headOn(a, b); return }   // two noses meeting at a corner
+        if (byA >= 1) { rammed(a, b, 1 / byA); onHit(b, a.id, ledge = false); return }
+        if (byB >= 1) { rammed(b, a, 1 / byB); onHit(a, b.id, ledge = false); return }
     }
+    val ma = a.stats.mass; val mb = b.stats.mass; val shareA = mb / (ma + mb); val shareB = ma / (ma + mb)
+    val pen = w * 2 - d
+    a.x -= nx * pen * shareA; a.z -= nz * pen * shareA; b.x += nx * pen * shareB; b.z += nz * pen * shareB
+    val rel = (avx - bvx) * nx + (avz - bvz) * nz          // closing speed
+    if (rel <= 0) return
+    val imp = rel * 1.25 + 6
+    a.kx -= nx * imp * shareA; a.kz -= nz * imp * shareA; b.kx += nx * imp * shareB; b.kz += nz * imp * shareB
+    // they also drag each other along, which carries a cycle that hit square on clear of the wake behind the other
+    val drag = ((bvx - avx) * -nz + (bvz - avz) * nx) * Physics.BUMP_DRAG
+    a.kx += -nz * drag * shareA; a.kz += nx * drag * shareA; b.kx -= -nz * drag * shareB; b.kz -= nx * drag * shareB
+    a.v *= 1 - 0.18 * shareA; b.v *= 1 - 0.18 * shareB
+    if (rel > 6) {
+        redirect(a, -nx, -nz, b.id); redirect(b, nx, nz, a.id)
+        emit(GameEvent.Ram(a.id, b.id, (pax + pbx) / 2, (paz + pbz) / 2, min(1.0, rel / 30)))
+    }
+}
+
+/**
+ * How hard [c] is driving its nose into [other]'s side: 1 or more shatters it, less is a shove. It counts
+ * the speed straight into the side, so a steeper angle hits harder, times how much heavier [c] is. The
+ * two touch [at] metres ahead of [c]'s middle, with [other] in the direction (nx, nz). It's 0 when it isn't
+ * the nose that hits, or when it hits the other's nose or tail.
+ */
+private fun sideRam(c: Cycle, other: Cycle, nx: Double, nz: Double, at: Double): Double {
+    if (at < c.stats.half * 0.4 || abs(nx * cos(other.h) + nz * sin(other.h)) > 0.75) return 0.0
+    val into = c.v * (cos(c.h) * nx + sin(c.h) * nz)
+    return into * c.stats.mass / other.stats.mass / (Physics.SIDE_RAM * c.stats.ref)
+}
+
+/**
+ * Turns cycle [c], just knocked by [by] towards (nx, nz), onto the line it's now travelling: the same
+ * curve out as after a bounce off a wall (see [steerArc]). Never more than [Physics.BUMP_TURN], and a
+ * cycle stopped dead or knocked backwards keeps its heading.
+ */
+private fun redirect(c: Cycle, nx: Double, nz: Double, by: String) {
+    val vx = cos(c.h) * c.v + c.kx; val vz = sin(c.h) * c.v + c.kz
+    val turn = wrapAng(atan2(vz, vx) - c.h)
+    if (abs(turn) > PI / 2 || hypot(vx, vz) < 4) return
+    c.arc = 2; c.arcTo = c.h + turn.coerceIn(-Physics.BUMP_TURN, Physics.BUMP_TURN)
+    c.arcNx = nx; c.arcNz = nz; c.arcBy = by; c.arcInto = 0.0; c.arcT = 0.0; c.arcR = (c.v * 0.12).coerceIn(2.5, 8.0)
+}
+
+/**
+ * How far along two lines their closest points are, in metres from the middle of each. A line is a middle
+ * (x, z), a direction (dx, dz) of length 1 and half a length.
+ */
+private fun closest(ax: Double, az: Double, adx: Double, adz: Double, la: Double, bx: Double, bz: Double, bdx: Double, bdz: Double, lb: Double): Pair<Double, Double> {
+    val rx = ax - bx; val rz = az - bz
+    val dot = adx * bdx + adz * bdz; val ra = adx * rx + adz * rz; val rb = bdx * rx + bdz * rz
+    val den = 1 - dot * dot
+    var s = if (den > 1e-6) ((dot * rb - ra) / den).coerceIn(-la, la) else (-ra).coerceIn(-la, la)
+    val t = (dot * s + rb).coerceIn(-lb, lb)
+    s = (dot * t - ra).coerceIn(-la, la)
+    return s to t
 }
 
 /**
@@ -360,7 +434,7 @@ internal fun Game.headOn(a: Cycle, b: Cycle) {
     }
 }
 
-/** [winner] rode through a head-on ram with [other]; [share] 0..1 is how close it was. It loses speed and gets knocked back. */
+/** [winner] rode through a ram with [other]; [share] 0..1 is how close it was. It loses speed and gets knocked back. */
 internal fun Game.rammed(winner: Cycle, other: Cycle, share: Double) {
     winner.v *= (0.85 - share * 0.45).coerceIn(0.3, 0.8)
     val dx = winner.x - other.x; val dz = winner.z - other.z; val d = hypot(dx, dz).coerceAtLeast(1e-6)

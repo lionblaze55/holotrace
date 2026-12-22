@@ -5,6 +5,7 @@ package io.github.lionblaze55.holotrace.core.sim
 
 import io.github.lionblaze55.holotrace.core.data.Design
 import io.github.lionblaze55.holotrace.core.data.Stats
+import kotlin.math.hypot
 
 /**
  * What a rider is asking the cycle to do this tick. The same structure comes from touch
@@ -130,6 +131,33 @@ class Cycle(slot: PlayerSlot, val idx: Int, var stats: Stats) {
     val segs = ArrayDeque<Seg>()
     /** Number for the next wake segment. */
     var segN = 0
+    /** Where the solid part of the wake starts, as [wakeAt] gives it. Kept up to date on the host. */
+    var wakeStart = 0.0
+
+    /**
+     * The place on the wake [back] metres behind ([x], [z]), the cycle's middle, going back along the
+     * path it rode: a segment's number plus how far along that segment it is (0 to 1). The piece still
+     * being laid counts as segment [segN].
+     *
+     * Wakes are laid from the middle of the cycle, so its path stays exact through sharp turns, but they
+     * only show and count from the back tyre. What's in between is the cycle itself.
+     */
+    fun wakeAt(back: Double, x: Double, z: Double): Double {
+        if (!emitting) return segN.toDouble()
+        var left = back
+        val live = hypot(x - lpx, z - lpz)
+        if (left < live) return segN + 1 - left / live
+        left -= live
+        var n = segN; var ex = lpx; var ez = lpz
+        for (i in segs.indices.reversed()) {
+            val s = segs[i]
+            if (hypot(s.bx - ex, s.bz - ez) > 0.5) break   // an older wake, from before a respawn
+            val len = hypot(s.bx - s.ax, s.bz - s.az)
+            if (left < len) return s.n + 1 - left / len
+            left -= len; n = s.n; ex = s.ax; ez = s.az
+        }
+        return n.toDouble()
+    }
     /** Total wake length in metres. */
     var trailTotal = 0.0
     /** True while a shattered rider's wake is fading away. */

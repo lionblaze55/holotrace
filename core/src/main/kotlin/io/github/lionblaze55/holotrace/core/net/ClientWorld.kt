@@ -125,8 +125,9 @@ class ClientWorld(val cfg: MatchConfig, val localId: String) : SceneState {
             // back in at a spawn point: forget where they were before, so they appear there rather
             // than sweeping across from where they died
             is GameEvent.Respawn -> { history[e.id]?.clear(); drawnAlive[e.id] = false }
-            // the host bounced you off a wall: take its heading straight away (see correct())
+            // the host bounced you off a wall or another cycle: take its heading straight away (see correct())
             is GameEvent.Glance -> if (e.id == localId) hostGlanced = true
+            is GameEvent.Ram -> if (e.a == localId || e.b == localId) hostGlanced = true
             else -> {}
         }
         ((o["a"] as? JsonObject)?.get(localId) as? JsonArray)?.let { a -> with(J) { ackSince = a.d(0); ackFor = a.d(1) } }

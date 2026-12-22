@@ -8,6 +8,7 @@
  *   arena:<map>:<seconds>       an arena match of bots, after that many seconds
  *   race:<track>:<seconds>      a race of bots
  *   intro:<map>:<seconds>       the opening flyover at that time (arena or track id)
+ *   cine:<angle>:<map>:<seconds>[:<rider>[:<length>]]   a cinematic angle on a bot match (see Cine.kt)
  *   glance:<degrees>:<speed>    a rider glancing off a wake at that angle and fraction of top speed
  * Add "@high" or "@low" to a shot for that quality. Each shot is written to desktop/out/<shot>.png.
  */
@@ -56,6 +57,7 @@ fun main(args: Array<String>) {
                 "view" -> view(r, parts[1], parts.getOrElse(2) { "35" }.toDouble(), parts.getOrElse(3) { "35" }.toDouble(), parts.getOrElse(4) { "1.1" }.toDouble(), parts.getOrElse(5) { "6" }.toDouble(), w, h)
                 // road:<track>:<block number>:<metres back>:<height> looks down the road at one of its blocks
                 "road" -> road(r, parts[1], parts.getOrElse(2) { "0" }.toInt(), parts.getOrElse(3) { "45" }.toDouble(), parts.getOrElse(4) { "6" }.toDouble(), w, h)
+                "cine" -> { cine(r, hl, parts, shot.replace(':', '_').replace('@', '_'), w, h); if (parts.size > 5) continue }
                 "slip" -> slip(r, parts.getOrElse(1) { "sunfall" }, parts.getOrElse(2) { "0" }.toInt(), w, h)
                 else -> error("unknown shot $shot")
             }
@@ -67,7 +69,7 @@ fun main(args: Array<String>) {
 }
 
 /** Some differently built and painted riders. */
-private fun riders(n: Int): List<PlayerSlot> {
+internal fun riders(n: Int): List<PlayerSlot> {
     val chassis = listOf("dart", "skiff", "trike", "glaive")
     val trails = listOf("arc", "flare", "lime", "violet", "gold", "coral", "teal", "rose")
     val bodies = listOf("graphite", "navy", "chalk", "jet", "steel", "obsidian", "pearl", "graphite")

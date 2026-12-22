@@ -246,7 +246,7 @@ class Renderer(private val gl: Gl, var quality: Quality) {
         return Triple(pts.toFloatArray(), cols.toFloatArray(), lights.toBooleanArray())
     }
 
-    /** Holds the camera still at (x, y, z) looking at the last three, for screenshots of a whole venue. */
+    /** Holds the camera at the first three numbers, looking at the next three, with an optional field of view in degrees (55 if left out). For screenshots and film. */
     var fixedCamera: FloatArray? = null
 
     /** Shakes the camera. */
@@ -278,7 +278,7 @@ class Renderer(private val gl: Gl, var quality: Quality) {
         }
         fx.update(dt, glows)
         camera.update(s, localId, dt, cameraOpts, v.venue.bounds, fx = fx)
-        fixedCamera?.let { fc -> for (i in 0..2) { camera.pos[i] = fc[i]; camera.look[i] = fc[i + 3] }; camera.fov = 55f }
+        fixedCamera?.let { fc -> for (i in 0..2) { camera.pos[i] = fc[i]; camera.look[i] = fc[i + 3] }; camera.fov = fc.getOrElse(6) { 55f }; camera.roll = 0f }
         camera.apply(f, w, h)
         collectTags(s, localId)
         drawScene(s, w, h)
@@ -351,7 +351,8 @@ class Renderer(private val gl: Gl, var quality: Quality) {
                 vw.ink = !vw.ghost && far < 8100
                 vw.under = far < 14400
             } else if (vw.spawned) vw.spawned = false
-            vw.trail.update(c, trailEpoch)
+            val rear = vw.gpu.model.rear
+            vw.trail.update(c, -rear[0] * MODEL_SCALE, rear[1] * MODEL_SCALE, trailEpoch)
         }
         // riders who've left: free their views (rare, so only look when the count says so)
         if (views.size > seen.size) {
@@ -406,7 +407,7 @@ class Renderer(private val gl: Gl, var quality: Quality) {
         // reflections in the deck (High): the cycles and wakes mirrored below the floor
         if (reflect) {
             for (vw in views.values) if (vw.visible && !vw.ghost) kit.drawCycle(f, sc, vw.gpu, vw.pose, vw.look.palette, CyclePass.SOLID, false, 1f, false, mirror = true)
-            for ((id, vw) in views) { val c = s!!.cycles.firstOrNull { it.id == id } ?: continue; vw.trail.draw(f, sc, c.alive, (c.segN + 1) * 1.6f, 0.55f, mirror = true) }
+            for ((id, vw) in views) { val c = s!!.cycles.firstOrNull { it.id == id } ?: continue; vw.trail.draw(f, sc, c.alive, 0.55f, mirror = true) }
         }
 
         // solid
@@ -421,7 +422,7 @@ class Renderer(private val gl: Gl, var quality: Quality) {
         v?.draw(f, sc, live, transparent = true)
         drawShadows(views.values)
         for (vw in views.values) if (vw.visible) kit.drawCycle(f, sc, vw.gpu, vw.pose, vw.look.palette, CyclePass.SEE_THROUGH, vw.ghost, 0.4f + 0.2f * sin(time * 20), false)
-        if (s != null) for ((id, vw) in views) { val c = s.cycles.firstOrNull { it.id == id } ?: continue; vw.trail.draw(f, sc, c.alive, (c.segN + 1) * 1.6f) }
+        if (s != null) for ((id, vw) in views) { val c = s.cycles.firstOrNull { it.id == id } ?: continue; vw.trail.draw(f, sc, c.alive) }
         drawFlamesAndShields()
         fx.drawTransparent(f, sc)
         v?.let { glows.addAll(it.venue.glows) }

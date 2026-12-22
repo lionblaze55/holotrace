@@ -124,8 +124,15 @@ curving in along an arc, touches alongside it, bounces off (the speed into the w
 halved, friction scrubs speed along it) and curves out again. Wakes are laid only after every hit
 is settled, so a bounced cycle's own wake never pokes through the wall it hit.
 
-Cycles meeting each other are shoved apart by weight; a head-on ram is won by whoever hits harder,
-weight times speed (`headOn`).
+A wake is laid from the middle of the cycle but only counts from the back tyre: `Cycle.wakeStart` is
+that point, worked out each tick from the cycle's length (`Chassis.half`), and both the hits
+(`Game.solid`) and the drawing (`Trails`) stop there. A test keeps the lengths matching the models.
+
+Ahead of that point is the cycle, and `contact` settles two of them touching. Each is a line down its
+middle with half a cycle's width round it. In an arena a head-on ram is won by whoever hits harder,
+weight times speed (`headOn`), and a nose driven into a side shatters it if it's hard enough
+(`sideRam`, `Physics.SIDE_RAM`). Anything else is a shove: they're knocked apart by weight, drag each
+other along a little, and curve onto their new line like a glance (`redirect`).
 
 ## Raised decks and jumping
 

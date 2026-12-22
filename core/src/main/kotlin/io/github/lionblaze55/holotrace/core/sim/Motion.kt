@@ -124,6 +124,17 @@ object Physics {
     private const val GLANCE_ARMOR_ANGLE = 0.05
     /** In a head-on ram, how much harder (weight times speed) one side must hit to ride through it; closer than this and both shatter. */
     const val RAM_EDGE = 1.15
+    /**
+     * How hard a cycle must drive its nose into another's side to shatter it, as a share of the match's
+     * middle top speed ([Stats.ref]) between two of the same weight. 0.7 is about 45 degrees flat out.
+     */
+    const val SIDE_RAM = 0.7
+    /** Half a cycle's width in metres, for cycles touching each other. */
+    const val BODY_HALF_WIDTH = 0.55
+    /** How much of the difference in speed along each other's sides two cycles that bump share out. */
+    const val BUMP_DRAG = 0.4
+    /** The most a bump from another cycle turns you, in radians (40 degrees). */
+    val BUMP_TURN = Math.toRadians(40.0)
 
     /** The widest glancing angle anything gets, in degrees. */
     const val GLANCE_MAX_DEG = 70.0

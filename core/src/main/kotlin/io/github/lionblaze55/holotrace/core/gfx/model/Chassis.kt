@@ -160,10 +160,10 @@ class Mount(var seat: FloatArray, var hands: FloatArray, var feet: FloatArray, v
 
 /**
  * A finished chassis: its body mesh and where the rider sits, holds on and rests their feet,
- * and the tail point (for exhaust effects), and whether it's a [trike] (which doesn't lean).
+ * the tail point (for exhaust effects), the back wheel (its axle's place and its radius), and whether it's a [trike] (which doesn't lean).
  */
 class ChassisModel(
-    val key: String, val mesh: ModelMesh, val seat: FloatArray, val hands: FloatArray, val feet: FloatArray, val tail: FloatArray,
+    val key: String, val mesh: ModelMesh, val seat: FloatArray, val hands: FloatArray, val feet: FloatArray, val tail: FloatArray, val rear: FloatArray,
     val trike: Boolean,
 )
 
@@ -448,6 +448,6 @@ fun chassisModel(d: Design): ChassisModel {
         for (w in wheels) p.take(discWheel(w.r * k, w.w, d.part("wheel")), w.x, w.r * k, w.z * sz)
         ChassisModel(key, p.merged(), f(m.seat[0], m.seat[1] + lift), f(m.hands[0], m.hands[1] + lift, m.hands[2] * sz),
             f(m.feet[0], m.feet[1] + lift, m.feet[2] * sz), f(m.tail[0], m.tail[1] + lift),
-            sp.trike)
+            wheels.minBy { it.x }.let { f(it.x, it.r * k) }, sp.trike)
     }
 }

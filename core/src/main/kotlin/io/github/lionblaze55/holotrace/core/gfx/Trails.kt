@@ -48,23 +48,29 @@ layout(location = 0) in vec3 aPos;
 layout(location = 2) in float aAlong;
 layout(location = 3) in vec2 aUv;
 uniform mat4 uViewProj; uniform float uHead, uPxw;
-out vec2 vUv; out float vAlong; out vec3 vW;
+out vec2 vUv; out float vAlong, vH; out vec3 vW;
 void main() {
   vUv = aUv; vAlong = aAlong;
   vec3 p = aPos;
   // the wall rises out of the tail: low right behind the cycle, full height a dozen metres back,
   // so it never hides the rider from the chase camera
-  p.y -= 0.992 * (1.0 - smoothstep(0.0, 13.0, uHead - aAlong)) * step(0.5, aUv.y);
+  float drop = 0.992 * (1.0 - smoothstep(0.0, 13.0, uHead - aAlong));
+  p.y -= drop * step(0.5, aUv.y);
+  vH = step(0.5, aUv.y) * (1.6 - drop);   // height above the deck
   vW = p;
   gl_Position = uViewProj * vec4(p, 1.0);
   if (aUv.y > 1.5) gl_Position.x += aUv.x * uPxw * gl_Position.w;
 }"""
 
         const val FS = """
-in vec2 vUv; in float vAlong; in vec3 vW;
-uniform vec3 uColor, uCam; uniform float uTime, uStyle, uSpecial, uAlpha, uDerez, uOwn, uTail;
+in vec2 vUv; in float vAlong, vH; in vec3 vW;
+uniform vec3 uColor, uCam, uTyre; uniform float uTime, uStyle, uSpecial, uAlpha, uDerez, uOwn, uTail;
 vec3 hue(float h) { return clamp(abs(mod(h * 6.0 + vec3(0, 4, 2), 6.0) - 3.0) - 1.0, 0.0, 1.0); }
 void main() {
+  // the wall starts at the back of the rear tyre and follows its curve (uTyre: the axle's and the tyre's
+  // back edge's distance along, and the tyre's radius)
+  float up = vH / uTyre.z - 1.0;
+  if (vAlong > mix(uTyre.x, uTyre.y, sqrt(max(0.0, 1.0 - up * up)))) discard;
   float v = vUv.y;
   float top = step(0.88, v), bot = step(v, 0.07);
   float body = 0.8;
@@ -131,6 +137,11 @@ class TrailGpu(private val gl: Gl, private val kit: TrailKit, val color: Col, va
     private var full = true
     /** The wall's oldest end, distance along in metres, eased between segment steps. */
     private var tailSmooth = 0f
+    /** Where the wall starts: the back wheel's axle and its back edge, as distances along. */
+    private var axle = 1e9f
+    private var edge = 1e9f
+
+    private var tyre = 0.6f
 
     init {
         gl.bindVertexArray(vao)
@@ -158,8 +169,15 @@ class TrailGpu(private val gl: Gl, private val kit: TrailKit, val color: Col, va
         mark(slot)
     }
 
-    /** Brings the wall up to date with cycle [c]. [epochNow] changes when every wall must be rebuilt (new round, arena collapse). */
-    fun update(c: Cycle, epochNow: Int) {
+    /**
+     * Brings the wall up to date with cycle [c], whose back wheel has its axle [back] metres behind its
+     * middle and a [radius] metre tyre. [epochNow] changes when every wall must be rebuilt (new round,
+     * arena collapse).
+     */
+    fun update(c: Cycle, back: Float, radius: Float, epochNow: Int) {
+        tyre = radius
+        // (a shattered rider's wall stays as it was)
+        if (c.alive) { axle = c.wakeAt(back.toDouble(), c.rx, c.rz).toFloat() * 1.6f; edge = c.wakeAt((back + radius).toDouble(), c.rx, c.rz).toFloat() * 1.6f }
         val segs = c.segs; val M = TrailKit.SLOTS
         val first = if (segs.isNotEmpty()) segs.first().n else c.segN
         val last = if (segs.isNotEmpty()) segs.last().n else first - 1
@@ -203,12 +221,10 @@ class TrailGpu(private val gl: Gl, private val kit: TrailKit, val color: Col, va
     }
 
     /**
-     * Draws the wall. [alive] picks the derez flicker for a dead rider's wall; [headAlong] is the
-     * distance along at the cycle (the wall grows out of the tail there); [alpha] fades it (0.55 for reflections).
+     * Draws the wall. [alive] picks the derez flicker for a dead rider's wall; [alpha] fades it (0.55 for
+     * reflections).
      */
-    fun draw(f: FrameCtx, sc: StateCache, alive: Boolean, headAlong: Float, alpha: Float = 1f, mirror: Boolean = false) {
-        // the tail end creeps forward smoothly even though segments expire 1.6 m at a time
-
+    fun draw(f: FrameCtx, sc: StateCache, alive: Boolean, alpha: Float = 1f, mirror: Boolean = false) {
         sc.apply(State.ALPHA, mirror)
         val p = kit.prog
         p.use()
@@ -216,7 +232,8 @@ class TrailGpu(private val gl: Gl, private val kit: TrailKit, val color: Col, va
         p.f3("uColor", color.r, color.g, color.b); p.f3("uCam", f.cam[0], f.cam[1], f.cam[2])
         p.f1("uTime", f.time); p.f1("uStyle", style.toFloat()); p.f1("uSpecial", special.toFloat())
         p.f1("uAlpha", alpha); p.f1("uDerez", if (alive) 0f else 1f); p.f1("uOwn", if (own && !mirror) 1f else 0f)
-        p.f1("uHead", if (alive) headAlong else 1e9f)
+        p.f1("uHead", if (alive) edge else 1e9f)
+        p.f3("uTyre", axle, edge, tyre)
         p.f1("uPxw", TrailKit.CAP_PX / f.width)
         p.f1("uTail", tailSmooth)
         gl.bindVertexArray(vao)

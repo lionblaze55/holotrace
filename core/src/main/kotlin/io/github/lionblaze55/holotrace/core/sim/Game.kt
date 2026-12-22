@@ -412,7 +412,7 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
         }
         // wakes are laid last, once every hit is settled: a cycle that glanced has been put back on
         // its own side, and its wake must follow it there rather than poke through the wall it hit
-        for (c in cycles) if (c.alive) emitTrail(c)
+        for (c in cycles) if (c.alive) { emitTrail(c); c.wakeStart = c.wakeAt(c.stats.half, c.x, c.z) }
     }
 
     /** Lays a new wake segment whenever the cycle has moved [Physics.SEG_LEN] since the last one. */

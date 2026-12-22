@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.9.3
+
+- **Wakes start at the back tyre.** They used to start in the middle of the cycle, so riding into
+  someone's back wheel counted as hitting their wake.
+- **Bumping into a cycle bounces you both apart** and turns you onto a new line, the lighter one more
+  than the heavier.
+- **Side rams.** Drive your nose hard into someone's side in an arena and they shatter. Speed, angle
+  and weight all count, and an Aegis takes the hit.
+
 ## 2.9.2
 
 - **LAN rooms work from phones again.** A phone joining (or hosting) a LAN room was disconnected the

@@ -11,11 +11,12 @@ import io.github.lionblaze55.holotrace.core.gfx.geom.IndexedGeo
  * The parts of a cycle that move separately when it's drawn:
  * [body] is the chassis, wheels and the rider's legs; [upper] (torso and arms) sits at
  * [upperPos] and rocks about it; [head] sits at [headPos] in the upper body's frame.
- * [tail] is the back of the cycle (for effects). A [trike] doesn't lean into turns.
+ * [tail] is the back of the cycle (for effects), and [rear] the back wheel: where its axle is along the
+ * cycle, and its radius. A [trike] doesn't lean into turns.
  * Units are model units, scaled by [MODEL_SCALE] when drawn.
  */
 class CycleModel(
-    val key: String, val body: ModelMesh, val upper: ModelMesh, val head: ModelMesh, val upperPos: FloatArray, val headPos: FloatArray, val tail: FloatArray,
+    val key: String, val body: ModelMesh, val upper: ModelMesh, val head: ModelMesh, val upperPos: FloatArray, val headPos: FloatArray, val tail: FloatArray, val rear: FloatArray,
     val trike: Boolean = false,
 )
 
@@ -26,7 +27,7 @@ fun cycleModel(d: Design): CycleModel {
     val ch = chassisModel(d)
     val rg = riderModel(ch, d)
     return modelCache.get(rg.key) {
-        CycleModel(rg.key, join(ch.mesh, rg.lower), rg.upper, rg.head, f(ch.seat[0], ch.seat[1], 0), f(rg.headPos[0] * rg.sc, rg.headPos[1] * rg.sc, 0), ch.tail,
+        CycleModel(rg.key, join(ch.mesh, rg.lower), rg.upper, rg.head, f(ch.seat[0], ch.seat[1], 0), f(rg.headPos[0] * rg.sc, rg.headPos[1] * rg.sc, 0), ch.tail, ch.rear,
             ch.trike)
     }
 }
