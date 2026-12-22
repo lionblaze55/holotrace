@@ -18,6 +18,7 @@ computer. The Android app wraps them in a view, touch controls, menus and networ
 ```
 core/src/main/kotlin/io/github/lionblaze55/holotrace/core/
   data/      cycles, paints, designs, arenas, skyways, map sizes, campaign events, the story
+  input/     Controls: sticks, keys, triggers and buttons in, what the game rides by out
   sim/       Game (rounds, the tick, movement, respawns, pickups), Walls (hits, glancing, rams),
              Bots (bot steering), Cycle, Motion (physics constants and one cycle's movement),
              Track (skyway geometry), Geometry (wake segments and the grid), events

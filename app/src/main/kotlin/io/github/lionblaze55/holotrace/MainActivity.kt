@@ -152,10 +152,12 @@ class MainActivity : ComponentActivity() {
         return super.dispatchKeyEvent(e)
     }
 
-    /** A controller's sticks. */
+    /** A controller's left stick and left trigger (which comes as one of two axes, depending on the controller). */
     override fun dispatchGenericMotionEvent(e: MotionEvent): Boolean {
         if (e.source and InputDevice.SOURCE_JOYSTICK == InputDevice.SOURCE_JOYSTICK && e.action == MotionEvent.ACTION_MOVE) {
-            app.controls.stick(e.getAxisValue(MotionEvent.AXIS_X), e.getAxisValue(MotionEvent.AXIS_Y)); return true
+            app.controls.stick(e.getAxisValue(MotionEvent.AXIS_X), e.getAxisValue(MotionEvent.AXIS_Y),
+                maxOf(e.getAxisValue(MotionEvent.AXIS_LTRIGGER), e.getAxisValue(MotionEvent.AXIS_BRAKE)))
+            return true
         }
         return super.dispatchGenericMotionEvent(e)
     }

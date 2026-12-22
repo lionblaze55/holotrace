@@ -358,7 +358,6 @@ class Engine(private val audio: AudioOut, private val haptics: Haptics, private 
             item = c?.item?.let { Pickups.ALL[it]?.name }, itemColor = c?.item?.let { 0xff000000.toInt() or Paints.rgb(Pickups.ALL[it]?.hex ?: "#ffffff") } ?: 0,
             jumpReady = (c?.jumpT ?: 0.0) <= 0, center = centre, feed = feed.toList(), map = map, flash = flash, fps = fpsText,
             tags = r?.nameTags?.toList() ?: emptyList(), bufW = w, bufH = h,
-            thr = 0f,
         )
         controls.post { controls.charge = hud.charge; controls.jumpReady = hud.jumpReady; controls.item = hud.item?.let { it to hud.itemColor } }
     }

@@ -1,14 +1,17 @@
 # Changelog
 
-## Unreleased
+## 2.9.1
 
 - **The bikes ride more differently.** Turning now costs speed, and how much depends on Handling:
   least for the Razor, most for the Bastion. Acceleration matters after every corner. The Bastion
   can lean on a race track's rails and hardly slow down.
-- **Slow down by feel with the joystick.** With Automatic speed, pulling back now eases you off in
-  proportion before it brakes, where it used to be all or nothing. At rest you're at full speed.
-- **Joystick at full throttle.** With Throttle speed you can steer and still get full throttle.
-  Before, only dead straight forward gave you top speed. Controller sticks get the same fix.
+- **Simpler controls.** The joystick is the default for new players, and you always ride flat out
+  unless you slow down. Pulling the stick back now eases you off in proportion before it brakes,
+  where it used to be all or nothing.
+- **Slowing down by feel on keyboards and controllers too.** Tap S to ease off and hold it to brake.
+  Controllers use the left stick or how far you squeeze the left trigger.
+- **Removed** the Buttons steering option and the Manual and Throttle speed modes, with their slider.
+  If you used Buttons you'll be on the joystick after updating; change it in Settings.
 - In-game help and the wiki match how the game works now.
 
 ## 2.9.0

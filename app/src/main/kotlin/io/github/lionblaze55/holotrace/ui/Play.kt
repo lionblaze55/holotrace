@@ -80,7 +80,7 @@ fun PlayScreen(app: AppModel) {
     LaunchedEffect(Unit) { while (true) { withFrameMillis { hud = app.engine.hud } } }
     LaunchedEffect(s.ended) { s.ended?.let { app.say(it, 4000); app.endSession(); app.go(Screen.MULTI) } }
     Box(Modifier.fillMaxSize()) {
-        if (s.results == null) Hud(hud, app.save.settings.speed == "throttle")
+        if (s.results == null) Hud(hud)
         hud.flash?.let { (c, k, t0) -> Flash(c, k, t0) }
         if (app.paused && s.results == null) PauseMenu(app)
         s.results?.let { ResultsPanel(app) }
@@ -99,7 +99,7 @@ private val glow = Shadow(Color(0xB3FF7A1A), Offset(0f, 0f), 14f)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Hud(h: HudFrame, throttle: Boolean) {
+private fun Hud(h: HudFrame) {
     Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 14.dp, vertical = 10.dp)) {
         // top left: what's going on, the scores, the status line
         Column(Modifier.align(Alignment.TopStart).widthIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -131,7 +131,6 @@ private fun Hud(h: HudFrame, throttle: Boolean) {
         // bottom centre: speed and boost charge
         Column(Modifier.align(Alignment.BottomCenter), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (throttle) Box(Modifier.size(6.dp, 30.dp).background(Color(0x33FFFFFF)))
                 Text("${h.speed}", style = Holo.heading.copy(fontSize = 34.sp, fontWeight = FontWeight.Black, shadow = glow))
                 Text("KM/H", style = Holo.hint.copy(fontSize = 11.sp, letterSpacing = 2.sp), modifier = Modifier.padding(bottom = 6.dp))
                 Box(Modifier.padding(bottom = 10.dp).width(180.dp).height(8.dp).background(Color(0x22FFFFFF))) {
@@ -197,7 +196,7 @@ private fun PauseMenu(app: AppModel) {
             Text(if (s.kind == Kind.OFFLINE) "PAUSED" else "MENU", style = Holo.heading.copy(fontSize = 22.sp))
             if (s.kind != Kind.OFFLINE) Text("The match keeps running.", style = Holo.hint)
             HoloButton("Resume", Modifier.fillMaxWidth(), primary = true) { app.setPause(false) }
-            Choice("Steering", listOf("drag" to "Wheel", "stick" to "Stick", "tilt" to "Tilt", "buttons" to "Buttons"), app.save.settings.control) { v -> app.setSettings { it.copy(control = v) }; if (v == "tilt") app.controls.calibrateTilt() }
+            Choice("Steering", listOf("stick" to "Stick", "drag" to "Wheel", "tilt" to "Tilt"), app.save.settings.control) { v -> app.setSettings { it.copy(control = v) }; if (v == "tilt") app.controls.calibrateTilt() }
             if (app.save.settings.control == "tilt") HoloButton("Re-centre tilt", Modifier.fillMaxWidth()) { app.controls.calibrateTilt(); app.say("Tilt centred") }
             if (s.kind == Kind.HOST) HoloButton("End match, back to lobby", Modifier.fillMaxWidth()) { app.paused = false; s.backToLobby(); app.go(Screen.LOBBY) }
             HoloButton(if (s.kind == Kind.OFFLINE) "Quit to menu" else "Leave room", Modifier.fillMaxWidth()) {

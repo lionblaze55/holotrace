@@ -6,27 +6,31 @@ All of these are in **Settings**. Changes apply right away, even mid-match from 
 
 | Setting | How it works |
 |---|---|
-| Touch wheel (default) | Drag left and right anywhere on the left half of the screen. How far you drag is how hard you turn. |
-| Joystick | A stick appears under your thumb. Left and right steer; pull back to slow down, all the way back to brake. |
+| Joystick (default) | Put your thumb down on the left half and a stick appears under it. Left and right steer; pull back to slow down, all the way back to brake. |
+| Touch wheel | Drag left and right anywhere on the left half of the screen. How far you drag is how hard you turn. |
 | Tilt | Hold the phone like a steering wheel. Tilt is calibrated when you pick it; tap **Calibrate tilt** if it drifts, or **Invert tilt** if it steers the wrong way. |
-| Buttons | Left and right buttons, like a keyboard. |
 
 **Steering sensitivity** scales how much the cycle turns for a given drag or tilt.
 **Left-handed layout** mirrors the screen: steer with your right thumb, buttons on the left.
 
 ## Speed
 
-| Setting | How it works |
-|---|---|
-| Automatic (default) | Top speed unless you slow down. Hold the open side of the screen, or BRAKE, to brake. With the joystick, pull back to ease off: the further back, the slower, and all the way back brakes hard. Easing off pauses your boost, and it picks up again when you let go. |
-| Manual | A slower cruising speed. Hold ACCEL for top speed, BRAKE to slow down. |
-| Throttle | The joystick's up and down, a slider (with tilt) or a controller stick sets your speed. Push a stick anywhere from straight up to a full diagonal for top speed, so you can steer flat out. |
+You ride at top speed by yourself, so you only have to think about slowing down:
+
+- **Ease off** by pulling the joystick back, or a controller's left stick or left trigger. The further
+  you pull, the slower you go, and all the way brakes hard. The first bit does nothing, so your thumb
+  can sag while you steer. On a keyboard, tap S to ease off and hold it to brake.
+- **Brake at once** by holding the BRAKE button or the open right side of the screen. With tilt, the
+  left side brakes too. Braking also tightens your turn.
+
+Easing off pauses your boost, which charges meanwhile and picks up again when you let go. Braking
+switches it off.
 
 ## Buttons
 
 - **JUMP** hops over walls. You can jump again the moment you land. Your wake follows you through
   the air, so a jump leaves an arch other riders can ride under. Turn on **Shake to jump** in
-  Settings and a quick shake of the phone jumps too, with any steering or speed mode.
+  Settings and a quick shake of the phone jumps too, whatever steering you use.
 - **BOOST** burns the charge bar for a kick past top speed. It lets go by itself when the bar runs out.
 - **ITEM** uses the pickup you're holding. It only shows when you have one.
 - **Sharp turns:** swipe sideways with your other hand for an instant 90° turn that leaves a
@@ -40,9 +44,8 @@ All of these are in **Settings**. Changes apply right away, even mid-match from 
 |---|---|
 | A / D or ← / → | Steer |
 | Q / E | Sharp turn left / right |
-| W or Shift | Boost |
-| S | Brake |
-| + / − | Throttle up / down (throttle mode) |
+| W, ↑ or Shift | Boost |
+| S or ↓ | Slow down; hold to brake |
 | Space | Jump |
 | F | Use item |
 | Esc or P | Pause |
@@ -53,10 +56,10 @@ Any Bluetooth or USB controller Android recognises works:
 
 | Control | Does |
 |---|---|
-| Left stick or D-pad | Steer (the stick's up and down sets the speed in throttle mode) |
+| Left stick or D-pad | Steer; pull back to slow down |
 | L1 / R1 | Sharp turn left / right |
 | R2 | Boost |
-| L2 | Brake |
+| L2 | Slow down; all the way brakes |
 | A or B | Jump |
 | X or Y | Use item |
 | Start | Pause |

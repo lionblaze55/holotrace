@@ -92,8 +92,8 @@ fun HowTo(app: AppModel) {
                 append(".")
             }, style = Holo.body.copy(lineHeight = 20.sp))
             P("Sharp turns:", "swipe sideways with your right hand (or press Q / E, or a controller's bumpers) for an instant 90° turn that leaves a square corner in your wake.")
-            P("Touch:", "drag left or right anywhere on the left half to steer (like a wheel), or switch to tilt steering in Settings and hold the phone like a steering wheel. You ride at top speed by yourself. Hold a finger on the right side of the screen, or the BRAKE button, to slow down for a tight turn. JUMP sits under your thumb in the corner (or turn on Shake to jump in Settings and give the phone a quick shake). Tap BOOST once to burn the charge bar for a kick past top speed; it lets go by itself. Settings has manual speed controls if you'd rather work the throttle yourself.")
-            P("Keyboard and controllers:", "A/D or arrows steer, Q/E sharp turn, W/Shift boost, S brake, +/- throttle, Space jump, F item, Esc pause. Controllers work too.")
+            P("Touch:", "put your left thumb down anywhere on the left half and a joystick appears under it. Left and right steer. You ride at top speed by yourself: pull the stick back to slow down for a turn, or all the way back to brake. Holding a finger on the right side of the screen, or the BRAKE button, brakes too. In Settings you can switch to a touch wheel or to tilt steering. JUMP sits under your thumb in the corner (or turn on Shake to jump in Settings and give the phone a quick shake). Tap BOOST once to burn the charge bar for a kick past top speed; it lets go by itself.")
+            P("Keyboard and controllers:", "A/D or arrows steer, Q/E sharp turn, W/Shift boost, S slow down (hold to brake), Space jump, F item, Esc pause. Controllers work too: pull the left stick back or squeeze the left trigger to slow down.")
             P("Before each match", "the camera flies over the map and then settles behind your cycle. Offline, tap the screen to skip it.")
         }
     }
@@ -108,10 +108,8 @@ fun SettingsScreen(app: AppModel) {
     var confirmReset by remember { mutableStateOf(false) }
     ScreenFrame("Settings", { app.go(Screen.MAIN) }) {
         Panel(Modifier.widthIn(max = 720.dp).verticalScroll(rememberScrollState())) {
-            Choice("Steering", listOf("drag" to "Touch wheel", "stick" to "Joystick", "tilt" to "Tilt", "buttons" to "Buttons"), s.control) { v -> app.setSettings { it.copy(control = v) }; if (v == "tilt") app.controls.calibrateTilt() }
-            Text(when (s.control) { "drag" -> "Drag left and right anywhere on the left half."; "stick" -> "A joystick appears under your thumb: left/right steers, pull back to slow down, all the way back to brake."; "tilt" -> "Hold the phone like a steering wheel."; else -> "Left and right buttons, keyboard style." }, style = Holo.hint)
-            Choice("Speed", listOf("auto" to "Automatic", "manual" to "Manual", "throttle" to "Throttle"), s.speed) { v -> app.setSettings { it.copy(speed = v) } }
-            Text(when (s.speed) { "auto" -> "Top speed unless you slow down: pull the joystick back, hold the open side of the screen, or hold BRAKE."; "manual" -> "A slower default speed. Hold ACCEL for top speed, BRAKE to slow down."; else -> "The joystick's up and down, the tilt slider or a controller stick sets your speed." }, style = Holo.hint)
+            Choice("Steering", listOf("stick" to "Joystick", "drag" to "Touch wheel", "tilt" to "Tilt"), s.control) { v -> app.setSettings { it.copy(control = v) }; if (v == "tilt") app.controls.calibrateTilt() }
+            Text(when (s.control) { "stick" -> "A joystick appears under your thumb: left/right steers, pull back to slow down, all the way back to brake."; "drag" -> "Drag left and right anywhere on the left half. Hold the open side of the screen to brake."; else -> "Hold the phone like a steering wheel. Touch the screen to brake." }, style = Holo.hint)
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Box(Modifier.weight(1f)) { LabeledSlider("Steering sensitivity", s.steerSens.toFloat(), 0.6f..1.6f, "%.2f".format(s.steerSens)) { v -> app.setSettings { it.copy(steerSens = v.toDouble()) } } }
                 Box(Modifier.weight(1f)) { LabeledSlider("Button size", s.btnScale.toFloat(), 0.8f..1.3f, "%.2f".format(s.btnScale)) { v -> app.setSettings { it.copy(btnScale = v.toDouble()) } } }

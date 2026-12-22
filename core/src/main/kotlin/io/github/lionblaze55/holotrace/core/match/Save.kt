@@ -24,8 +24,7 @@ import kotlin.random.Random
 
 /**
  * Player settings.
- * @property control steering: "drag" (touch wheel), "stick" (joystick), "tilt" or "buttons".
- * @property speed "auto" (always flat out, hold to brake), "manual" (hold to accelerate) or "throttle".
+ * @property control steering: "stick" (joystick), "drag" (touch wheel) or "tilt".
  * @property quality graphics: "low", "med" or "high".
  * @property camDist chase camera distance multiplier.
  * @property autoUpdate check GitHub for a new version at start (at most every few hours).
@@ -35,7 +34,7 @@ import kotlin.random.Random
  *   was set by players working round tilt being backwards (fixed in 2.8.3), so it's left behind.
  */
 data class Settings(
-    val control: String = "drag", val speed: String = "auto", val steerSens: Double = 1.0, val btnScale: Double = 1.0, val mirror: Boolean = false,
+    val control: String = "stick", val steerSens: Double = 1.0, val btnScale: Double = 1.0, val mirror: Boolean = false,
     val tiltSens: Double = 1.0, val tiltInvert: Boolean = false, val swipeTurn: Boolean = true, val shakeJump: Boolean = false, val campPickups: Boolean = true, val haptics: Boolean = true,
     val music: Double = 0.5, val sfx: Double = 0.8, val engine: Double = 0.4, val quality: String = "med", val showFps: Boolean = false, val highFps: Boolean = true,
     val camDist: Double = 1.0, val nameTags: Boolean = true, val autoUpdate: Boolean = true,
@@ -88,7 +87,7 @@ data class SaveData(
         private fun JsonObject.strings(k: String): Set<String> = (this[k] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content }?.toSet() ?: emptySet()
 
         private fun settingsJson(s: Settings) = buildJsonObject {
-            put("control", s.control); put("speed", s.speed); put("steerSens", s.steerSens); put("btnScale", s.btnScale); put("mirror", s.mirror)
+            put("control", s.control); put("steerSens", s.steerSens); put("btnScale", s.btnScale); put("mirror", s.mirror)
             put("tiltSens", s.tiltSens); put("tiltFlip", s.tiltInvert); put("swipeTurn", s.swipeTurn); put("shakeJump", s.shakeJump); put("campPickups", s.campPickups); put("haptics", s.haptics)
             put("music", s.music); put("sfx", s.sfx); put("engine", s.engine); put("quality", s.quality); put("showFps", s.showFps); put("highFps", s.highFps)
             put("camDist", s.camDist); put("nameTags", s.nameTags); put("autoUpdate", s.autoUpdate)
@@ -99,7 +98,7 @@ data class SaveData(
             val d = Settings(); if (o == null) return d
             fun pick(k: String, ok: List<String>, def: String) = o.str(k)?.takeIf { it in ok } ?: def
             return Settings(
-                control = pick("control", listOf("drag", "stick", "tilt", "buttons"), d.control), speed = pick("speed", listOf("auto", "manual", "throttle"), d.speed),
+                control = pick("control", listOf("stick", "drag", "tilt"), d.control),
                 steerSens = (o.dbl("steerSens") ?: d.steerSens).coerceIn(0.4, 2.0), btnScale = (o.dbl("btnScale") ?: d.btnScale).coerceIn(0.7, 1.4), mirror = o.bool("mirror") ?: d.mirror,
                 tiltSens = (o.dbl("tiltSens") ?: d.tiltSens).coerceIn(0.4, 2.5), tiltInvert = o.bool("tiltFlip") ?: d.tiltInvert, swipeTurn = o.bool("swipeTurn") ?: d.swipeTurn, shakeJump = o.bool("shakeJump") ?: d.shakeJump,
                 campPickups = o.bool("campPickups") ?: d.campPickups, haptics = o.bool("haptics") ?: d.haptics,
