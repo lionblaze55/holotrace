@@ -59,7 +59,8 @@ import io.github.lionblaze55.holotrace.core.match.Settings
 @Composable
 fun MainMenu(app: AppModel) {
     val s = app.save
-    MainMenuView(app.platform.version, "${s.design.emblem} ${s.name}", rgb(Paints.rgb(s.design.trail)), Cycles.byId(s.design.chassis).name, app.platform.online,
+    var quitting by remember { mutableStateOf(false) }
+    MainMenuView(app.platform.version, "${s.design.emblem} ${s.name}", rgb(Paints.rgb(s.design.trail)), Cycles.byId(s.design.chassis).name,
         Modifier.windowInsetsPadding(WindowInsets.safeDrawing)) {
         when (it) {
             MenuItem.MULTIPLAYER -> app.go(Screen.MULTI)
@@ -68,6 +69,14 @@ fun MainMenu(app: AppModel) {
             MenuItem.GARAGE -> app.go(Screen.GARAGE)
             MenuItem.SETTINGS -> app.go(Screen.SETTINGS)
             MenuItem.HOW_TO -> app.go(Screen.HOWTO)
+            MenuItem.QUIT -> { app.audio.synth.sfx.click(); quitting = true }
+        }
+    }
+    if (quitting) Modal({ quitting = false }) {
+        Text("QUIT HOLOTRACE?", style = Holo.heading.copy(fontSize = 20.sp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            HoloButton("Cancel", Modifier.weight(1f)) { quitting = false }
+            HoloButton("Quit", Modifier.weight(1f), primary = true) { app.platform.quit() }
         }
     }
 }
@@ -125,6 +134,7 @@ fun SettingsScreen(app: AppModel) {
             Choice("Graphics", listOf("low" to "Low", "med" to "Medium", "high" to "High"), s.quality) { v -> app.setSettings { it.copy(quality = v) } }
             Text(when (s.quality) { "low" -> "Fastest: lower resolution and no smoothing of edges. For older phones and laptops."; "med" -> "Recommended."; else -> "Full resolution and reflections in the arena deck. Needs a fast GPU." } + " The frame rate is kept steady by lowering the resolution a little when needed.", style = Holo.hint)
             LabeledSlider("Camera distance", s.camDist.toFloat(), 0.75f..1.5f, "%.2f".format(s.camDist)) { v -> app.setSettings { it.copy(camDist = v.toDouble()) } }
+            if (!app.platform.touch) Choice("Menu and text size", listOf("0.8" to "Small", "1.0" to "Normal", "1.25" to "Large", "1.5" to "Huge"), s.menuScale.toString()) { v -> app.setSettings { it.copy(menuScale = v.toDouble()) } }
             if (app.platform.updates) {
                 FieldLabel("Updates")
                 LabeledSwitch("Check for updates when the app opens", s.autoUpdate, "Asks GitHub at most every few hours") { v -> app.setSettings { it.copy(autoUpdate = v) } }
@@ -133,14 +143,12 @@ fun SettingsScreen(app: AppModel) {
                     Text("Version ${app.platform.version}" + (app.platform.lastUpdateCheck?.let { " · last checked $it" } ?: ""), style = Holo.hint)
                 }
             } else Text("Version ${app.platform.version}", style = Holo.hint)
-            if (app.platform.online) {
-                FieldLabel("Custom TURN relay (advanced)")
-                Text("Online rooms connect phones directly, with public relays as a fallback. If two players still can't connect, add your own TURN server here on both phones.", style = Holo.hint)
-                TextBox(s.turnUrl, "turn:your.server:3478") { v -> app.setSettings { it.copy(turnUrl = v.trim()) } }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Box(Modifier.weight(1f)) { TextBox(s.turnUser, "username") { v -> app.setSettings { it.copy(turnUser = v.trim()) } } }
-                    Box(Modifier.weight(1f)) { TextBox(s.turnPass, "password") { v -> app.setSettings { it.copy(turnPass = v.trim()) } } }
-                }
+            FieldLabel("Custom TURN relay (advanced)")
+            Text("Online rooms connect players directly, with public relays as a fallback. If two players still can't connect, add your own TURN server here on both devices.", style = Holo.hint)
+            TextBox(s.turnUrl, "turn:your.server:3478") { v -> app.setSettings { it.copy(turnUrl = v.trim()) } }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.weight(1f)) { TextBox(s.turnUser, "username") { v -> app.setSettings { it.copy(turnUser = v.trim()) } } }
+                Box(Modifier.weight(1f)) { TextBox(s.turnPass, "password") { v -> app.setSettings { it.copy(turnPass = v.trim()) } } }
             }
             if (!confirmReset) HoloButton("Reset all progress", small = true) { confirmReset = true }
             else FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -235,21 +243,21 @@ fun Modal(onDismiss: () -> Unit, content: @Composable androidx.compose.foundatio
 /** The settings only a phone has: on-screen controls, tilt, shake, vibration and the screen's refresh rate. */
 @Composable
 private fun TouchSettings(app: AppModel, s: Settings) {
-        Choice("Steering", listOf("stick" to "Joystick", "drag" to "Touch wheel", "tilt" to "Tilt"), s.control) { v -> app.setSettings { it.copy(control = v) }; if (v == "tilt") app.controls.calibrateTilt() }
-        Text(when (s.control) { "stick" -> "A joystick appears under your thumb: left/right steers, pull back to slow down, all the way back to brake."; "drag" -> "Drag left and right anywhere on the left half. Hold the open side of the screen to brake."; else -> "Hold the phone like a steering wheel. Touch the screen to brake." }, style = Holo.hint)
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Box(Modifier.weight(1f)) { LabeledSlider("Steering sensitivity", s.steerSens.toFloat(), 0.6f..1.6f, "%.2f".format(s.steerSens)) { v -> app.setSettings { it.copy(steerSens = v.toDouble()) } } }
-            Box(Modifier.weight(1f)) { LabeledSlider("Button size", s.btnScale.toFloat(), 0.8f..1.3f, "%.2f".format(s.btnScale)) { v -> app.setSettings { it.copy(btnScale = v.toDouble()) } } }
-        }
-        LabeledSwitch("Left-handed layout", s.mirror, "Steer with the right thumb, buttons on the left") { v -> app.setSettings { it.copy(mirror = v) } }
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { LabeledSlider("Tilt sensitivity", s.tiltSens.toFloat(), 0.5f..2f, "%.2f".format(s.tiltSens)) { v -> app.setSettings { it.copy(tiltSens = v.toDouble()) } } }
-            HoloButton("Calibrate tilt", small = true) { app.controls.calibrateTilt(); app.say("Tilt centred. Hold the phone how you'll play.") }
-        }
-        LabeledSwitch("Invert tilt", s.tiltInvert) { v -> app.setSettings { it.copy(tiltInvert = v) } }
-        LabeledSwitch("Swipe to turn", s.swipeTurn, "A quick sideways swipe with your right hand is an instant 90° turn") { v -> app.setSettings { it.copy(swipeTurn = v) } }
-        LabeledSwitch("Shake to jump", s.shakeJump, "Give the phone a quick shake to jump, whatever controls you use") { v -> app.setSettings { it.copy(shakeJump = v) } }
-        LabeledSwitch("Vibration", s.haptics) { v -> app.setSettings { it.copy(haptics = v) } }
-        LabeledSwitch("High refresh rate", s.highFps, "Run at your screen's top refresh rate (90, 120 or 144 Hz) if it has one. Smoother, but uses more battery") { v -> app.setSettings { it.copy(highFps = v) } }
+    Choice("Steering", listOf("stick" to "Joystick", "drag" to "Touch wheel", "tilt" to "Tilt"), s.control) { v -> app.setSettings { it.copy(control = v) }; if (v == "tilt") app.controls.calibrateTilt() }
+    Text(when (s.control) { "stick" -> "A joystick appears under your thumb: left/right steers, pull back to slow down, all the way back to brake."; "drag" -> "Drag left and right anywhere on the left half. Hold the open side of the screen to brake."; else -> "Hold the phone like a steering wheel. Touch the screen to brake." }, style = Holo.hint)
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Box(Modifier.weight(1f)) { LabeledSlider("Steering sensitivity", s.steerSens.toFloat(), 0.6f..1.6f, "%.2f".format(s.steerSens)) { v -> app.setSettings { it.copy(steerSens = v.toDouble()) } } }
+        Box(Modifier.weight(1f)) { LabeledSlider("Button size", s.btnScale.toFloat(), 0.8f..1.3f, "%.2f".format(s.btnScale)) { v -> app.setSettings { it.copy(btnScale = v.toDouble()) } } }
+    }
+    LabeledSwitch("Left-handed layout", s.mirror, "Steer with the right thumb, buttons on the left") { v -> app.setSettings { it.copy(mirror = v) } }
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) { LabeledSlider("Tilt sensitivity", s.tiltSens.toFloat(), 0.5f..2f, "%.2f".format(s.tiltSens)) { v -> app.setSettings { it.copy(tiltSens = v.toDouble()) } } }
+        HoloButton("Calibrate tilt", small = true) { app.controls.calibrateTilt(); app.say("Tilt centred. Hold the phone how you'll play.") }
+    }
+    LabeledSwitch("Invert tilt", s.tiltInvert) { v -> app.setSettings { it.copy(tiltInvert = v) } }
+    LabeledSwitch("Swipe to turn", s.swipeTurn, "A quick sideways swipe with your right hand is an instant 90° turn") { v -> app.setSettings { it.copy(swipeTurn = v) } }
+    LabeledSwitch("Shake to jump", s.shakeJump, "Give the phone a quick shake to jump, whatever controls you use") { v -> app.setSettings { it.copy(shakeJump = v) } }
+    LabeledSwitch("Vibration", s.haptics) { v -> app.setSettings { it.copy(haptics = v) } }
+    LabeledSwitch("High refresh rate", s.highFps, "Run at your screen's top refresh rate (90, 120 or 144 Hz) if it has one. Smoother, but uses more battery") { v -> app.setSettings { it.copy(highFps = v) } }
 }
 

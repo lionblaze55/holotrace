@@ -61,7 +61,13 @@ runs the tests in `core/src/test/`. They need no phone and take about a minute:
 - **WheelClearTest** builds every cycle at several lengths, widths and wheel sizes and checks no
   part of the body sits inside the open middle of a wheel, where it would show through.
 
-`./gradlew :pc:test` runs **KeyboardTest**, which checks what each key does on Linux.
+`./gradlew :pc:test` runs the tests of the Linux version and of the networking it shares with the
+Android app:
+
+- **KeyboardTest** checks what each key does.
+- **LanTest** opens a LAN room and joins it over real sockets.
+- **OnlineTest** hosts and joins with a room code over real WebRTC, with a stand-in for the public
+  room server.
 
 The GitHub **Build** workflow runs `assembleDebug` and every test on each push and keeps the debug
 APK as a download.

@@ -46,9 +46,12 @@ class UiLayer(platform: PcPlatform, content: @Composable () -> Unit) {
         setContent { CompositionLocalProvider(LocalClipboardManager provides Clipboard(platform), content) }
     }
 
-    /** Draws the menus and HUD over whatever is in the window, which is [w] by [h] pixels. */
-    fun draw(w: Int, h: Int) {
+    /** Draws the menus and HUD over whatever is in the window, which is [w] by [h] pixels, at [scale] times their usual size. */
+    fun draw(w: Int, h: Int, scale: Float) {
         if (size != IntSize(w, h)) resize(w, h)
+        // everything grows with the window, but never gets too small to read
+        val density = (h / SCREEN_DP).coerceAtLeast(0.9f) * scale
+        if (scene.density.density != density) scene.density = Density(density)
         val s = surface ?: return
         skia.resetGLAll()   // the game changed OpenGL's state behind Skia's back
         scene.render(s.canvas.asComposeCanvas(), System.nanoTime())
@@ -62,8 +65,6 @@ class UiLayer(platform: PcPlatform, content: @Composable () -> Unit) {
         val rt = BackendRenderTarget.makeGL(w, h, 0, 8, 0, FramebufferFormat.GR_GL_RGBA8)
         frame = rt
         surface = Surface.makeFromBackendRenderTarget(skia, rt, SurfaceOrigin.BOTTOM_LEFT, SurfaceColorFormat.RGBA_8888, ColorSpace.sRGB)
-        // the screens were laid out for a phone on its side, so they scale with the window's height
-        scene.density = Density((h / SCREEN_DP).coerceAtLeast(1f))
         scene.size = size
     }
 
@@ -121,8 +122,11 @@ class UiLayer(platform: PcPlatform, content: @Composable () -> Unit) {
     }
 
     private companion object {
-        /** How many of the screens' own units (dp) fit in the window's height. */
-        const val SCREEN_DP = 540f
+        /**
+         * How many of the screens' own units (dp) fit in the window's height. A phone on its side has
+         * about 400, but a monitor fills less of your view, held further away, and has room to spare.
+         */
+        const val SCREEN_DP = 860f
         val MENU_KEYS = mapOf(
             GLFW_KEY_BACKSPACE to AwtKey.VK_BACK_SPACE, GLFW_KEY_DELETE to AwtKey.VK_DELETE, GLFW_KEY_ENTER to AwtKey.VK_ENTER,
             GLFW_KEY_KP_ENTER to AwtKey.VK_ENTER, GLFW_KEY_TAB to AwtKey.VK_TAB, GLFW_KEY_SPACE to AwtKey.VK_SPACE,

@@ -68,7 +68,7 @@ fun main() {
         engine.resize(target.width, target.height)
         engine.frame(target.framebuffer)
         target.show()
-        ui.draw(w[0], h[0])
+        ui.draw(w[0], h[0], app.save.settings.menuScale.toFloat())
         glfwSwapBuffers(win)
         // the mouse pointer stays out of the way during a match
         val riding = app.screen == Screen.PLAY && !app.paused && app.session?.results == null

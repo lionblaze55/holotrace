@@ -55,7 +55,7 @@ fun MultiScreen(app: AppModel) {
     DisposableEffect(Unit) { onDispose { stop?.invoke() } }
     ScreenFrame("Multiplayer", { app.go(Screen.MAIN) }) {
         Column(Modifier.widthIn(max = 720.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (app.platform.online) Panel {
+            Panel {
                 Text("ONLINE", style = Holo.label)
                 Text("Play anyone over the internet with a five-letter room code. Add bots to fill the room.", style = Holo.hint)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

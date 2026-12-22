@@ -27,20 +27,24 @@ You ride at top speed by yourself, as on the phone. The arrow keys also steer, b
 
 ## Playing with others
 
-Rooms on your own network work: one player hosts, the others press **Find games** or type the
-address the host sees. If others can't find your room, your firewall may be blocking TCP port 47730
-or UDP port 47731. Phones and computers use the same rooms.
+[Room codes and LAN rooms](Multiplayer.md) work as they do on the phone, and phones and computers can
+play in the same room. If others can't find your LAN room, your firewall may be blocking TCP port
+47730 or UDP port 47731.
 
 ## How fast it runs
 
 The game runs at your screen's refresh rate. If the computer can't keep up, it lowers the resolution
 of the game a little at a time; menus and text stay sharp. On an older laptop, set Graphics to Low.
+**Show frame rate** in Settings also shows the slowest frame of the last second, which is what to
+look at if the game feels jumpy.
+
+**Menu and text size** in Settings makes the menus and everything on screen in a match bigger or
+smaller.
 
 ## Not there yet
 
 - Changing the keys
 - Controllers
-- Online room codes
 - Updating itself
 
 ## Your save

@@ -10,6 +10,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Runnable
 import org.lwjgl.glfw.GLFW.glfwGetClipboardString
 import org.lwjgl.glfw.GLFW.glfwSetClipboardString
+import org.lwjgl.glfw.GLFW.glfwSetWindowShouldClose
 import java.util.concurrent.PriorityBlockingQueue
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.CoroutineContext
@@ -37,10 +38,13 @@ class PcPlatform(private val win: Long) : Platform {
     override fun post(delayMs: Long, f: () -> Unit) = add(delayMs, Runnable(f))
     private fun add(delayMs: Long, r: Runnable) { posted += Posted(clockMs() + delayMs, count.getAndIncrement(), r) }
 
+    override fun quit() = glfwSetWindowShouldClose(win, true)   // ends the main loop
     override val touch = false
     override var clipboard: String?
         get() = glfwGetClipboardString(win)
         set(v) = glfwSetClipboardString(win, v.orEmpty())
+
+    override val rtc get() = PcRtc
 
     override val version: String = System.getProperty("jpackage.app-version") ?: "dev"
 }

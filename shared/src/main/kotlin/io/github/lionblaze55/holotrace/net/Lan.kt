@@ -8,9 +8,7 @@ package io.github.lionblaze55.holotrace.net
 import io.github.lionblaze55.holotrace.platform.Platform
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
-import java.io.BufferedReader
-import java.io.InputStreamReader
-import java.io.OutputStream
+import java.io.IOException
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.Inet4Address
@@ -22,7 +20,10 @@ import java.net.Socket
 import java.net.SocketTimeoutException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.thread
 
 object Lan {
     /** The TCP port a host listens on (if it's free; otherwise any port, announced in discovery). */
@@ -38,25 +39,52 @@ object Lan {
         .flatMap { it.inetAddresses.toList() }
         .firstOrNull { it is Inet4Address && it.isSiteLocalAddress }?.hostAddress
 
+    /** The message on line [l], or null if it isn't one. */
+    private fun parse(l: String) = runCatching { Json.parseToJsonElement(l) }.getOrNull() as? JsonObject
+
     /** A room found on the network. */
     data class Found(val name: String, val players: Int, val host: String, val port: Int)
 
-    /** One connection: reads lines on its own thread, writes under a lock. */
-    private class Conn(val socket: Socket, val onLine: (String) -> Unit, val onClose: () -> Unit) {
-        private val out: OutputStream = socket.getOutputStream()
-        private val closed = java.util.concurrent.atomic.AtomicBoolean(false)
+    /**
+     * One connection, reading and writing lines on threads of its own. Nothing is ever written on the
+     * caller's thread: Android refuses network work on the UI thread, and a slow rider would hold up
+     * the game thread.
+     */
+    private class Conn(private val socket: Socket, onLine: (String) -> Unit, private val onClose: () -> Unit) {
+        private val closed = AtomicBoolean(false)
+        /** Lines waiting to be sent. [END] closes the connection once everything before it has gone. */
+        private val lines = LinkedBlockingQueue<String>(MAX_WAITING)
         init {
             socket.tcpNoDelay = true
-            Thread({
+            thread(name = "holotrace-lan-write", isDaemon = true) {
                 try {
-                    val r = BufferedReader(InputStreamReader(socket.getInputStream(), Charsets.UTF_8))
-                    while (true) { val l = r.readLine() ?: break; if (l.isNotBlank()) onLine(l) }
-                } catch (e: Exception) {
+                    val out = socket.getOutputStream()
+                    while (true) { val l = lines.take(); if (l === END) break; out.write((l + "\n").toByteArray()); out.flush() }
+                } catch (e: IOException) {   // they've gone
+                } catch (e: Exception) { e.printStackTrace()   // a bug: say so, rather than passing it off as them leaving
                 } finally { close() }
-            }, "holotrace-lan-read").apply { isDaemon = true }.start()
+            }
+            thread(name = "holotrace-lan-read", isDaemon = true) {
+                try {
+                    val r = socket.getInputStream().bufferedReader()
+                    while (true) { val l = r.readLine() ?: break; if (l.isNotBlank()) onLine(l) }
+                } catch (e: IOException) {   // they've gone
+                } catch (e: Exception) { e.printStackTrace()
+                } finally { close() }
+            }
         }
-        fun send(s: String) { if (closed.get()) return; try { synchronized(out) { out.write((s + "\n").toByteArray(Charsets.UTF_8)); out.flush() } } catch (e: Exception) { close() } }
-        fun close() { if (closed.compareAndSet(false, true)) { runCatching { socket.close() }; onClose() } }
+        /** Sends a line. A connection too slow to keep up is closed. */
+        fun send(s: String) { if (!closed.get() && !lines.offer(s)) close() }
+        /** Closes after everything sent so far has gone. */
+        fun finish() { if (!lines.offer(END)) close() }
+        /** Closes at once. */
+        fun close() { if (closed.compareAndSet(false, true)) { lines.clear(); lines.offer(END); runCatching { socket.close() }; onClose() } }
+
+        private companion object {
+            val END = String(charArrayOf('x'))   // told apart from any real line by identity
+            /** About ten seconds of a match. */
+            const val MAX_WAITING = 256
+        }
     }
 
     /** Hosting on the local network. */
@@ -65,6 +93,8 @@ object Lan {
         private val conns = ConcurrentHashMap<String, Conn>()
         private val next = AtomicInteger(1)
         private val server: ServerSocket = try { ServerSocket(PORT) } catch (e: Exception) { ServerSocket(0) }
+        /** The port the room is on: [PORT], unless something else has it. */
+        val port: Int get() = server.localPort
         private val udp: DatagramSocket? = runCatching { DatagramSocket(null).apply { reuseAddress = true; broadcast = true; bind(InetSocketAddress(DISCOVERY_PORT)) } }.getOrNull()
         private val hearing = platform.hearBroadcasts()
         @Volatile private var players = 1
@@ -75,7 +105,7 @@ object Lan {
                 while (open) {
                     val s = try { server.accept() } catch (e: Exception) { break }
                     val id = "l" + next.getAndIncrement()
-                    conns[id] = Conn(s, { l -> Json.parseToJsonElement(l).let { it as? JsonObject }?.let { ev.onMessage(id, it) } }, { if (conns.remove(id) != null) ev.onLeave(id) })
+                    conns[id] = Conn(s, { l -> parse(l)?.let { ev.onMessage(id, it) } }, { if (conns.remove(id) != null) ev.onLeave(id) })
                     ev.onJoin(id)
                 }
             }, "holotrace-lan-accept").apply { isDaemon = true }.start()
@@ -85,19 +115,19 @@ object Lan {
                     try {
                         val p = DatagramPacket(buf, buf.size); udp.receive(p)
                         if (String(p.data, 0, p.length, Charsets.UTF_8) == ASK) {
-                            val reply = "$TAG${name.replace('|', ' ')}|$players|${server.localPort}".toByteArray(Charsets.UTF_8)
+                            val reply = "$TAG${name.replace('|', ' ')}|$players|$port".toByteArray(Charsets.UTF_8)
                             udp.send(DatagramPacket(reply, reply.size, p.address, p.port))
                         }
                     } catch (e: Exception) { if (!open) break }
                 }
             }, "holotrace-lan-answer").apply { isDaemon = true }.start()
             val addr = localAddress()
-            if (addr == null) ev.onError("Could not open a LAN room. Are you on Wi-Fi?") else ev.onReady("$addr:${server.localPort}")
+            if (addr == null) ev.onError("Could not open a LAN room. Are you on Wi-Fi?") else ev.onReady("$addr:$port")
         }
 
         override fun send(id: String, o: JsonObject) { conns[id]?.send(o.toString()) }
         override fun broadcast(o: JsonObject) { val s = o.toString(); for (c in conns.values) c.send(s) }
-        override fun kick(id: String) { conns.remove(id)?.close() }
+        override fun kick(id: String) { conns.remove(id)?.finish() }
         override fun advertise(name: String, players: Int) { this.name = name; this.players = players }
         override fun close() { open = false; for (c in conns.values) c.close(); conns.clear(); runCatching { server.close() }; runCatching { udp?.close() }; runCatching { hearing.close() } }
     }
@@ -111,13 +141,13 @@ object Lan {
                 try {
                     val (h, p) = address.substringBeforeLast(':', address) to (address.substringAfterLast(':', "").toIntOrNull() ?: PORT)
                     val s = Socket(); s.connect(InetSocketAddress(h, p), 5000)
-                    conn = Conn(s, { l -> (runCatching { Json.parseToJsonElement(l) }.getOrNull() as? JsonObject)?.let { ev.onMessage(it) } }, { if (!closedByUs) ev.onClose("Disconnected from the LAN room") })
+                    conn = Conn(s, { l -> parse(l)?.let { ev.onMessage(it) } }, { if (!closedByUs) ev.onClose("Disconnected from the LAN room") })
                     ev.onOpen()
                 } catch (e: Exception) { ev.onClose("Could not reach $address") }
             }, "holotrace-lan-connect").apply { isDaemon = true }.start()
         }
         override fun send(o: JsonObject) { conn?.send(o.toString()) }
-        override fun close() { closedByUs = true; conn?.close() }
+        override fun close() { closedByUs = true; conn?.finish() }
     }
 
     /**
@@ -125,7 +155,7 @@ object Lan {
      * own thread; returns a function that stops it early.
      */
     fun discover(platform: Platform, ms: Long, onFound: (Found) -> Unit): () -> Unit {
-        val on = java.util.concurrent.atomic.AtomicBoolean(true)
+        val on = AtomicBoolean(true)
         val hearing = platform.hearBroadcasts()
         val pool = Executors.newSingleThreadExecutor()
         pool.execute {

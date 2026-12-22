@@ -12,6 +12,7 @@ import io.github.lionblaze55.holotrace.core.data.Design
 import io.github.lionblaze55.holotrace.core.match.Settings
 import io.github.lionblaze55.holotrace.game.Engine
 import io.github.lionblaze55.holotrace.net.Lan
+import io.github.lionblaze55.holotrace.net.Online
 import io.github.lionblaze55.holotrace.net.RoomCode
 import io.github.lionblaze55.holotrace.platform.Buzzer
 import io.github.lionblaze55.holotrace.platform.Platform
@@ -100,7 +101,7 @@ class AppModel(val platform: Platform, val store: SaveStore, val engine: Engine,
     /** Hosts a room (online with a code, or on the LAN). */
     fun host(online: Boolean) {
         val s = newSession(Kind.HOST)
-        if (online) { val code = RoomCode.make(); s.host { ev -> platform.hostOnline(code, turn(), ev) } }
+        if (online) { val code = RoomCode.make(); s.host { ev -> Online.Host(platform.rtc, code, turn(), ev) } }
         else s.host { ev -> Lan.Host(platform, save.name + "'s room", ev) }
         go(Screen.LOBBY)
     }
@@ -108,7 +109,7 @@ class AppModel(val platform: Platform, val store: SaveStore, val engine: Engine,
     /** Joins a room: [code] is a room code (online) or an address (LAN). */
     fun join(online: Boolean, code: String) {
         val s = newSession(Kind.CLIENT)
-        s.join(code) { ev -> if (online) platform.joinOnline(code, turn(), ev) else Lan.Client(code, ev) }
+        s.join(code) { ev -> if (online) Online.Client(platform.rtc, code, turn(), ev) else Lan.Client(code, ev) }
         go(Screen.LOBBY)
     }
 

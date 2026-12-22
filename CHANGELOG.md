@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.9.2
+
+- **LAN rooms work from phones again.** A phone joining (or hosting) a LAN room was disconnected the
+  moment it sent anything.
+- **Quit button** in the top right corner of the main menu.
+- The light under a cycle is a soft pool on the deck. It was a round glow that the deck cut off in a
+  straight line.
+- **Show frame rate** also shows the slowest frame of the last second.
+- **Linux:** an early version for computers, with room codes and LAN rooms shared with phones. See
+  the wiki.
+
 ## 2.9.1
 
 - **The bikes ride more differently.** Turning now costs speed, and how much depends on Handling:

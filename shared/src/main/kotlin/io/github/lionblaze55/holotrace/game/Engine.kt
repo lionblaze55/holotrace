@@ -164,7 +164,7 @@ class Engine(private val platform: Platform, private val audio: Sound, private v
     private var h = 1
     private var last = 0L
     private val gov = ResolutionGovernor()
-    private var fpsN = 0; private var fpsT = 0.0; private var fpsText: String? = null
+    private var fpsN = 0; private var fpsT = 0.0; private var fpsWorst = 0.0; private var fpsText: String? = null
 
     /** Starts drawing through [gl], a new GL context: anything on the GPU before is gone, so it all gets built again. */
     fun start(gl: Gl) {
@@ -210,7 +210,13 @@ class Engine(private val platform: Platform, private val audio: Sound, private v
             wasBoosting = boosting
         } else { audio.synth.motor(false, 0f, false); wasBoosting = false }
         publishHud(st, dt)
-        if (settings.showFps) { fpsN++; fpsT += dtRaw; if (fpsT >= 0.5) { fpsText = "${(fpsN / fpsT).roundToInt()} fps · ${(gov.scale * 100).roundToInt()}% res"; fpsN = 0; fpsT = 0.0 } } else fpsText = null
+        if (settings.showFps) {
+            fpsN++; fpsT += dtRaw; fpsWorst = max(fpsWorst, dtRaw)
+            if (fpsT >= 1) {
+                fpsText = "%.0f fps · slowest frame %.1f ms · %.0f%% res".format(fpsN / fpsT, fpsWorst * 1000, gov.scale * 100)
+                fpsN = 0; fpsT = 0.0; fpsWorst = 0.0
+            }
+        } else fpsText = null
         if (st != null && gov.tick(dtRaw.toFloat())) { val s = gov.scale; platform.post { onScale(s) } }
     }
 

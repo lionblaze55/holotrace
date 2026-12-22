@@ -30,11 +30,19 @@ dependencies {
         implementation("org.lwjgl:$m:$lwjgl")
         runtimeOnly("org.lwjgl:$m:$lwjgl:natives-linux")
     }
+    // Room codes over the internet: a web socket to PeerJS's public server to find each other, then WebRTC
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("dev.onvoid.webrtc:webrtc-java:1.0.2")
+    runtimeOnly("dev.onvoid.webrtc:webrtc-java:1.0.2:linux-x86_64")
     testImplementation(kotlin("test"))
+    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
 }
 
 compose.desktop.application {
     mainClass = "io.github.lionblaze55.holotrace.pc.MainKt"
+    // Java's usual garbage collector stops the game for 3 to 18 ms every few seconds, which is a dropped
+    // frame or two on a fast screen. This one never stops it. (Java 17 doesn't know the second option.)
+    jvmArgs("-XX:+UseZGC", "-XX:+IgnoreUnrecognizedVMOptions", "-XX:+ZGenerational", "-Xmx512m")
     nativeDistributions {
         packageName = "holotrace"
         // the same version as the Android app

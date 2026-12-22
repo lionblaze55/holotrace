@@ -37,7 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /** Where a main menu button goes. */
-enum class MenuItem { MULTIPLAYER, CAMPAIGN, QUICK_PLAY, GARAGE, SETTINGS, HOW_TO }
+enum class MenuItem { MULTIPLAYER, CAMPAIGN, QUICK_PLAY, GARAGE, SETTINGS, HOW_TO, QUIT }
 
 /**
  * The main menu. [rider] is the player's emblem and name, drawn in [riderColour]; [cycle] is the
@@ -45,11 +45,12 @@ enum class MenuItem { MULTIPLAYER, CAMPAIGN, QUICK_PLAY, GARAGE, SETTINGS, HOW_T
  * if the screen is shorter than the menu, which a phone's isn't.
  */
 @Composable
-fun MainMenuView(version: String, rider: String, riderColour: Color, cycle: String, online: Boolean, modifier: Modifier = Modifier, onPick: (MenuItem) -> Unit) {
-    Row(modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.widthIn(300.dp, 470.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+fun MainMenuView(version: String, rider: String, riderColour: Color, cycle: String, modifier: Modifier = Modifier, onPick: (MenuItem) -> Unit) {
+    Box(modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 12.dp)) {
+        HoloButton("Quit", Modifier.align(Alignment.TopEnd), small = true) { onPick(MenuItem.QUIT) }
+        Column(Modifier.align(Alignment.CenterStart).widthIn(300.dp, 470.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Logo()
-            HoloButton("Multiplayer", Modifier.fillMaxWidth(), primary = true, big = true, sub = (if (online) "Online room codes and LAN" else "Rooms on your network") + ", bots fill empty seats") { onPick(MenuItem.MULTIPLAYER) }
+            HoloButton("Multiplayer", Modifier.fillMaxWidth(), primary = true, big = true, sub = "Online room codes and LAN, bots fill empty seats") { onPick(MenuItem.MULTIPLAYER) }
             // each pair shares a row; IntrinsicSize keeps the two the same height when one line wraps
             Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 HoloButton("Campaign", Modifier.weight(1f).fillMaxHeight(), sub = "Arena League, Skyway Circuit") { onPick(MenuItem.CAMPAIGN) }

@@ -9,10 +9,7 @@ package io.github.lionblaze55.holotrace.platform
 import io.github.lionblaze55.holotrace.core.audio.Synth
 import io.github.lionblaze55.holotrace.core.match.Settings
 import io.github.lionblaze55.holotrace.core.sim.Input
-import io.github.lionblaze55.holotrace.net.ClientEvents
-import io.github.lionblaze55.holotrace.net.ClientTransport
-import io.github.lionblaze55.holotrace.net.HostEvents
-import io.github.lionblaze55.holotrace.net.HostTransport
+import io.github.lionblaze55.holotrace.net.Rtc
 import kotlinx.coroutines.CoroutineDispatcher
 
 /** Milliseconds on a clock that only ever goes forward, for timing things (it isn't the time of day). */
@@ -31,6 +28,9 @@ interface Platform {
     /** Runs [f] on the UI thread soon, or after [delayMs]. Any thread. */
     fun post(delayMs: Long = 0, f: () -> Unit)
 
+    /** Closes the game. */
+    fun quit()
+
     /** Played by touch: show the on-screen controls' settings and help. False for a keyboard and mouse. */
     val touch: Boolean
     /** Asks the screen for its highest refresh rate, or for 60 Hz. */
@@ -44,12 +44,8 @@ interface Platform {
     /** Lets broadcasts from other devices on the network through until closed (phones filter them out to save power). */
     fun hearBroadcasts(): AutoCloseable = AutoCloseable { }
 
-    /** Room codes over the internet work here. */
-    val online: Boolean get() = false
-    /** Opens an online room with [code]. */
-    fun hostOnline(code: String, turn: Turn, ev: HostEvents): HostTransport = error("no online rooms here")
-    /** Joins the online room [code]. */
-    fun joinOnline(code: String, turn: Turn, ev: ClientEvents): ClientTransport = error("no online rooms here")
+    /** WebRTC, for rooms over the internet. */
+    val rtc: Rtc
 
     /** The installed version, like "2.9.1". */
     val version: String

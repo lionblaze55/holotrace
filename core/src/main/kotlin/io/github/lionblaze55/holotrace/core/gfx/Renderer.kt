@@ -419,39 +419,47 @@ class Renderer(private val gl: Gl, var quality: Quality) {
 
         // see-through
         v?.draw(f, sc, live, transparent = true)
-        drawShadows()
+        drawShadows(views.values)
         for (vw in views.values) if (vw.visible) kit.drawCycle(f, sc, vw.gpu, vw.pose, vw.look.palette, CyclePass.SEE_THROUGH, vw.ghost, 0.4f + 0.2f * sin(time * 20), false)
         if (s != null) for ((id, vw) in views) { val c = s.cycles.firstOrNull { it.id == id } ?: continue; vw.trail.draw(f, sc, c.alive, (c.segN + 1) * 1.6f) }
         drawFlamesAndShields()
         fx.drawTransparent(f, sc)
         v?.let { glows.addAll(it.venue.glows) }
-        for (vw in views.values) if (vw.visible && vw.under) {
-            // underglow, and the exhaust glow while boosting
-            Mat4.transformPoint(vw.pose.root, 0f, vw.shadowY + 0.16f, 0f, tmpP)
-            glows.add(tmpP[0], tmpP[1], tmpP[2], 3f * vw.scale, vw.look.light, 0.12f)
-        }
         for (vw in views.values) if (vw.visible && vw.anim.boosting) {
+            // the exhaust glow, no bigger than fits above the deck
             val t = vw.gpu.model.tail
+            Mat4.transformPoint(vw.pose.root, 0f, vw.shadowY, 0f, tmpP); val deck = tmpP[1]
             Mat4.transformPoint(vw.pose.lean, t[0] - 0.15f, t[1], 0f, tmpP)
-            glows.add(tmpP[0], tmpP[1], tmpP[2], 2.0f * 1.05f * vw.anim.pulse * MODEL_SCALE * vw.scale, vw.look.light, 0.35f)
+            glows.add(tmpP[0], tmpP[1], tmpP[2], min(2.1f * vw.anim.pulse * MODEL_SCALE * vw.scale, 2 * (tmpP[1] - deck)), vw.look.light, 0.45f)
         }
         glows.draw(f, sc)
         sc.apply(State.OPAQUE); gl.depthMask(true)
     }
     private val tmpP = FloatArray(3)
 
-    /** Soft dark ovals under each cycle (they rise into view as the cycle leaves the ground). */
-    private fun drawShadows() {
-        if (views.values.none { it.visible }) return
-        sc.apply(State.ALPHA)
+    /**
+     * What each cycle casts on the deck: a soft dark oval, and over it a pool of its own light, brighter
+     * while boosting. Both lie flat and stay on the ground when the cycle jumps. (A round glow facing the
+     * camera would be sliced off in a straight line where it met the deck.)
+     */
+    private fun drawShadows(cycles: Collection<View>) {
+        if (cycles.none { it.visible }) return
         kit.shadow.use(); kit.shadow.m4("uViewProj", f.viewProj)
-        for (vw in views.values) {
-            if (!vw.visible) continue
-            Mat4.compose(tmpM, 0f, vw.shadowY, 0f, 0f, 0f, 0f, 6.2f * vw.shadowScale, 1f, 3.0f * vw.shadowScale)
-            Mat4.mul(tmpM2, vw.pose.root, tmpM)
-            kit.shadow.m4("uModel", tmpM2); kit.shadow.f1("uAlpha", vw.shadowAlpha)
-            kit.quad.draw()
+        sc.apply(State.ALPHA)
+        for (vw in cycles) if (vw.visible) spot(vw, 6.2f, 3.0f, 0f, 0f, 0f, vw.shadowAlpha)
+        sc.apply(State.ADD)
+        for (vw in cycles) if (vw.visible && vw.under) {
+            val c = vw.look.light
+            spot(vw, 7.5f, 4.6f, c.r, c.g, c.b, if (vw.anim.boosting) 0.34f else 0.2f)
         }
+    }
+
+    /** One soft oval under [vw], [l] by [w] metres, in the shadow shader (which must be in use). */
+    private fun spot(vw: View, l: Float, w: Float, r: Float, g: Float, b: Float, alpha: Float) {
+        Mat4.compose(tmpM, 0f, vw.shadowY, 0f, 0f, 0f, 0f, l * vw.shadowScale, 1f, w * vw.shadowScale)
+        Mat4.mul(tmpM2, vw.pose.root, tmpM)
+        kit.shadow.m4("uModel", tmpM2); kit.shadow.f3("uColor", r, g, b); kit.shadow.f1("uAlpha", alpha)
+        kit.quad.draw()
     }
 
     /** Boost flames, shields and slipstream bubbles. */
@@ -527,13 +535,8 @@ class Renderer(private val gl: Gl, var quality: Quality) {
         sky.drawClouds(f, sc); sky.drawSky(f, sc)
         sr.venue.draw(f, sc, live, true)
         if (vw != null) {
-            sc.apply(State.ALPHA)
-            kit.shadow.use(); kit.shadow.m4("uViewProj", f.viewProj)
-            Mat4.compose(tmpM, 0f, 0.04f, 0f, 0f, 0f, 0f, 6.2f, 1f, 3f); Mat4.mul(tmpM2, vw.pose.root, tmpM)
-            kit.shadow.m4("uModel", tmpM2); kit.shadow.f1("uAlpha", 0.85f); kit.quad.draw()
+            drawShadows(listOf(vw))
             kit.drawCycle(f, sc, vw.gpu, vw.pose, vw.look.palette, CyclePass.SEE_THROUGH, false, 1f, false)
-            Mat4.transformPoint(vw.pose.root, 0f, 0.2f, 0f, tmpP)
-            glows.add(tmpP[0], tmpP[1], tmpP[2], 3f, vw.look.light, 0.12f)
         }
         glows.addAll(sr.venue.venue.glows)
         glows.draw(f, sc)

@@ -10,7 +10,7 @@ the Linux version each wrap it all in a window, controls and sound of their own.
 | Module | What's in it |
 |---|---|
 | `:core` | The game: data (cycles, maps, campaign, story), the simulation, bots, match setup and results, the multiplayer protocol, the OpenGL ES 3 renderer and the synthesiser. JVM only, no Android. |
-| `:app` | The Android app: the activity, touch and controller input, sound output, online rooms and the updater. |
+| `:app` | The Android app: the activity, touch and controller input, sound output, WebRTC and the updater. |
 | `:pc` | The Linux version: the window, keyboard and mouse, sound output. See [Linux](Linux.md). |
 | `:desktop` | Draws game scenes with the real renderer to PNG files on a computer. See [Desktop preview](Desktop-preview.md). |
 | `:shots` | Draws some of the menus to PNG files on a computer with Compose for Desktop. |
@@ -39,14 +39,15 @@ shared/src/main/kotlin/io/github/lionblaze55/holotrace/
   platform/  Platform: everything the shared code asks of the device
   game/      Engine (the game loop), Hud (the numbers the HUD shows)
   session/   Session: one offline match, a hosted room or a joined room
-  net/       Transport (what carries a room's messages) and Lan (TCP and UDP discovery)
+  net/       Transport (what carries a room's messages), Online (room codes), Rtc (what Online needs
+             from WebRTC) and Lan (TCP and UDP discovery)
   ui/        every screen, in Compose
   store/     SaveStore (the save file)
 app/src/main/kotlin/io/github/lionblaze55/holotrace/
   MainActivity.kt   the three layers: game view, Compose UI, touch controls
   platform/  AndroidPlatform
   game/      ControlsView, Tilt, Shake, Haptics
-  net/       Online (room codes over WebRTC)
+  net/       AndroidRtc (WebRTC on Android)
   audio/     AudioOut (plays the synthesiser through AudioTrack)
   update/    AppUpdater (checks GitHub releases)
 pc/src/main/kotlin/io/github/lionblaze55/holotrace/pc/
@@ -54,6 +55,7 @@ pc/src/main/kotlin/io/github/lionblaze55/holotrace/pc/
   Keyboard   which key does what
   UiLayer    draws the menus over the game, and sends them the mouse and keyboard
   GameTarget the picture the game draws into, which can be smaller than the window
+  PcRtc      WebRTC on Linux
   JavaSound, PcPlatform
 ```
 
@@ -103,10 +105,12 @@ responds instantly. Messages are small JSON objects; every type is listed at the
 
 Two transports carry the messages, both behind the same interfaces (`net/Transport.kt`):
 
-- **Online** (`net/Online.kt`): PeerJS's public server introduces the phones, then they talk over a
-  WebRTC data channel, through a TURN relay if needed.
+- **Online** (`net/Online.kt`): PeerJS's public server introduces the players, then they talk over
+  a WebRTC data channel, through a TURN relay if needed. Android and Linux have different WebRTC
+  libraries, so `Online` goes through the small `Rtc` interface, which each side implements.
 - **LAN** (`net/Lan.kt`): TCP on port 47730, one JSON message per line, and UDP broadcast on port
-  47731 so rooms can be found.
+  47731 so rooms can be found. Each connection writes on a thread of its own: Android refuses
+  network work on the UI thread, where most of a lobby's messages come from.
 
 ## Hitting things
 

@@ -275,10 +275,10 @@ out vec2 vP;
 void main() { vP = aPos.xz * 2.0; gl_Position = uViewProj * uModel * vec4(aPos, 1.0); }"""
         const val SHADOW_FS = """
 in vec2 vP;
-uniform float uAlpha;
+uniform vec3 uColor; uniform float uAlpha;
 void main() { float r = length(vP);
   float a = r < 0.25 ? mix(1.0, 0.55, r / 0.25) : mix(0.55, 0.0, clamp((r - 0.25) / 0.75, 0.0, 1.0));
-  fragColor = vec4(0.0, 0.0, 0.0, a * uAlpha); }"""
+  fragColor = vec4(uColor, a * uAlpha); }"""
     }
 }
 

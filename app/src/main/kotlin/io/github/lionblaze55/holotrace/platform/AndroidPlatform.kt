@@ -3,6 +3,7 @@
  */
 package io.github.lionblaze55.holotrace.platform
 
+import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -12,20 +13,19 @@ import android.os.Handler
 import android.os.Looper
 import android.text.format.DateUtils
 import io.github.lionblaze55.holotrace.BuildConfig
-import io.github.lionblaze55.holotrace.net.ClientEvents
-import io.github.lionblaze55.holotrace.net.HostEvents
-import io.github.lionblaze55.holotrace.net.Online
+import io.github.lionblaze55.holotrace.net.AndroidRtc
 import io.github.lionblaze55.holotrace.update.AppUpdater
 import kotlinx.coroutines.Dispatchers
 
-/** [ctx] is the activity; [onRefreshRate] changes its display mode. */
-class AndroidPlatform(private val ctx: Context, private val onRefreshRate: (high: Boolean) -> Unit) : Platform {
+/** [onRefreshRate] changes its display mode. */
+class AndroidPlatform(private val ctx: Activity, private val onRefreshRate: (high: Boolean) -> Unit) : Platform {
     private val main = Handler(Looper.getMainLooper())
     private val clip = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
 
     override val ui get() = Dispatchers.Main
     override fun post(delayMs: Long, f: () -> Unit) { main.postDelayed(f, delayMs) }
 
+    override fun quit() = ctx.finishAndRemoveTask()
     override val touch = true
     override fun refreshRate(high: Boolean) = onRefreshRate(high)
 
@@ -43,9 +43,7 @@ class AndroidPlatform(private val ctx: Context, private val onRefreshRate: (high
         return AutoCloseable { lock?.release() }
     }
 
-    override val online = true
-    override fun hostOnline(code: String, turn: Turn, ev: HostEvents) = Online.Host(ctx, code, turn, ev)
-    override fun joinOnline(code: String, turn: Turn, ev: ClientEvents) = Online.Client(ctx, code, turn, ev)
+    override val rtc = AndroidRtc(ctx)
 
     override val version: String get() = BuildConfig.VERSION_NAME
     override val updates = true
