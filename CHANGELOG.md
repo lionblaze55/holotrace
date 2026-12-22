@@ -5,6 +5,7 @@
 - **LAN rooms work from phones again.** A phone joining (or hosting) a LAN room was disconnected the
   moment it sent anything.
 - **Quit button** in the top right corner of the main menu.
+- Buttons, map cards and colour swatches have straight edges, without the cut corners.
 - The light under a cycle is a soft pool on the deck. It was a round glow that the deck cut off in a
   straight line.
 - **Show frame rate** also shows the slowest frame of the last second.

@@ -20,7 +20,7 @@ desktop includes.
 | S | Slow down; hold it to brake |
 | Space | Jump |
 | K | Use the item you're holding |
-| Esc | Pause, or go back in the menus |
+| Esc | Pause, or go back in the menus; on the main menu, quit |
 | F11 | Full screen |
 
 You ride at top speed by yourself, as on the phone. The arrow keys also steer, boost and slow down.

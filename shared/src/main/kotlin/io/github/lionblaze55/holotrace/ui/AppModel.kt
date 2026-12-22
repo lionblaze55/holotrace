@@ -39,6 +39,8 @@ class AppModel(val platform: Platform, val store: SaveStore, val engine: Engine,
     var toast by mutableStateOf<Pair<String, Long>?>(null)
     /** The pause menu is open. */
     var paused by mutableStateOf(false)
+    /** The main menu is asking whether to quit. */
+    var quitting by mutableStateOf(false)
     /** A newer release found on GitHub, for the update popup. */
     var update by mutableStateOf<Release?>(null)
     /** The campaign tab last viewed. */
@@ -134,7 +136,7 @@ class AppModel(val platform: Platform, val store: SaveStore, val engine: Engine,
     /** Android's back button, or Esc. Returns true if the app used it. */
     fun back(): Boolean {
         when (screen) {
-            Screen.MAIN -> return false
+            Screen.MAIN -> { if (!quitting) return false; quitting = false }
             Screen.PLAY -> { if (session?.results == null) setPause(!paused); return true }
             Screen.LOBBY -> { val k = session?.kind; endSession(); go(if (k == Kind.OFFLINE) Screen.MAIN else Screen.MULTI) }
             Screen.GARAGE -> go(if (session != null) Screen.LOBBY else Screen.MAIN)

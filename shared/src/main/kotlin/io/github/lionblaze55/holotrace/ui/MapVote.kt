@@ -239,15 +239,15 @@ private fun MapCard(
             .bringIntoViewRequester(seen)
             .graphicsLayer { alpha = enter.value * fade; translationY = (1f - enter.value) * 60.dp.toPx(); scaleX = scale; scaleY = scale }
             .drawBehind {
-                // outer glow: a few widening, fading copies of the card's cut outline
+                // outer glow: a few widening, fading copies of the card's outline
                 if (glow.alpha > 0f) for (k in 1..10) {
                     val g = k * 1.3f * density
                     val f = 1f - k / 11f
-                    drawPath(cutOutline(size.width, size.height, 10f * 2.6f * density, g), glow.copy(alpha = glow.alpha * f * f), style = Stroke(1.5f * density))
+                    drawRect(glow.copy(alpha = glow.alpha * f * f), Offset(-g, -g), Size(size.width + 2 * g, size.height + 2 * g), style = Stroke(1.5f * density))
                 }
             }
-            .background(Holo.panel, cutShape(10.dp))
-            .border(if (frame.alpha > 0.5f) 2.dp else 1.dp, frame, cutShape(10.dp))
+            .background(Holo.panel)
+            .border(if (frame.alpha > 0.5f) 2.dp else 1.dp, frame)
             .clickable(remember { MutableInteractionSource() }, null, enabled = enabled) { onClick() }
             .padding(7.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -260,7 +260,7 @@ private fun MapCard(
         Text(name.uppercase(), style = Holo.heading.copy(fontSize = 12.sp, lineHeight = 14.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
         // votes: a pip per vote and who cast them
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            repeat(votes.coerceAtMost(8)) { Box(Modifier.size(8.dp, 8.dp).background(if (mine) Holo.cyan else tint, cutShape(2.dp))) }
+            repeat(votes.coerceAtMost(8)) { Box(Modifier.size(8.dp, 8.dp).background(if (mine) Holo.cyan else tint)) }
             Text(
                 if (voters.isEmpty()) "No votes" else voters.take(2).joinToString(", ") + if (voters.size > 2) " +${voters.size - 2}" else "",
                 style = Holo.hint.copy(fontSize = 10.sp), maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -276,7 +276,7 @@ private fun SizeChip(size: MapSize) {
     Text(
         size.label.uppercase(),
         style = Holo.label.copy(fontSize = 8.sp, letterSpacing = 1.2.sp, color = c),
-        modifier = Modifier.background(Color(0xD9020A16), cutShape(3.dp)).border(1.dp, c.copy(alpha = 0.6f), cutShape(3.dp)).padding(horizontal = 5.dp, vertical = 1.dp),
+        modifier = Modifier.background(Color(0xD9020A16)).border(1.dp, c.copy(alpha = 0.6f)).padding(horizontal = 5.dp, vertical = 1.dp),
     )
 }
 
@@ -369,14 +369,4 @@ private fun DrawScope.drawRoad(p: MapPreview, side: Float, px: (Float) -> Float,
         val ang = Math.toDegrees(kotlin.math.atan2((y1 - y0).toDouble(), (x1 - x0).toDouble())).toFloat()
         rotate(ang, Offset(x0, y0)) { drawRect(Color.White, Offset(x0 - 1.5f, y0 - w * 0.7f), Size(3f, w * 1.4f)) }
     }
-}
-
-/**
- * The outline of [cutShape] for a [w] × [h] box with corner cut [c] (in pixels), grown outwards
- * by [g] on every side. Used for the glow around a selected card.
- */
-private fun cutOutline(w: Float, h: Float, c: Float, g: Float): Path = Path().apply {
-    // the cut corners move out along their diagonal, so the glow keeps the same 45° shape
-    val d = g * 0.414f
-    moveTo(-g, -g); lineTo(w - c + d, -g); lineTo(w + g, c - d); lineTo(w + g, h + g); lineTo(c - d, h + g); lineTo(-g, h - c + d); close()
 }

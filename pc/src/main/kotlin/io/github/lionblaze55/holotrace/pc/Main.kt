@@ -106,7 +106,7 @@ private fun connectInput(win: Long, app: AppModel, keys: Keyboard, ui: UiLayer) 
         val down = action != GLFW_RELEASE
         when {
             key == GLFW_KEY_F11 -> if (action == GLFW_PRESS) toggleFullscreen(win)
-            key == GLFW_KEY_ESCAPE -> if (action == GLFW_PRESS) app.back()
+            key == GLFW_KEY_ESCAPE -> if (action == GLFW_PRESS && !app.back()) app.quitting = true
             // a key let go always reaches the match, so none can stick when a menu opens
             keys.active && action != GLFW_REPEAT || !down && keys.holds(key) -> { keys.key(key, down); if (down) app.engine.skipIntro() }
             else -> ui.key(key, down, mods)

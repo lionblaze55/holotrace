@@ -59,7 +59,6 @@ import io.github.lionblaze55.holotrace.core.match.Settings
 @Composable
 fun MainMenu(app: AppModel) {
     val s = app.save
-    var quitting by remember { mutableStateOf(false) }
     MainMenuView(app.platform.version, "${s.design.emblem} ${s.name}", rgb(Paints.rgb(s.design.trail)), Cycles.byId(s.design.chassis).name,
         Modifier.windowInsetsPadding(WindowInsets.safeDrawing)) {
         when (it) {
@@ -69,13 +68,13 @@ fun MainMenu(app: AppModel) {
             MenuItem.GARAGE -> app.go(Screen.GARAGE)
             MenuItem.SETTINGS -> app.go(Screen.SETTINGS)
             MenuItem.HOW_TO -> app.go(Screen.HOWTO)
-            MenuItem.QUIT -> { app.audio.synth.sfx.click(); quitting = true }
+            MenuItem.QUIT -> { app.audio.synth.sfx.click(); app.quitting = true }
         }
     }
-    if (quitting) Modal({ quitting = false }) {
+    if (app.quitting) Modal({ app.quitting = false }) {
         Text("QUIT HOLOTRACE?", style = Holo.heading.copy(fontSize = 20.sp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            HoloButton("Cancel", Modifier.weight(1f)) { quitting = false }
+            HoloButton("Cancel", Modifier.weight(1f)) { app.quitting = false }
             HoloButton("Quit", Modifier.weight(1f), primary = true) { app.platform.quit() }
         }
     }

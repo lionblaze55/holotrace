@@ -72,7 +72,7 @@ fun MainMenuView(version: String, rider: String, riderColour: Color, cycle: Stri
     }
 }
 
-/** HOLOTRACE in two colours over a slanted rule. */
+/** HOLOTRACE in two colours over a thin rule. */
 @Composable
 fun Logo() {
     Column(Modifier.background(Brush.horizontalGradient(listOf(Color(0xF2030814), Color(0xE6030814), Color(0x00030814)))).padding(start = 0.dp, end = 70.dp, top = 4.dp, bottom = 5.dp)) {

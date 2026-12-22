@@ -41,7 +41,7 @@ private fun shoot(name: String, ms: Long = 2500, content: @Composable () -> Unit
     val name = if (W_DP != 800 || H_DP != 360) "$name-${W_DP}x$H_DP" else name
     // step the clock so springs and fades settle
     var t = 0L
-    while (t < ms * 1_000_000) { scene.render(t); t += 16_000_000 }
+    while (t < ms * 1_000_000) { scene.render(t).close(); t += 16_000_000 }
     val img = scene.render(t)
     val out = File("shots/out/$name.png").apply { parentFile.mkdirs() }
     out.writeBytes(img.encodeToData(EncodedImageFormat.PNG)!!.bytes)

@@ -1,5 +1,5 @@
 /*
- * Small building blocks the screens share: angled buttons, panels, tabs, sliders, switches,
+ * Small building blocks the screens share: buttons, panels, tabs, sliders, switches,
  * colour swatches, and the screen frame with its back button.
  */
 package io.github.lionblaze55.holotrace.ui
@@ -43,22 +43,16 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** A rectangle with the top-right and bottom-left corners cut off at 45°. */
-fun cutShape(cut: Dp = 12.dp): Shape = GenericShape { size, _ ->
-    val c = cut.value * 2.6f
-    moveTo(0f, 0f); lineTo(size.width - c, 0f); lineTo(size.width, c); lineTo(size.width, size.height); lineTo(c, size.height); lineTo(0f, size.height - c); close()
-}
-
 val holoGradient = Brush.linearGradient(listOf(Holo.cyan, Color(0xFFBFF2FF)))
+private val darkGradient = Brush.linearGradient(listOf(Color(0xEB06121F), Color(0xEB0A1F35)))
 
-/** The game's button: dark and angled, or bright when [primary]. [sub] is a line of smaller text. */
+/** The game's button: dark with a thin outline, or bright when [primary], with a strip of light down the left. [sub] is a line of smaller text. */
 @Composable
 fun HoloButton(text: String, modifier: Modifier = Modifier, primary: Boolean = false, sub: String? = null, big: Boolean = false, small: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
     val src = remember { MutableInteractionSource() }
@@ -66,7 +60,8 @@ fun HoloButton(text: String, modifier: Modifier = Modifier, primary: Boolean = f
     Box(
         modifier
             .scale(if (pressed) 0.97f else 1f)
-            .background(if (primary) holoGradient else Brush.linearGradient(listOf(Holo.panel, Holo.panel)), cutShape(if (small) 8.dp else 12.dp))
+            .background(if (primary) holoGradient else darkGradient)
+            .border(1.dp, if (primary) Color.Transparent else Holo.line)
             .drawBehind { drawRect(if (primary) Color.White else Holo.cyan, size = this.size.copy(width = 3.dp.toPx())) }
             .clickable(src, null, enabled = enabled) { onClick() }
             .padding(horizontal = if (small) 14.dp else 20.dp, vertical = if (small) 8.dp else if (big) 15.dp else 12.dp),
@@ -152,11 +147,11 @@ fun Choice(label: String, options: List<Pair<String, String>>, selected: String,
     }
 }
 
-/** A colour swatch: a cut square, outlined when [selected]. */
+/** A colour swatch: a square, outlined when [selected]. */
 @Composable
 fun Swatch(color: Color, selected: Boolean, size: Dp = 40.dp, label: String? = null, onClick: () -> Unit) {
     Box(
-        Modifier.size(size).background(color, cutShape(4.dp)).border(2.dp, if (selected) Color.White else Color(0x1FFFFFFF), cutShape(4.dp)).clickable { onClick() },
+        Modifier.size(size).background(color).border(2.dp, if (selected) Color.White else Color(0x1FFFFFFF)).clickable { onClick() },
         contentAlignment = Alignment.Center,
     ) {
         if (label != null) Text(label, style = Holo.heading.copy(fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Clip)
