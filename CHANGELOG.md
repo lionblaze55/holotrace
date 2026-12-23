@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.9.7
+
+- **Jumps no longer crash you near the top.** Boosting straight up the face of a tall jump counted as
+  riding into a ledge just before the top. A rise now has to be steeper than any slope to be a wall.
+- **Ramps take you up right across their width.** Riding up a ramp's sloping side used to end in the edge
+  of the deck at the top, on every map with ramps. The side now throws you up onto the deck.
+- **The ring round the boost button** fills smoothly on phones. It used to move in visible steps while
+  it refilled.
+
 ## 2.9.6
 
 - **Music.** The same five pieces, reworked for matches: a deep pulse now runs under everything, a light tick

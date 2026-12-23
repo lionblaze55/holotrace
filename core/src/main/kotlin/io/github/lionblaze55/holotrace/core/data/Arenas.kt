@@ -152,18 +152,24 @@ class Arena(
      * If (x, z) is on a ramp's sloping side, for a rider at height [y] heading [heading]: how steep
      * the ground is the way they're going (rise over run; negative going down or away from it).
      * Not on a ramp's side: NaN.
+     *
+     * The side carries on for [OVERRUN] metres past the top of the ramp, for a rider who is still
+     * below the top. Riding up a side you arrive lower than the deck the ramp leads to, and this has
+     * the bank throw you up onto it instead of leaving you to run into its edge.
      */
     fun bankSlope(x: Double, z: Double, y: Double, heading: Double): Double {
         for (d in decks) {
-            if (d.kind != DeckKind.RAMP || !d.covers(x, z)) continue
+            if (d.kind != DeckKind.RAMP) continue
             if (d.layer > 0 && y < d.layer - REACH) continue
             val across = if (d.alongX) z - d.z else x - d.x
-            val half = if (d.alongX) d.hz else d.hx
-            if (half - Math.abs(across) >= Deck.FLARE) continue
+            val inFromSide = (if (d.alongX) d.hz else d.hx) - Math.abs(across)
+            if (inFromSide <= 0 || inFromSide >= Deck.FLARE) continue
             val len = if (d.alongX) d.hx else d.hz
             val t = (((if (d.alongX) x - d.x else z - d.z) / len * d.dir) + 1) / 2
+            val pastTheTop = t >= 1 && t <= 1 + OVERRUN / (2 * len) && y < d.h - TOP_MARGIN
+            if (!(t > 0 && t < 1) && !pastTheTop) continue
             // how high the middle of the ramp is here, above where its side starts
-            val rise = (d.h - d.base) * d.profile(t)
+            val rise = (d.h - d.base) * d.profile(t.coerceAtMost(1.0))
             // which way the rider is going: in across the side, and up along the ramp
             val hx = Math.cos(heading); val hz = Math.sin(heading)
             val inward = -Math.signum(across) * (if (d.alongX) hz else hx)
@@ -179,6 +185,13 @@ class Arena(
     companion object {
         /** How far below a bridge's top a rider can be and still count as on it (they land on it, or step up onto it). */
         const val REACH = 1.0
+        /**
+         * How far past the top of a ramp its sloping side still counts (see [bankSlope]), metres: far enough to
+         * reach a round deck, whose edge curves away from the ramp's straight top, at any speed.
+         */
+        const val OVERRUN = 3.5
+        /** How far below the top of a ramp a rider must be to count as having come up its side. */
+        const val TOP_MARGIN = 0.3
         /** A rider and cycle are this tall: under a bridge, their head meets its underside here. */
         const val CLEAR = 1.8
     }

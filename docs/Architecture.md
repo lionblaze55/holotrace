@@ -154,7 +154,11 @@ anything sitting on one (`lift`) only count for cycles up at that level, and cyc
 underneath. `Arena.slabAt` finds a cycle inside a bridge's slab: coming from outside it's a hit on
 its side (`ledgeHit`), from below it bumps its head (`Game.underBridge`). On a deck, a cycle keeps
 the upward speed the ground gave it, so riding over a crest or off a ramp top at speed throws it
-into the air. Launch pads throw it about 11 m up.
+into the air. Launch pads throw it about 11 m up. A rise in the ground is a wall only if it's taller
+than a cycle can step up (`Physics.STEP_UP`) and steeper than any slope (`Physics.CLIMB`), measured
+over the distance the cycle covered that tick; the steep top of a jump taken fast is neither.
+A ramp's sloping sides throw a cycle up (`Arena.bankSlope`, `bankLaunch`), and they carry on a little
+past the top of the ramp, so riding up along a side lands you on the deck instead of in its edge.
 
 ## The map vote
 

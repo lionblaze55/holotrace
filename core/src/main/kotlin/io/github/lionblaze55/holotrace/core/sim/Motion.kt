@@ -15,6 +15,7 @@ import kotlin.math.abs
 import kotlin.math.atan
 import kotlin.math.cos
 import kotlin.math.exp
+import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.sin
 
@@ -32,6 +33,12 @@ object Physics {
     const val RAMP_V = 19.7
     /** The tallest step a cycle rides up without crashing (arena decks). */
     const val STEP_UP = 0.6
+    /**
+     * The steepest ground a cycle rides up, rise over run (45°). A rise only counts as a wall if it's taller
+     * than [STEP_UP] and steeper than this too. Without it a fast cycle climbs more than [STEP_UP] in a single
+     * tick on the steep face of a jump, and that was taken for hitting a ledge.
+     */
+    const val CLIMB = 1.0
     /** The most upward speed a ramp's banked side gives you, m/s: about 8 m up. */
     const val BANK_VY = 22.0
     /** The least forward speed you keep going up a banked side, m/s. */
@@ -178,9 +185,10 @@ interface MotionHost {
 /**
  * Rode, or came down, into a ramp's steep sloping side, [slope] steep the way it's going: like a
  * quarter-pipe it throws the cycle up at that angle. The steeper the bank and the more square-on
- * the hit, the more of its speed goes upward and the less stays forward.
+ * the hit, the more of its speed goes upward and the less stays forward. [g] is the height it leaves
+ * from: the ground there, or the deck at the top when it came up the side of a ramp (Arena.bankSlope).
  */
-private fun bankLaunch(c: Cycle, g: Double, slope: Double, host: MotionHost?, quiet: Boolean = false) {
+internal fun bankLaunch(c: Cycle, g: Double, slope: Double, host: MotionHost?, quiet: Boolean = false) {
     val th = atan(slope)
     c.y = g; c.air = true; c.airT = 0.0; c.gvy = 0.0
     c.vy = maxOf(c.vy, min(c.v * sin(th), Physics.BANK_VY))
@@ -206,6 +214,7 @@ private fun bankLaunch(c: Cycle, g: Double, slope: Double, host: MotionHost?, qu
  */
 fun stepMotion(c: Cycle, dt: Double, race: Boolean, host: MotionHost?, bank: ((Cycle) -> Double)? = null, ground: (Cycle) -> Double) {
     val st = c.stats; val inp = c.input
+    val fromX = c.x; val fromZ = c.z
     c.steer += (clamp(inp.steer, -1.0, 1.0) - c.steer) * min(1.0, dt * 11)
 
     // snap turn: an instant quarter turn that leaves a square corner in the wake
@@ -277,7 +286,8 @@ fun stepMotion(c: Cycle, dt: Double, race: Boolean, host: MotionHost?, bank: ((C
         val d = g - c.y
         val s = if (d > Physics.STEP_UP && !race) bank?.invoke(c) ?: Double.NaN else Double.NaN
         if (s > 0.3) bankLaunch(c, g, s, host)
-        else if (d > Physics.STEP_UP && !race) c.ledge = true
+        // a wall is too tall to step up and too steep to be a slope, going by how far the cycle came this tick
+        else if (d > Physics.STEP_UP && !race && d > Physics.CLIMB * hypot(c.x - fromX, c.z - fromZ)) c.ledge = true
         else if (race) { if (d < -0.35) { c.air = true; c.vy = 0.0; c.airT = 0.0 } else c.y = g }
         else {
             // On a deck, the bike keeps the upward speed the ground was giving it: if the ground

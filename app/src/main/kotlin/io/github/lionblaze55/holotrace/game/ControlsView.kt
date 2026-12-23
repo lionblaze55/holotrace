@@ -61,8 +61,15 @@ class ControlsView(ctx: Context, private val tilt: Tilt, private val haptics: Ha
     private var analogTrigger = false
 
     // ---- HUD state drawn on the buttons
-    /** Boost charge 0..1, drawn round the boost button. */
-    private var charge = 0f; set(v) { if (abs(v - field) > 0.02f) { field = v; invalidate() }; if (v <= 0.005f && input.boostOn) { input.boostOn = false; invalidate() } }
+    /**
+     * Boost charge 0..1, drawn round the boost button. It's redrawn once the ring would move by a pixel or
+     * two (not on every tiny change), which is often enough to look smooth while it slowly refills.
+     */
+    private var charge = 0f
+        set(v) {
+            if (abs(v - field) > 0.004f) { field = v; invalidate() }
+            if (v <= 0.005f && input.boostOn) { input.boostOn = false; invalidate() }
+        }
     /** Whether a jump is ready. */
     private var jumpReady = true; set(v) { if (v != field) { field = v; invalidate() } }
     /** The held item's name and colour, or null. */

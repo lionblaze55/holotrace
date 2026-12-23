@@ -339,12 +339,14 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
 
     /**
      * Bridges: riding or flying into a bridge's side is like riding into any raised deck (see
-     * ledgeHit); jumping up into one from underneath, your head meets it and you drop back.
+     * ledgeHit); jumping up into one from underneath, your head meets it and you drop back. Coming
+     * up the sloping side of the ramp that leads onto it, the bank throws you up onto the bridge.
      */
     private fun underBridge(c: Cycle) {
         val d = arena!!.slabAt(c.x, c.z, c.y) ?: return
-        if (!d.covers(c.px, c.pz)) c.ledge = true
-        else { c.y = d.bottom - Arena.CLEAR; if (c.vy > 0) c.vy = 0.0 }
+        if (d.covers(c.px, c.pz)) { c.y = d.bottom - Arena.CLEAR; if (c.vy > 0) c.vy = 0.0; return }
+        val s = bank?.invoke(c) ?: Double.NaN
+        if (s > 0.3) bankLaunch(c, d.h, s, this) else c.ledge = true
     }
 
     /**
