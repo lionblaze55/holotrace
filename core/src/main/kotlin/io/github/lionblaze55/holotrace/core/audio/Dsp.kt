@@ -154,7 +154,7 @@ class Biquad(val type: FilterType, val q: Float, val freq: Curve) {
 /**
  * A state-variable filter whose cutoff can be swept smoothly while sound runs through it (a
  * biquad clicks and can blow up when moved fast). Call [set] now and then as the cutoff moves,
- * then [low] or [high] for each sample.
+ * then [low], [high] or [band] for each sample.
  */
 class Svf {
     private var ic1 = 0f; private var ic2 = 0f
@@ -166,17 +166,19 @@ class Svf {
     }
     /** Copies [o]'s settings (for the second channel of a stereo pair). */
     fun like(o: Svf) { k = o.k; a1 = o.a1; a2 = o.a2; a3 = o.a3 }
-    private var hp = 0f
+    private var hp = 0f; private var bp = 0f
     /** The low-passed sample. */
     fun low(x: Float): Float {
         val v3 = x - ic2; val v1 = a1 * ic1 + a2 * v3; val v2 = ic2 + a2 * ic1 + a3 * v3
         ic1 = 2 * v1 - ic1; ic2 = 2 * v2 - ic2
         if (abs(ic1) < 1e-20f) ic1 = 0f; if (abs(ic2) < 1e-20f) ic2 = 0f
-        hp = x - k * v1 - v2
+        hp = x - k * v1 - v2; bp = k * v1
         return v2
     }
     /** The high-passed sample. */
     fun high(x: Float): Float { low(x); return hp }
+    /** The band-passed sample: what's near the cutoff, as loud as it came in, falling away either side. */
+    fun band(x: Float): Float { low(x); return bp }
 }
 
 /** A plain delay line of up to [maxSamples]. */

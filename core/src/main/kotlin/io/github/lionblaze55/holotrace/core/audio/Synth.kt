@@ -21,6 +21,7 @@
  *   bass, chords, arps -> drive -> sweep filter        |
  *                      -> ducked by the kick --> music |
  *   leads -> ducked a little by the kick -----> music  |
+ *   bed (deep undertow) -> barely ducked -----> music  |
  *   echo (ping-pong, in time with the music) and room -/
  */
 package io.github.lionblaze55.holotrace.core.audio
@@ -50,7 +51,7 @@ class Synth(val rate: Int) {
     // ------------------------------------------------------------------ voices
 
     /** Where a voice's output goes (see the signal flow above). */
-    internal enum class Bus(val music: Boolean) { SFX(false), DIGI(false), DRUMS(true), PUMP(true), LEAD(true) }
+    internal enum class Bus(val music: Boolean) { SFX(false), DIGI(false), DRUMS(true), PUMP(true), LEAD(true), BED(true) }
 
     /**
      * One sounding note: oscillators and/or noise, an optional filter, a gain envelope, a place
@@ -145,23 +146,32 @@ class Synth(val rate: Int) {
     // ------------------------------------------------------------------ motor
 
     /**
-     * The motor: these are electric machines, so it's a deep, smooth hum, not an engine. Pure sine
-     * tones (the note, its octave and a touch of the fifth above) with a twin a hair out of tune, so
-     * it shimmers slowly. The bottom end swells and falls in a slow wave, and a soft singing tone
-     * rides a few octaves up. The note, the wave and the singing tone all climb with speed,
-     * lift under boost and sink as you brake.
-     * The note is very low; its octave (90–200 Hz) is what a phone's speaker mostly plays.
+     * The motor: these are electric machines, so it's a low electric buzz, not an engine. Three parts:
+     *
+     * The buzz is what you mostly hear: two saw waves a hair out of tune (so the buzz shimmers), through a
+     * filter that keeps it dark. It sits a fifth above the hum's lowest note, around 70 to 130 Hz, and its
+     * overtones reach up into the range every speaker plays.
+     *
+     * The hum is the weight under it: pure sine tones (a very low note, its octave and a touch of the fifth
+     * above) with a twin of their own. Its bottom end swells and falls in a slow wave, and the buzz breathes
+     * with the same wave.
+     *
+     * The air is a faint band of noise that only comes forward under boost.
+     *
+     * The note, the wave, the buzz's brightness and the air all climb with speed, lift under boost and sink
+     * as you brake. The pitch moves smoothly and not far, which is what keeps it from sounding like an engine
+     * revving.
      */
     private inner class Motor {
         val o1 = Osc(Wave.SINE, Curve(46f)); val o1b = Osc(Wave.SINE, Curve(46f))
         val o2 = Osc(Wave.SINE, Curve(92f)); val o3 = Osc(Wave.SINE, Curve(138f))
-        val whine = Osc(Wave.SINE, Curve(320f))
+        val z1 = Osc(Wave.SAW, Curve(69f)); val z2 = Osc(Wave.SAW, Curve(69f))
+        val dark = Svf(); val airBand = Svf()
         val noise = Noise(9)
         // targets set by the game, and the values that glide toward them
         var on = false; var speed = 0f; var boost = false
         var tick = 0
-        var base = 46f; var rate = 1.5f; var ph = 0f; var g = 0f; var gw = 0f; var nf = 400f; var ng = 0f
-        val band = Band()
+        var base = 46f; var rate = 1.5f; var ph = 0f; var g = 0f; var bg = 0f; var cut = BUZZ_DARK; var ag = 0f
         // how far each value glides toward its target per sample, for glide times of 0.15–0.25 s
         val k15 = 1 - exp(-1f / (0.15f * r)); val k16 = 1 - exp(-1f / (0.16f * r)); val k20 = 1 - exp(-1f / (0.2f * r)); val k25 = 1 - exp(-1f / (0.25f * r))
         fun toward(cur: Float, target: Float, k: Float) = cur + (target - cur) * k
@@ -170,22 +180,25 @@ class Synth(val rate: Int) {
             base = toward(base, 46 + s * 42 + (if (boost) 14 else 0), k16)
             // waves a second: slow when crawling, quicker at speed, quicker still boosting
             rate = toward(rate, 1.5f + s * 2.5f + (if (boost) 2 else 0), k25)
-            g = toward(g, if (on) 0.065f + s * 0.025f else 0f, k15)
-            gw = toward(gw, if (on) 0.004f + s * 0.005f + (if (boost) 0.004f else 0f) else 0f, k20)
-            // the hiss filter's cutoff moves in steps every 16 samples, so its filter isn't worked out again every sample
-            if (tick++ and 15 == 0) nf = toward(nf, 400 + s * 1100, k20 * 16)
-            ng = toward(ng, if (on) (if (boost) 0.01f else 0.001f + s * 0.003f) else 0f, k20)
-            if (g < 1e-5f && ng < 1e-5f) return 0f
+            g = toward(g, if (on) 0.05f + s * 0.02f else 0f, k15)
+            bg = toward(bg, if (on) BUZZ * (0.5f + 0.5f * s + (if (boost) 0.25f else 0f)) else 0f, k15)
+            ag = toward(ag, if (on) (if (boost) 0.05f else 0.004f + s * 0.008f) else 0f, k20)
+            // the filters move in steps every 16 samples, so they aren't worked out again every sample
+            if (tick++ and 15 == 0) {
+                cut = toward(cut, BUZZ_DARK + s * BUZZ_OPENS + (if (boost) 350 else 0), k20 * 16)
+                dark.set(cut, 0.8f, r); airBand.set(cut * 1.6f, 1.2f, r)
+            }
+            if (g < 1e-5f && bg < 1e-5f) return 0f
             ph += rate / r; if (ph >= 1f) ph -= 1f
-            val c = 0.5f + 0.5f * kotlin.math.cos(6.2831855f * ph)
+            val wave = 0.75f + 0.25f * kotlin.math.cos(6.2831855f * ph)
             // the bottom end swells and falls in a slow wave; the tones above it stay steady
-            val wave = 0.5f + 0.5f * c
-            val low = (0.6f * o1.at(base, r) + 0.4f * o1b.at(base * 1.004f, r)) * (0.45f + 0.75f * wave)
-            val hum = low + 0.45f * o2.at(base * 2, r) + 0.16f * o3.at(base * 3, r)
-            return hum * g + whine.at(base * 7, r) * gw + band.process(noise.next(), nf, r) * ng
+            val deep = (0.6f * o1.at(base, r) + 0.4f * o1b.at(base * 1.004f, r)) * (0.45f + 0.75f * wave)
+            val hum = deep + 0.45f * o2.at(base * 2, r) + 0.16f * o3.at(base * 3, r)
+            val buzz = dark.low(0.6f * z1.at(base * BUZZ_NOTE, r) + 0.4f * z2.at(base * BUZZ_NOTE * 1.006f, r))
+            return hum * g + buzz * bg * (0.8f + 0.2f * wave) + airBand.band(noise.next()) * ag
         }
     }
-    /** A one-pole low-pass whose cutoff can change every sample (cheap, for the motor and the crusher). */
+    /** A one-pole low-pass whose cutoff can change every sample (cheap, for the echo and the crusher). */
     private class OnePole {
         var y = 0f; private var lastF = -1f; private var k = 0f
         fun process(x: Float, f: Float, rate: Float): Float {
@@ -193,8 +206,6 @@ class Synth(val rate: Int) {
             y += (x - y) * k; return y
         }
     }
-    /** A rough band-pass: the difference of two one-pole low-passes either side of [f]. */
-    private class Band { val a = OnePole(); val b = OnePole(); fun process(x: Float, f: Float, rate: Float) = (a.process(x, f * 1.5f, rate) - b.process(x, f / 1.5f, rate)) * 2 }
     private val motor = Motor()
 
     /** Sets the motor: [on] while riding, [speed] as a fraction of top speed, [boosting]. */
@@ -271,12 +282,12 @@ class Synth(val rate: Int) {
         for (k in voices.indices) {
             val v = voices[k]
             val from = max(0L, v.start - now).toInt()
-            if (from < frames) v.render(from, min(frames.toLong(), v.end - now).toInt(), bufL[v.bus.ordinal], bufR[v.bus.ordinal], echoIn, roomIn, if (v.bus.music) mv else sv)
+            if (from < frames) v.render(from, min(frames.toLong(), v.end - now).toInt(), bufL[v.bus.ordinal], bufR[v.bus.ordinal], echoIn, roomIn, if (v.bus.music) mv else sv * SFX_SPACE)
         }
 
         val sfxL = bufL[Bus.SFX.ordinal]; val sfxR = bufR[Bus.SFX.ordinal]; val digL = bufL[Bus.DIGI.ordinal]; val digR = bufR[Bus.DIGI.ordinal]
         val drmL = bufL[Bus.DRUMS.ordinal]; val drmR = bufR[Bus.DRUMS.ordinal]; val pmpL = bufL[Bus.PUMP.ordinal]; val pmpR = bufR[Bus.PUMP.ordinal]
-        val ledL = bufL[Bus.LEAD.ordinal]; val ledR = bufR[Bus.LEAD.ordinal]
+        val ledL = bufL[Bus.LEAD.ordinal]; val ledR = bufR[Bus.LEAD.ordinal]; val bedL = bufL[Bus.BED.ordinal]; val bedR = bufR[Bus.BED.ordinal]
         val glideK = 1 - exp(-1f / (0.03f * r))
         for (i in 0 until frames) {
             val t = now + i
@@ -293,8 +304,9 @@ class Synth(val rate: Int) {
                 if (i and 15 == 0) { lpL.set(lpNow, 1.3f, r); lpR.like(lpL); hpL.set(hpNow, 0.9f, r); hpR.like(hpL) }
                 pl = hpL.high(lpL.low(pl)); pr = hpR.high(lpR.low(pr))
             }
-            val musL = drmL[i] + pl * pump + ledL[i] * (0.6f + 0.4f * pump)
-            val musR = drmR[i] + pr * pump + ledR[i] * (0.6f + 0.4f * pump)
+            // the bed skips the sweep filters and all but a touch of the duck, so the bottom of the music holds steady
+            val musL = drmL[i] + pl * pump + ledL[i] * (0.6f + 0.4f * pump) + bedL[i] * (0.85f + 0.15f * pump)
+            val musR = drmR[i] + pr * pump + ledR[i] * (0.6f + 0.4f * pump) + bedR[i] * (0.85f + 0.15f * pump)
 
             val m = motor.next() * ev
             val fxL = sfxL[i] + crushL.process(crush(digL[i]), 6500f, r) + m
@@ -319,6 +331,17 @@ class Synth(val rate: Int) {
         /** The sweep filters wide open: a low-pass up here and a high-pass down there change nothing. */
         const val OPEN = 16000f
         const val SHUT = 20f
+        /** The motor's buzz: how loud it is, and where its filter sits at a standstill (Hz) and how far it opens by top speed. */
+        const val BUZZ = 0.16f
+        /** The buzz's note next to the hum's lowest: a fifth above it, so about 70 Hz crawling and 130 Hz flat out. */
+        const val BUZZ_NOTE = 1.5f
+        const val BUZZ_DARK = 520f
+        const val BUZZ_OPENS = 480f
+        /**
+         * How much of the echo and room each effect asks for it actually gets. Effects are written with
+         * generous sends; this one number turns the space around all of them up or down (1 is as written).
+         */
+        const val SFX_SPACE = 0.35f
         /** The five-note minor scale, in semitones: the notes effects are tuned from. */
         val FIVE = intArrayOf(0, 3, 5, 7, 10)
     }

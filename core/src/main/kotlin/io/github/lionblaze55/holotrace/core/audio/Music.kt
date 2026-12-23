@@ -6,6 +6,10 @@
  * by a four-on-the-floor kick so the whole track pumps, with a filter that opens slowly over the
  * loop until it bursts into the full mix. Leads are a "robot voice" (a saw pushed through two
  * moving vowel filters) and a wide stack of detuned saws.
+ *
+ * In a match the music has to sit under the riding for minutes without tiring or dropping out, the way the
+ * Battle Grids soundtrack does. So once a piece has dropped it keeps a deep pulse (the undertow) and a light
+ * tick going through every section, breakdowns included, and goes round from its loop point, not its opening.
  */
 package io.github.lionblaze55.holotrace.core.audio
 
@@ -48,7 +52,7 @@ internal class Music(private val s: Synth) {
         val sg = song ?: return
         val k = sg.form.indexOfFirst { it.impact }; if (k < 0) return
         val at = sg.starts[k] * 16
-        if (step % (sg.bars * 16) < at && step < sg.bars * 16) { step = at; nextStep = s.now }
+        if (step < at) { step = at; nextStep = s.now }
     }
 
     /** Plays every step that starts before sample [until]. */
@@ -56,9 +60,8 @@ internal class Music(private val s: Synth) {
         val sg = song ?: return
         val stepLen = 60f / sg.bpm / 4
         while (nextStep < until) {
-            val i = step % (sg.bars * 16); val s16 = i % 16; val bar = i / 16
-            if (i == 0) section = 0
-            while (section < sg.form.size - 1 && bar >= sg.starts[section + 1]) section++
+            val i = sg.place(step); val s16 = i % 16; val bar = i / 16
+            section = sg.starts.indexOfLast { it <= bar }
             val sec = sg.form[section]; val b = bar - sg.starts[section]; val pos = b * 16 + s16
             val frac = pos / (sec.bars * 16f)
             // every second sixteenth plays a little late: the swing
@@ -80,6 +83,7 @@ internal class Music(private val s: Synth) {
             if (has('c') && pat(sg.clap) == 'x') clap(t)
             if (has('h')) when (pat(sg.hat)) { 'c' -> hat(t, false, if (s16 % 4 == 0) 0.75f else 1f); 'o' -> hat(t, true, 1f) }
             if (has('r')) shaker(t, if (s16 % 4 == 2) 1f else 0.55f)
+            if (has('t') && !breath) tick(t, when { s16 % 4 == 0 -> 1f; s16 % 2 == 0 -> 0.7f; else -> 0.5f }, if (s16 % 2 == 0) -WIDE else WIDE)
             if (sec.impact && pos == 0) impact(t)
             if (sec.build) {
                 val barsLeft = sec.bars - 1 - b
@@ -89,7 +93,8 @@ internal class Music(private val s: Synth) {
                 if (roll) snare(t, 0.3f + 0.7f * ((if (barsLeft == 1) 0 else 16) + s16) / 32f)
             }
 
-            // bass
+            // bass: the undertow under each chord, and the bass line
+            if (has('u') && s16 % 2 == 0) undertow(t, root, stepLen * 2)
             if (has('b') && !breath) {
                 val p = sg.bass[sec.bass % sg.bass.size]; val c = pat(p)
                 if (c != '.') {
@@ -109,7 +114,7 @@ internal class Music(private val s: Synth) {
                 if (c != '.') {
                     val k = c - '0'; val tones = chord.tones
                     val up = (if (k % 4 == 0) 0 else tones[minOf(k % 4 - 1, tones.size - 1)]) + 12 * (k / 4)
-                    arp(t, root + 12 + up, stepLen * 1.5f, if (s16 % 4 == 0) 1f else 0.7f, if (step % 2 == 0) -0.35f else 0.35f)
+                    arp(t, root + 12 + up, stepLen * 1.5f, if (s16 % 4 == 0) 1f else 0.7f, if (step % 2 == 0) -0.6f else 0.6f)
                 }
             }
 
@@ -169,7 +174,15 @@ internal class Music(private val s: Synth) {
         val d = if (open) 0.19f else 0.035f; val p = (if (open) 0.22f else 0.2f) * vel
         s.add(s.Voice(
             s.at(t), d, Bus.DRUMS, s.env(0.001f, p, d), emptyList(), Noise(s.rnd.nextInt()),
-            Biquad(FilterType.HIGHPASS, 0f, Curve(if (open) 7000f else 8500f)), pan = if (open) -0.25f else 0.2f,
+            Biquad(FilterType.HIGHPASS, 0f, Curve(if (open) 7000f else 8500f)), pan = if (open) -0.45f else 0.4f,
+        ))
+    }
+
+    /** The tick: a tiny bright click on every sixteenth, hopping from side to side. It keeps the pace up when the kick is out. */
+    private fun tick(t: Float, vel: Float, pan: Float) {
+        s.add(s.Voice(
+            s.at(t), 0.022f, Bus.DRUMS, s.env(0.001f, TICK * vel, 0.022f), emptyList(), Noise(s.rnd.nextInt()),
+            Biquad(FilterType.BANDPASS, 2.5f, Curve(6200f)), pan = pan,
         ))
     }
 
@@ -195,6 +208,17 @@ internal class Music(private val s: Synth) {
         ))
     }
 
+    /**
+     * The undertow: a deep pulse under everything, so the bottom of the music never drops out. Each eighth it plays the
+     * chord's bass note [m], moved down to sit between 46 and 92 Hz, with a quiet octave above it for speakers too small
+     * to reach that. A note sags to half by the time the next one lands on top of it, so it throbs without ever stopping.
+     */
+    private fun undertow(t: Float, m: Int, dur: Float) {
+        var n = m; while (midi(n) >= 92f) n -= 12
+        val g = Curve(0.0001f).set(0f, 0.0001f).exp(0.012f, UNDERTOW).exp(dur, UNDERTOW * 0.5f).exp(dur + 0.05f, 0.0001f)
+        s.add(s.Voice(s.at(t), dur + 0.05f, Bus.BED, g, listOf(osc(Wave.SINE, n), osc(Wave.TRIANGLE, n + 12, level = 0.22f))))
+    }
+
     /** The bass: a saw with a square an octave under it, through a filter that snaps shut. [growl] leaves it open and rougher. */
     private fun bass(t: Float, m: Int, dur: Float, growl: Boolean) {
         val g = Curve(0.0001f).set(0f, 0.0001f).exp(0.006f, (if (growl) 0.2f else 0.25f)).set(dur * 0.7f, (if (growl) 0.16f else 0.19f)).exp(dur, 0.0001f)
@@ -210,7 +234,7 @@ internal class Music(private val s: Synth) {
         for (side in intArrayOf(-1, 1)) {
             val g = Curve(0.0001f).set(0f, 0.0001f).exp(0.004f, 0.27f).exp(dur, 0.0001f)
             s.add(s.Voice(s.at(t), dur, Bus.PUMP, g, ms.map { osc(Wave.SAW, it, side * (5f + s.rnd.nextFloat() * 6f)) },
-                filter = Biquad(FilterType.LOWPASS, 4f, Curve(6500f).set(0f, 6500f).exp(dur, 1200f)), echo = 0.12f, room = 0.15f, pan = side * 0.6f))
+                filter = Biquad(FilterType.LOWPASS, 4f, Curve(6500f).set(0f, 6500f).exp(dur, 1200f)), echo = 0.12f, room = 0.15f, pan = side * 0.85f))
         }
     }
 
@@ -221,7 +245,7 @@ internal class Music(private val s: Synth) {
             val f = Curve(700f).set(0f, 700f).lin(dur * 0.6f, 2200f).lin(dur, 900f)
             s.add(s.Voice(
                 s.at(t), dur, Bus.PUMP, g, ms.map { osc(Wave.SAW, it, side * (4f + s.rnd.nextFloat() * 7f)) },
-                filter = Biquad(FilterType.LOWPASS, 0f, f), room = 0.5f, pan = side * 0.7f,
+                filter = Biquad(FilterType.LOWPASS, 0f, f), room = 0.5f, pan = side * WIDE,
             ))
         }
     }
@@ -256,11 +280,16 @@ internal class Music(private val s: Synth) {
         for (side in intArrayOf(-1, 1)) {
             val g = s.held(0.012f, 0.1f, dur * 0.6f, dur * 0.38f)
             s.add(s.Voice(s.at(t), dur, Bus.LEAD, g, listOf(osc(Wave.SAW, m, side * 14f), osc(Wave.SAW, m, side * -4f), osc(Wave.SAW, m + 12, side * 9f)),
-                filter = Biquad(FilterType.LOWPASS, 3f, Curve(5200f).set(0f, 5200f).exp(dur, 1700f)), echo = 0.35f, room = 0.3f, pan = side * 0.5f))
+                filter = Biquad(FilterType.LOWPASS, 3f, Curve(5200f).set(0f, 5200f).exp(dur, 1700f)), echo = 0.35f, room = 0.3f, pan = side * 0.7f))
         }
     }
 
     private companion object {
+        /** How far out to each side the widest parts sit (1 is hard left or right). */
+        const val WIDE = 0.9f
+        /** How loud the undertow and the tick are. */
+        const val UNDERTOW = 0.24f
+        const val TICK = 0.17f
         /** The two resonances (Hz) of "oh", "ah", "eh", "ee" and "oo", which the robot voice moves between. */
         val VOWELS = arrayOf(floatArrayOf(450f, 800f), floatArrayOf(800f, 1200f), floatArrayOf(500f, 1900f), floatArrayOf(320f, 2300f), floatArrayOf(350f, 700f))
     }

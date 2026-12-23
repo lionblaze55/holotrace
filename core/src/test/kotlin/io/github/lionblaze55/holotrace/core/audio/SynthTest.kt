@@ -44,6 +44,7 @@ class SynthTest {
             for (p in listOf(song.kick, song.clap, song.hat, song.stab, song.arp) + song.bass) assertEquals("$name: patterns are whole bars ($p)", 0, p.length % 16)
             for ((notes, _) in song.melodies) assertEquals("$name: melodies are whole bars", 0, notes.size % 16)
             for (sec in song.form) { assertTrue("$name: bass pattern exists", sec.bass < song.bass.size); assertTrue("$name: melody exists", sec.lead < song.melodies.size) }
+            assertTrue("$name: goes round from a real section", song.loop in song.form.indices)
             val s = Synth(48000); s.music(name)
             val drop = song.starts[song.form.indexOfFirst { it.impact }.coerceAtLeast(0)] * 4 * 60f / song.bpm
             render(s, drop)
@@ -53,6 +54,31 @@ class SynthTest {
             assertTrue("$name: not clipping", x.count { abs(it) >= 0.999f } < x.size / 1000)
             println("$name: 8 s of its drop rendered in ${ms.toInt()} ms, rms ${rms(x)}")
             assertTrue("$name: at least four times faster than real time ($ms ms)", ms < 2000)
+        }
+    }
+
+    /** After playing through once a piece goes round from its loop point, so its opening isn't heard again. */
+    @Test fun aPieceGoesRoundFromItsLoopPoint() {
+        val song = Songs.ALL.getValue("arena"); val all = song.bars * 16; val from = song.starts[song.loop] * 16
+        assertTrue("the arena piece has an opening to skip", from > 0)
+        assertEquals(all - 1, song.place(all - 1))
+        assertEquals(from, song.place(all))
+        assertEquals(from, song.place(all + (all - from)))
+        assertEquals(0, Songs.ALL.getValue("menu").let { it.place(it.bars * 16) })
+    }
+
+    /**
+     * Once a match is under way its music never drops out: from the drop on, through the quieter stretches and
+     * round the loop, no second of it is much quieter than the rest.
+     */
+    @Test fun matchMusicHoldsSteady() {
+        for (name in listOf("arena", "arena2", "race", "race2")) {
+            val s = Synth(48000); s.music(name); render(s, 2f); s.drop(); render(s, 4f)
+            val x = render(s, 150f); val second = s.rate * 2
+            val levels = (0 until x.size / second).map { rms(x.copyOfRange(it * second, (it + 1) * second)) }
+            val quietest = levels.min(); val typical = levels.sorted()[levels.size / 2]
+            println("$name: quietest second ${"%.3f".format(quietest)}, typical ${"%.3f".format(typical)}")
+            assertTrue("$name: the quietest second ($quietest) is within 8 dB of a typical one ($typical)", quietest > typical * 0.4f)
         }
     }
 

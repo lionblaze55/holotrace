@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.9.6
+
+- **Music.** The same five pieces, reworked for matches: a deep pulse now runs under everything, a light tick
+  keeps the pace, the sound is wider, and the quiet opening no longer comes back round in the middle of a
+  match. The first arena and race pieces now run at 128 beats a minute.
+- **Sound effects** have less echo and reverb on them, so they sit closer and don't wash over the music.
+- **Motor.** A low electric buzz over the deep hum, where before it was the hum alone.
+
 ## 2.9.5
 
 - **Jumping over a wake in someone else's room** no longer looks for a moment like you hit it when you only

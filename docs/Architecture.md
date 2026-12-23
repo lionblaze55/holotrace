@@ -211,6 +211,14 @@ All sound is synthesised in `core/.../audio`; nothing is a recording.
   and its instruments.
 - The kick ducks the bass and chords (the "pump"), and a low-pass filter over them opens through
   a build-up. `Synth.drop()` jumps a piece to its first drop; the game calls it on GO.
+- Match music is written to hold steady once it has dropped. Two layers do that: the undertow (`u`),
+  a deep pulse on its own bus that the filter and the pump leave alone, and the tick (`t`), a light
+  click on every sixteenth. A piece also has a loop point (`Song.loop`): after the first time
+  through it goes round from there, so the opening written for the flyover isn't heard mid-match.
+  `SynthTest.matchMusicHoldsSteady` fails if a piece goes quiet for a couple of seconds.
+- Each effect asks for its own amount of echo and room; `Synth.SFX_SPACE` scales all of those at
+  once, and is the one number to change if effects sound too wet or too dry. The motor is a low
+  buzz over a deep hum (`Synth.Motor`).
 
 To hear a change without a phone, run the tests with a folder to write to:
 

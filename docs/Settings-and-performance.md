@@ -35,12 +35,13 @@ compare settings on your phone.
 the game as it plays, so there are no sound files to download. It's in stereo, so headphones are
 worth it.
 
-The motor is a deep electric hum. Its low end swells in a slow wave and a soft singing tone rides
-above it; both quicken and rise as you speed up and boost, and sink as you brake.
+The motor is a low electric buzz over a deep hum. Both rise a little with your speed, lift when you
+boost and sink when you brake, and the low end swells in a slow wave.
 
 There are five pieces of music: one for the menus, two for the arena and two for races (each map
 always gets the same one). In a match the music builds under the flyover and countdown and drops
-on GO. The sound effects are tuned to the key of whatever music is playing.
+on GO, then holds steady over a deep pulse for as long as the match lasts. The sound effects are
+tuned to the key of whatever music is playing.
 
 ## Updates
 
