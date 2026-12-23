@@ -15,6 +15,8 @@ class FloatList(cap: Int = 1024) {
     fun add(x: Float, y: Float, z: Float) { add(x); add(y); add(z) }
     /** Adds a point given as (x, y, z). */
     fun addP(p: FloatArray) { add(p[0], p[1], p[2]) }
+    /** Adds all of [p]. */
+    fun addAll(p: FloatArray) { for (x in p) add(x) }
     fun toArray(): FloatArray = a.copyOf(size)
     fun clear() { size = 0 }
 }

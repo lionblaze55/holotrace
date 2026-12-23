@@ -101,7 +101,14 @@ Draw order is: reflections (High only), solid things, clouds and sky, then see-t
 The host runs the real match. Riders who joined run `ClientWorld`, which shows the host's snapshots
 slightly in the past (110 ms) so other riders move smoothly, and predicts their own cycle so it
 responds instantly. Messages are small JSON objects; every type is listed at the top of
-`core/.../net/Protocol.kt`.
+`core/.../net/Protocol.kt`. A snapshot describes each cycle as a plain list of numbers to stay small;
+`CycleField`, in the same file, gives every place in the list its name, and both ends use only the names.
+To send something new about a cycle, add a field there, fill it in `Snapshots.cycle` and read it in
+`ClientWorld.readCycle`.
+
+Everyone in a room must have the same version of the game, since each side works out maps and physics
+from its own code. The rider sends its version in its hello and the host turns away any other
+(`versionMismatch` in `session/Session.kt`), so rules and messages can change freely between versions.
 
 Two transports carry the messages, both behind the same interfaces (`net/Transport.kt`):
 
@@ -129,7 +136,8 @@ that point, worked out each tick from the cycle's length (`Chassis.half`), and b
 (`Game.solid`) and the drawing (`Trails`) stop there. A test keeps the lengths matching the models.
 Walls are drawn 1.15 m tall (`TrailKit.WALL_H`), about the height of a back wheel, so they run level
 into the tyre; behind a smaller tyre they slope down to it over 10 m. That's only the look: for hits a
-wake is the same height all along, on every cycle (`Game.checkHit`).
+wake is the same height all along, on every cycle. How high you must be to clear one is
+`Physics.wakeBlocks`, which the host, riders who joined and the bots all use.
 
 Ahead of that point is the cycle, and `contact` settles two of them touching. Each is a line down its
 middle with half a cycle's width round it. In an arena a head-on ram is won by whoever hits harder,

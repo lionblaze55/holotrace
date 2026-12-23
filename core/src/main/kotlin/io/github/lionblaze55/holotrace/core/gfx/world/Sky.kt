@@ -54,7 +54,8 @@ class Sky(private val gl: Gl, size: Int) {
         gl.viewport(0, 0, size, size)
         gl.disable(Gl.DEPTH_TEST); gl.disable(Gl.BLEND); gl.disable(Gl.CULL_FACE)
         bake.use()
-        bake.rgb3("zen", SkyColours.ZENITH); bake.rgb3("mid", SkyColours.MID); bake.rgb3("hor", SkyColours.HORIZON); bake.rgb3("low", SkyColours.LOW); bake.rgb3("sun", SkyColours.SUN)
+        bake.rgb3("zen", SkyColours.ZENITH); bake.rgb3("mid", SkyColours.MID); bake.rgb3("hor", SkyColours.HORIZON)
+        bake.rgb3("low", SkyColours.LOW); bake.rgb3("sun", SkyColours.SUN)
         bake.f3("sunDir", SkyColours.SUN_DIR[0], SkyColours.SUN_DIR[1], SkyColours.SUN_DIR[2])
         // For each face (+X, -X, +Y, -Y, +Z, -Z): the direction through its centre, and the directions
         // screen x and y point along, following GL's cube map layout.

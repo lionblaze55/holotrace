@@ -14,7 +14,10 @@ import io.github.lionblaze55.holotrace.core.data.Design
 import org.junit.Test
 
 class ArenaDiagTest {
-    private class Tally { var wins = 0.0; var kills = 0; var deaths = 0; var glances = 0; var snaps = 0; var rams = 0; var v = 0.0; var ticks = 0; val best = HashMap<String, Double>() }
+    private class Tally {
+        var wins = 0.0; var kills = 0; var deaths = 0; var glances = 0; var snaps = 0; var rams = 0; var v = 0.0; var ticks = 0
+        val best = HashMap<String, Double>()
+    }
 
     @Test fun diag() {
         val n = System.getProperty("holotrace.arenadiag")?.toIntOrNull() ?: return
@@ -22,7 +25,10 @@ class ArenaDiagTest {
         for (dm in listOf(true, false)) {
             val tally = Cycles.ALL.associate { it.id to Tally() }; var decided = 0
             for (a in Arenas.ALL) for (m in 0 until n) {
-                val slots = ids.indices.map { k -> val id = ids[(k + m) % ids.size]; PlayerSlot("b$k", id, Design.DEFAULT.with("chassis", id), isBot = true, skill = 0.8, aggr = 0.8) }
+                val slots = ids.indices.map { k ->
+                    val id = ids[(k + m) % ids.size]
+                    PlayerSlot("b$k", id, Design.DEFAULT.with("chassis", id), isBot = true, skill = 0.8, aggr = 0.8)
+                }
                 val g = Game(MatchConfig(Mode.ARENA, a.id, slots, seed = 900L + m, dm = dm, timeLimit = 120.0, target = 2, introSeconds = 0.0))
                 var i = 0
                 while (g.phase != Phase.MATCH_END && i++ < 600 * 60) {
@@ -44,7 +50,8 @@ class ArenaDiagTest {
             }
             println("== ${if (dm) "deathmatch" else "arena rounds"}: $decided matches")
             for ((id, t) in tally) println("%-8s wins %4.1f%%  shatters made %4d  suffered %4d  (%.2f)  average speed %.1f  glances/min %.1f  rams/min %.2f  best decks %s".format(
-                Cycles.byId(id).name, 100 * t.wins / decided, t.kills, t.deaths, t.kills.toDouble() / maxOf(1, t.deaths), t.v / t.ticks, t.glances / (t.ticks / 3600.0), t.rams / (t.ticks / 3600.0),
+                Cycles.byId(id).name, 100 * t.wins / decided, t.kills, t.deaths, t.kills.toDouble() / maxOf(1, t.deaths), t.v / t.ticks,
+                t.glances / (t.ticks / 3600.0), t.rams / (t.ticks / 3600.0),
                 t.best.entries.sortedByDescending { it.value }.take(3).joinToString { it.key }))
         }
     }

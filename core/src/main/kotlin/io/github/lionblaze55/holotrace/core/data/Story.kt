@@ -21,7 +21,10 @@ package io.github.lionblaze55.holotrace.core.data
  * rival who rides in events. [first] is the event where you meet them (the cast list shows
  * people you've met).
  */
-data class Character(val id: String, val name: String, val role: String, val hex: String, val emblem: String, val ally: Boolean, val bio: String, val first: String, val rival: String? = null)
+data class Character(
+    val id: String, val name: String, val role: String, val hex: String, val emblem: String, val ally: Boolean, val bio: String,
+    val first: String, val rival: String? = null,
+)
 
 /** One line of dialogue: who says it, and what. */
 data class Line(val who: String, val text: String)
@@ -151,7 +154,10 @@ object Story {
 
     /** The cycle an ally rides. */
     fun allyDesign(id: String): Design = when (id) {
-        "tilly" -> Design.normalize(mapOf("chassis" to "trike", "body" to "sand", "body2" to "chalk", "trail" to "amber", "helmet" to "crest", "emblem" to "✦", "visorShape" to "wide", "shoulders" to "heavy"))
+        "tilly" -> Design.normalize(mapOf(
+            "chassis" to "trike", "body" to "sand", "body2" to "chalk", "trail" to "amber", "helmet" to "crest", "emblem" to "✦",
+            "visorShape" to "wide", "shoulders" to "heavy",
+        ))
         else -> Campaign.RIVALS.getValue("wren").design()
     }
 }

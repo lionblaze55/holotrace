@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
@@ -98,29 +97,63 @@ private fun Modifier.turnsCycle(app: AppModel) = pointerInput(app) {
 fun HowTo(app: AppModel) {
     ScreenFrame("How to play", { app.go(Screen.MAIN) }) {
         Panel(Modifier.widthIn(max = 760.dp).verticalScroll(rememberScrollState())) {
-            @Composable fun P(bold: String, rest: String) = Text(buildAnnotatedString { withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(bold) }; append(" "); append(rest) }, style = Holo.body.copy(lineHeight = 20.sp))
-            P("Your cycle leaves a wall of light behind it.", "Anyone who drives into a wall shatters, including you. Steering is fully analog, so you can carve arcs, cut across, and box people in.")
-            P("Glancing:", "clip a wall or wake at a shallow angle and you bounce off it in a shower of sparks instead of shattering. The angle you hit at sets the angle you leave at, and a harder hit costs more speed. The faster you go, the shallower it has to be, and over 70° always shatters you.")
-            P("Rams:", "touching another cycle isn't like touching its wake. Brush against someone and you both bounce away, the lighter one further. Drive your nose hard into their side and they shatter: the faster, steeper and heavier you hit, the better. Head-on, the harder hit wins. In races you only shove each other.")
+            @Composable fun P(bold: String, rest: String) = Text(
+                buildAnnotatedString { withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(bold) }; append(" "); append(rest) },
+                style = Holo.body.copy(lineHeight = 20.sp),
+            )
+            P(
+                "Your cycle leaves a wall of light behind it.",
+                "Anyone who drives into a wall shatters, including you. Steering is fully analog, so you can carve arcs, cut across, and box people in.",
+            )
+            P(
+                "Glancing:",
+                "clip a wall or wake at a shallow angle and you bounce off it in a shower of sparks instead of shattering. The angle you hit at sets the angle you leave at, and a harder hit costs more speed. The faster you go, the shallower it has to be, and over 70° always shatters you.",
+            )
+            P(
+                "Rams:",
+                "touching another cycle isn't like touching its wake. Brush against someone and you both bounce away, the lighter one further. Drive your nose hard into their side and they shatter: the faster, steeper and heavier you hit, the better. Head-on, the harder hit wins. In races you only shove each other.",
+            )
             P("Arena:", "last rider standing wins the round. Win enough rounds to take the match. After 70 seconds the deck edge starts closing in.")
             P("Deathmatch:", "everyone respawns a couple of seconds after shattering. Whoever has the most shatters when the clock runs out wins.")
-            P("Race:", "laps around a skyway. Hitting a wake or a blockade shatters you, and so does riding into the rails too steeply; you respawn a moment later. Jump the low blockades and ride round the tall ones. Sit right behind another rider for a tow, hit the blue chevrons for a burst of speed and the orange ramps for big air.")
-            P("Stats:", "every cycle has its own Top speed, Acceleration, Handling, Armor, Boost and Recharge. Armor makes you heavier in a ram and lets you glance off walls at steeper angles and higher speeds. Jump hops over walls, and you can jump again the moment you land. Your wake follows you through the air, so a jump leaves an arch other riders can pass under. Some decks have raised levels: ride up the ramps, or drop off an edge. Driving into the side of a raised level is a crash. Boost drains the bar, brake tightens your turn. Ram people from the side to shove them.")
+            P(
+                "Race:",
+                "laps around a skyway. Hitting a wake or a blockade shatters you, and so does riding into the rails too steeply; you respawn a moment later. Jump the low blockades and ride round the tall ones. Sit right behind another rider for a tow, hit the blue chevrons for a burst of speed and the orange ramps for big air.",
+            )
+            P(
+                "Stats:",
+                "every cycle has its own Top speed, Acceleration, Handling, Armor, Boost and Recharge. Armor makes you heavier in a ram and lets you glance off walls at steeper angles and higher speeds. Jump hops over walls, and you can jump again the moment you land. Your wake follows you through the air, so a jump leaves an arch other riders can pass under. Some decks have raised levels: ride up the ramps, or drop off an edge. Driving into the side of a raised level is a crash. Boost drains the bar, brake tightens your turn. Ram people from the side to shove them.",
+            )
             Text(buildAnnotatedString {
                 withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("Pickups: ") }
-                Pickups.ALL.values.forEachIndexed { i, p -> if (i > 0) append(", "); withStyle(SpanStyle(color = rgb(Paints.rgb(p.hex)))) { append(p.name) }; append(" (${p.desc.lowercase()})") }
+                Pickups.ALL.values.forEachIndexed { i, p ->
+                    if (i > 0) append(", ")
+                    withStyle(SpanStyle(color = rgb(Paints.rgb(p.hex)))) { append(p.name) }
+                    append(" (${p.desc.lowercase()})")
+                }
                 append(".")
             }, style = Holo.body.copy(lineHeight = 20.sp))
             if (app.platform.touch) {
-                P("Sharp turns:", "swipe sideways with your right hand (or press Q / E, or a controller's bumpers) for an instant 90° turn that leaves a square corner in your wake.")
-                P("Touch:", "put your left thumb down anywhere on the left half and a joystick appears under it. Left and right steer. You ride at top speed by yourself: pull the stick back to slow down for a turn, or all the way back to brake. Holding a finger on the right side of the screen, or the BRAKE button, brakes too. In Settings you can switch to a touch wheel or to tilt steering. JUMP sits under your thumb in the corner (or turn on Shake to jump in Settings and give the phone a quick shake). Tap BOOST once to burn the charge bar for a kick past top speed; it lets go by itself.")
-                P("Keyboard and controllers:", "A/D or arrows steer, Q/E sharp turn, W/Shift boost, S slow down (hold to brake), Space jump, F item, Esc pause. Controllers work too: pull the left stick back or squeeze the left trigger to slow down.")
+                P(
+                    "Sharp turns:",
+                    "swipe sideways with your right hand (or press Q / E, or a controller's bumpers) for an instant 90° turn that leaves a square corner in your wake.",
+                )
+                P(
+                    "Touch:",
+                    "put your left thumb down anywhere on the left half and a joystick appears under it. Left and right steer. You ride at top speed by yourself: pull the stick back to slow down for a turn, or all the way back to brake. Holding a finger on the right side of the screen, or the BRAKE button, brakes too. In Settings you can switch to a touch wheel or to tilt steering. JUMP sits under your thumb in the corner (or turn on Shake to jump in Settings and give the phone a quick shake). Tap BOOST once to burn the charge bar for a kick past top speed; it lets go by itself.",
+                )
+                P(
+                    "Keyboard and controllers:",
+                    "A/D or arrows steer, Q/E sharp turn, W/Shift boost, S slow down (hold to brake), Space jump, F item, Esc pause. Controllers work too: pull the left stick back or squeeze the left trigger to slow down.",
+                )
             } else {
                 P("Riding:", "you go at top speed by yourself. A and D steer, S slows you down (hold it to brake), W or I boosts, Space jumps and K uses the item you're holding.")
                 P("Sharp turns:", "J and L are instant 90° turns to the left and right, and leave a square corner in your wake.")
                 P("Window:", "F11 fills the screen and Esc pauses.")
             }
-            P("Before each match", "the camera flies over the map and then settles behind your cycle. Offline, ${if (app.platform.touch) "tap the screen" else "press any key"} to skip it.")
+            P(
+                "Before each match",
+                "the camera flies over the map and then settles behind your cycle. Offline, ${if (app.platform.touch) "tap the screen" else "press any key"} to skip it.",
+            )
         }
     }
 }
@@ -139,14 +172,28 @@ fun SettingsScreen(app: AppModel) {
             LabeledSwitch("Name tags over riders", s.nameTags) { v -> app.setSettings { it.copy(nameTags = v) } }
             LabeledSwitch("Show frame rate", s.showFps) { v -> app.setSettings { it.copy(showFps = v) } }
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Box(Modifier.weight(1f)) { LabeledSlider("Music", s.music.toFloat(), 0f..1f, "${(s.music * 100).toInt()}%") { v -> app.setSettings { it.copy(music = v.toDouble()) } } }
+                Box(Modifier.weight(1f)) {
+                    LabeledSlider("Music", s.music.toFloat(), 0f..1f, "${(s.music * 100).toInt()}%") { v ->
+                        app.setSettings { it.copy(music = v.toDouble()) }
+                    }
+                }
                 Box(Modifier.weight(1f)) { LabeledSlider("Effects", s.sfx.toFloat(), 0f..1f, "${(s.sfx * 100).toInt()}%") { v -> app.setSettings { it.copy(sfx = v.toDouble()) } } }
-                Box(Modifier.weight(1f)) { LabeledSlider("Motor", s.engine.toFloat(), 0f..1f, "${(s.engine * 100).toInt()}%") { v -> app.setSettings { it.copy(engine = v.toDouble()) } } }
+                Box(Modifier.weight(1f)) {
+                    LabeledSlider("Motor", s.engine.toFloat(), 0f..1f, "${(s.engine * 100).toInt()}%") { v ->
+                        app.setSettings { it.copy(engine = v.toDouble()) }
+                    }
+                }
             }
             Choice("Graphics", listOf("low" to "Low", "med" to "Medium", "high" to "High"), s.quality) { v -> app.setSettings { it.copy(quality = v) } }
-            Text(when (s.quality) { "low" -> "Fastest: lower resolution and no smoothing of edges. For older phones and laptops."; "med" -> "Recommended."; else -> "Full resolution and reflections in the arena deck. Needs a fast GPU." } + " The frame rate is kept steady by lowering the resolution a little when needed.", style = Holo.hint)
+            Text(
+                when (s.quality) { "low" -> "Fastest: lower resolution and no smoothing of edges. For older phones and laptops."; "med" -> "Recommended."; else -> "Full resolution and reflections in the arena deck. Needs a fast GPU." } + " The frame rate is kept steady by lowering the resolution a little when needed.",
+                style = Holo.hint,
+            )
             LabeledSlider("Camera distance", s.camDist.toFloat(), 0.75f..1.5f, "%.2f".format(s.camDist)) { v -> app.setSettings { it.copy(camDist = v.toDouble()) } }
-            if (!app.platform.touch) Choice("Menu and text size", listOf("0.8" to "Small", "1.0" to "Normal", "1.25" to "Large", "1.5" to "Huge"), s.menuScale.toString()) { v -> app.setSettings { it.copy(menuScale = v.toDouble()) } }
+            if (!app.platform.touch) Choice(
+                "Menu and text size", listOf("0.8" to "Small", "1.0" to "Normal", "1.25" to "Large", "1.5" to "Huge"),
+                s.menuScale.toString(),
+            ) { v -> app.setSettings { it.copy(menuScale = v.toDouble()) } }
             if (app.platform.updateFile != null) {
                 FieldLabel("Updates")
                 LabeledSwitch("Check for updates when the app opens", s.autoUpdate, "Asks GitHub at most every few hours") { v -> app.setSettings { it.copy(autoUpdate = v) } }
@@ -156,7 +203,10 @@ fun SettingsScreen(app: AppModel) {
                 }
             } else Text("Version ${app.platform.version}", style = Holo.hint)
             FieldLabel("Custom TURN relay (advanced)")
-            Text("Online rooms connect players directly, with public relays as a fallback. If two players still can't connect, add your own TURN server here on both devices.", style = Holo.hint)
+            Text(
+                "Online rooms connect players directly, with public relays as a fallback. If two players still can't connect, add your own TURN server here on both devices.",
+                style = Holo.hint,
+            )
             TextBox(s.turnUrl, "turn:your.server:3478") { v -> app.setSettings { it.copy(turnUrl = v.trim()) } }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(Modifier.weight(1f)) { TextBox(s.turnUser, "username") { v -> app.setSettings { it.copy(turnUser = v.trim()) } } }
@@ -165,7 +215,10 @@ fun SettingsScreen(app: AppModel) {
             if (!confirmReset) HoloButton("Reset all progress", small = true) { confirmReset = true }
             else FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Erase your campaign progress, stats and saved designs?", style = Holo.body.copy(color = Holo.bad), modifier = Modifier.align(Alignment.CenterVertically))
-                HoloButton("Erase", small = true) { app.store.update { SaveData.fresh().copy(settings = it.settings) }; confirmReset = false; app.say("Progress erased"); app.go(Screen.MAIN) }
+                HoloButton("Erase", small = true) {
+                    app.store.update { SaveData.fresh().copy(settings = it.settings) }
+                    confirmReset = false; app.say("Progress erased"); app.go(Screen.MAIN)
+                }
                 HoloButton("Keep", small = true, primary = true) { confirmReset = false }
             }
         }
@@ -178,7 +231,14 @@ fun TextBox(value: String, placeholder: String, modifier: Modifier = Modifier, m
     var text by remember(value) { mutableStateOf(value) }
     Box(modifier.fillMaxWidth().background(Color(0xCC02060E)).border(1.dp, Holo.line2).padding(horizontal = 12.dp, vertical = 10.dp)) {
         if (text.isEmpty()) Text(placeholder, style = Holo.body.copy(color = Holo.dim, fontSize = if (big) 22.sp else 14.sp))
-        BasicTextField(text, { v -> text = v.take(max); onChange(text) }, singleLine = true, textStyle = Holo.body.copy(fontSize = if (big) 22.sp else 14.sp, fontWeight = if (big) FontWeight.Black else FontWeight.Normal, letterSpacing = if (big) 4.sp else 0.sp), cursorBrush = SolidColor(Holo.cyan), modifier = Modifier.fillMaxWidth())
+        BasicTextField(
+            text, { v -> text = v.take(max); onChange(text) }, singleLine = true,
+            textStyle = Holo.body.copy(
+                fontSize = if (big) 22.sp else 14.sp, fontWeight = if (big) FontWeight.Black else FontWeight.Normal,
+                letterSpacing = if (big) 4.sp else 0.sp,
+            ),
+            cursorBrush = SolidColor(Holo.cyan), modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 
@@ -210,7 +270,8 @@ fun CampaignScreen(app: AppModel) {
                     for (e in t.events) {
                         val done = app.save.cleared(mode, e.id)
                         val map = if (mode == "arena") Arenas.byId(e.map).name else Tracks.byId(e.map).name
-                        Column(Modifier.width(200.dp).background(if (done) Color(0xD60E2A2A) else Holo.panel2).border(1.dp, if (e.rival != null) Holo.orange.copy(alpha = 0.6f) else Holo.line2)
+                        Column(Modifier.width(200.dp).background(if (done) Color(0xD60E2A2A) else Holo.panel2)
+                            .border(1.dp, if (e.rival != null) Holo.orange.copy(alpha = 0.6f) else Holo.line2)
                             .clickable { app.audio.synth.sfx.click(); open = ti to e }.padding(12.dp)) {
                             Text(e.title.uppercase() + if (done) "  ✓" else "", style = Holo.heading.copy(fontSize = 14.sp, color = Holo.text))
                             Text("$map · ${e.bots + 1} riders" + if (e.rival != null) " · Rival" else "", style = Holo.hint)
@@ -230,7 +291,11 @@ fun CampaignScreen(app: AppModel) {
             Text("$map · ${goalText(mode, e)} · ${listOf("Street", "Circuit", "Circuit", "Hyper").getOrElse(ti) { "Circuit" }} class", style = Holo.hint)
             Text(e.blurb, style = Holo.body)
             Story.BEFORE[e.id]?.let { Dialogue(it, app.save.name) }
-            Story.ALLY_RIDES[e.id]?.let { a -> Story.character(a)?.let { Text("${it.name} rides with you in this one.", style = Holo.body.copy(color = Holo.good, fontWeight = FontWeight.Bold)) } }
+            Story.ALLY_RIDES[e.id]?.let { a ->
+                Story.character(a)?.let {
+                    Text("${it.name} rides with you in this one.", style = Holo.body.copy(color = Holo.good, fontWeight = FontWeight.Bold))
+                }
+            }
             if (rv != null) Column(Modifier.fillMaxWidth().background(Holo.panel2).padding(12.dp)) {
                 Text("${rv.emblem} ${rv.name}", style = Holo.heading.copy(color = rgb(Paints.rgb(rv.trail)), fontSize = 15.sp))
                 Text(rv.intro, style = Holo.body, modifier = Modifier.padding(vertical = 6.dp))
@@ -247,30 +312,60 @@ fun CampaignScreen(app: AppModel) {
 /** A dialog over a dimmed screen. */
 @Composable
 fun Modal(onDismiss: () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
-    Box(Modifier.fillMaxSize().background(Color(0xD601050C)).clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { onDismiss() }, contentAlignment = Alignment.Center) {
-        Panel(Modifier.widthIn(max = 520.dp).padding(16.dp).clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) {}.verticalScroll(rememberScrollState()), content = content)
+    Box(Modifier.fillMaxSize().background(Color(0xD601050C))
+        .clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { onDismiss() }, contentAlignment = Alignment.Center) {
+        Panel(
+            Modifier.widthIn(max = 520.dp).padding(16.dp).clickable(
+                remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null,
+            ) {}.verticalScroll(rememberScrollState()),
+            content = content,
+        )
     }
 }
 
 /** The settings only a phone has: on-screen controls, tilt, shake, vibration and the screen's refresh rate. */
 @Composable
 private fun TouchSettings(app: AppModel, s: Settings) {
-    Choice("Steering", listOf("stick" to "Joystick", "drag" to "Touch wheel", "tilt" to "Tilt"), s.control) { v -> app.setSettings { it.copy(control = v) }; if (v == "tilt") app.controls.calibrateTilt() }
-    Text(when (s.control) { "stick" -> "A joystick appears under your thumb: left/right steers, pull back to slow down, all the way back to brake."; "drag" -> "Drag left and right anywhere on the left half. Hold the open side of the screen to brake."; else -> "Hold the phone like a steering wheel. Touch the screen to brake." }, style = Holo.hint)
+    Choice("Steering", listOf("stick" to "Joystick", "drag" to "Touch wheel", "tilt" to "Tilt"), s.control) { v ->
+        app.setSettings { it.copy(control = v) }; if (v == "tilt") app.controls.calibrateTilt()
+    }
+    Text(
+        when (s.control) {
+            "stick" -> "A joystick appears under your thumb: left/right steers, pull back to slow down, all the way back to brake."
+            "drag" -> "Drag left and right anywhere on the left half. Hold the open side of the screen to brake."
+            else -> "Hold the phone like a steering wheel. Touch the screen to brake."
+        },
+        style = Holo.hint,
+    )
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Box(Modifier.weight(1f)) { LabeledSlider("Steering sensitivity", s.steerSens.toFloat(), 0.6f..1.6f, "%.2f".format(s.steerSens)) { v -> app.setSettings { it.copy(steerSens = v.toDouble()) } } }
-        Box(Modifier.weight(1f)) { LabeledSlider("Button size", s.btnScale.toFloat(), 0.8f..1.3f, "%.2f".format(s.btnScale)) { v -> app.setSettings { it.copy(btnScale = v.toDouble()) } } }
+        Box(Modifier.weight(1f)) {
+            LabeledSlider("Steering sensitivity", s.steerSens.toFloat(), 0.6f..1.6f, "%.2f".format(s.steerSens)) { v ->
+                app.setSettings { it.copy(steerSens = v.toDouble()) }
+            }
+        }
+        Box(Modifier.weight(1f)) {
+            LabeledSlider("Button size", s.btnScale.toFloat(), 0.8f..1.3f, "%.2f".format(s.btnScale)) { v ->
+                app.setSettings { it.copy(btnScale = v.toDouble()) }
+            }
+        }
     }
     LabeledSwitch("Left-handed layout", s.mirror, "Steer with the right thumb, buttons on the left") { v -> app.setSettings { it.copy(mirror = v) } }
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f)) { LabeledSlider("Tilt sensitivity", s.tiltSens.toFloat(), 0.5f..2f, "%.2f".format(s.tiltSens)) { v -> app.setSettings { it.copy(tiltSens = v.toDouble()) } } }
+        Box(Modifier.weight(1f)) {
+            LabeledSlider("Tilt sensitivity", s.tiltSens.toFloat(), 0.5f..2f, "%.2f".format(s.tiltSens)) { v ->
+                app.setSettings { it.copy(tiltSens = v.toDouble()) }
+            }
+        }
         HoloButton("Calibrate tilt", small = true) { app.controls.calibrateTilt(); app.say("Tilt centred. Hold the phone how you'll play.") }
     }
     LabeledSwitch("Invert tilt", s.tiltInvert) { v -> app.setSettings { it.copy(tiltInvert = v) } }
     LabeledSwitch("Swipe to turn", s.swipeTurn, "A quick sideways swipe with your right hand is an instant 90° turn") { v -> app.setSettings { it.copy(swipeTurn = v) } }
     LabeledSwitch("Shake to jump", s.shakeJump, "Give the phone a quick shake to jump, whatever controls you use") { v -> app.setSettings { it.copy(shakeJump = v) } }
     LabeledSwitch("Vibration", s.haptics) { v -> app.setSettings { it.copy(haptics = v) } }
-    LabeledSwitch("High refresh rate", s.highFps, "Run at your screen's top refresh rate (90, 120 or 144 Hz) if it has one. Smoother, but uses more battery") { v -> app.setSettings { it.copy(highFps = v) } }
+    LabeledSwitch(
+        "High refresh rate", s.highFps,
+        "Run at your screen's top refresh rate (90, 120 or 144 Hz) if it has one. Smoother, but uses more battery",
+    ) { v -> app.setSettings { it.copy(highFps = v) } }
 }
 
 /** How long ago [time] (epoch ms) was, in words. */

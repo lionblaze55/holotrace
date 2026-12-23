@@ -476,7 +476,8 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
         while (tr.s[si].gap || tr.s[si].noSpawn) si = (si - 1 + tr.n) % tr.n
         val s = tr.s[si]
         c.alive = true; c.x = s.x; c.z = s.z; c.y = s.y; c.h = s.h; c.si = si; c.v = c.stats.vmax * 0.55; c.kx = 0.0; c.kz = 0.0
-        c.jumpT = 0.0; c.air = false; c.vy = 0.0; c.groundY = c.y; c.emitting = true; c.lpx = c.x; c.lpz = c.z; c.lpy = c.y; c.invulnT = 2.2; c.arc = 0; c.pushX = 0.0; c.pushZ = 0.0
+        c.jumpT = 0.0; c.air = false; c.vy = 0.0; c.groundY = c.y; c.emitting = true; c.lpx = c.x; c.lpz = c.z; c.lpy = c.y
+        c.invulnT = 2.2; c.arc = 0; c.pushX = 0.0; c.pushZ = 0.0
         c.py = c.y; c.ph = c.h; c.px = c.x; c.pz = c.z
         c.dist = s.d
         emit(GameEvent.Respawn(c.id, c.x, c.z))

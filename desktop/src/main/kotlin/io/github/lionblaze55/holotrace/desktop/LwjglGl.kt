@@ -76,7 +76,9 @@ class LwjglGl : Gl {
     override fun drawArrays(mode: Int, first: Int, count: Int) = GLES30.glDrawArrays(mode, first, count)
     override fun drawElements(mode: Int, count: Int, type: Int, offset: Int) = GLES30.glDrawElements(mode, count, type, offset.toLong())
     override fun drawArraysInstanced(mode: Int, first: Int, count: Int, instances: Int) = GLES30.glDrawArraysInstanced(mode, first, count, instances)
-    override fun drawElementsInstanced(mode: Int, count: Int, type: Int, offset: Int, instances: Int) = GLES30.glDrawElementsInstanced(mode, count, type, offset.toLong(), instances)
+    override fun drawElementsInstanced(
+        mode: Int, count: Int, type: Int, offset: Int, instances: Int,
+    ) = GLES30.glDrawElementsInstanced(mode, count, type, offset.toLong(), instances)
 
     override fun genTexture() = GLES30.glGenTextures()
     override fun bindTexture(target: Int, tex: Int) = GLES30.glBindTexture(target, tex)

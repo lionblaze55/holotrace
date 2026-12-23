@@ -11,7 +11,6 @@ package io.github.lionblaze55.holotrace.core.data
 
 import io.github.lionblaze55.holotrace.core.util.P3
 import kotlin.math.PI
-import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot

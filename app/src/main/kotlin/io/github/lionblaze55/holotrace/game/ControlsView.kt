@@ -40,7 +40,6 @@ import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.sign
 
 @SuppressLint("ViewConstructor")
 class ControlsView(ctx: Context, private val tilt: Tilt, private val haptics: Haptics) : View(ctx), PlayerControls {
@@ -245,7 +244,9 @@ class ControlsView(ctx: Context, private val tilt: Tilt, private val haptics: Ha
 
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
-    private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(238, 246, 255); textAlign = Paint.Align.CENTER; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD_ITALIC) }
+    private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.rgb(238, 246, 255); textAlign = Paint.Align.CENTER; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD_ITALIC)
+    }
     private val cyan = Color.rgb(49, 216, 255)
     private val orange = Color.rgb(255, 122, 26)
 
@@ -298,7 +299,9 @@ class ControlsView(ctx: Context, private val tilt: Tilt, private val haptics: Ha
         button(c, itemBtn(), it?.first?.uppercase() ?: "—", flashing && flashBtn == "item", 10f)
         // pause
         val pr = pauseRect(); fill.color = Color.argb(150, 3, 9, 20); c.drawRoundRect(pr, 4 * dp, 4 * dp, fill)
-        fill.color = Color.rgb(238, 246, 255); c.drawRect(pr.centerX() - 7 * dp, pr.centerY() - 8 * dp, pr.centerX() - 3 * dp, pr.centerY() + 8 * dp, fill); c.drawRect(pr.centerX() + 3 * dp, pr.centerY() - 8 * dp, pr.centerX() + 7 * dp, pr.centerY() + 8 * dp, fill)
+        fill.color = Color.rgb(238, 246, 255)
+        c.drawRect(pr.centerX() - 7 * dp, pr.centerY() - 8 * dp, pr.centerX() - 3 * dp, pr.centerY() + 8 * dp, fill)
+        c.drawRect(pr.centerX() + 3 * dp, pr.centerY() - 8 * dp, pr.centerX() + 7 * dp, pr.centerY() + 8 * dp, fill)
         // swipe marker
         swipeFx?.let { (x, y, t0) ->
             val k = (now - t0) / 350f

@@ -7,6 +7,7 @@
 package io.github.lionblaze55.holotrace.core.sim
 
 import io.github.lionblaze55.holotrace.core.data.Arena
+import io.github.lionblaze55.holotrace.core.data.Obstacle
 import io.github.lionblaze55.holotrace.core.util.wrapAng
 import kotlin.math.PI
 import kotlin.math.abs
@@ -18,6 +19,9 @@ import kotlin.math.min
 import kotlin.math.sign
 import kotlin.math.sin
 import kotlin.math.sqrt
+
+/** How far from an obstacle a cycle's middle is stopped, in metres. */
+private const val OBSTACLE_GAP = 0.6
 
 /**
  * Something a cycle ran into this tick.
@@ -36,11 +40,49 @@ class Hit(val by: String, val nx: Double, val nz: Double, val px: Double, val pz
 }
 
 /** A hit on the line from (ax, az) to (bx, bz), facing the side (sx, sz) is on, met at ([mx], [mz]). */
-internal fun Game.lineHit(by: String, ax: Double, az: Double, bx: Double, bz: Double, sx: Double, sz: Double, mx: Double, mz: Double): Hit? {
+private fun lineHit(by: String, ax: Double, az: Double, bx: Double, bz: Double, sx: Double, sz: Double, mx: Double, mz: Double): Hit? {
     val l = hypot(bx - ax, bz - az); if (l < 1e-6) return null
     var nx = -(bz - az) / l; var nz = (bx - ax) / l
     if ((sx - ax) * nx + (sz - az) * nz < 0) { nx = -nx; nz = -nz }
     return Hit(by, nx, nz, mx, mz)
+}
+
+/** Finds the first thing on the line from ([x0], [z0]) to ([x1], [z1]): offer it every wall nearby and it keeps the nearest. */
+private class FirstHit(val x0: Double, val z0: Double, val x1: Double, val z1: Double) {
+    /** The nearest hit so far, and how far along the line it is (0 to 1). */
+    var hit: Hit? = null; private set
+    var t = 2.0; private set
+
+    /** A wall from (ax, az) to (bx, bz), left [by] someone's wake or "wall". */
+    fun wall(by: String, ax: Double, az: Double, bx: Double, bz: Double) {
+        val at = segHit(x0, z0, x1, z1, ax, az, bx, bz)
+        if (at < 0 || at >= t) return
+        take(at, lineHit(by, ax, az, bx, bz, x0, z0, x0 + (x1 - x0) * at, z0 + (z1 - z0) * at) ?: return)
+    }
+
+    /** Hit [h], [at] of the way along, worked out by the caller. */
+    fun take(at: Double, h: Hit) { if (at < t) { t = at; hit = h } }
+}
+
+/**
+ * Offers [first] every wake near its line that cycle [c] could run into: the solid part of each segment, and
+ * the live piece behind every other cycle, which ends at ([endX], [endZ]).
+ */
+private inline fun Game.offerWakes(c: Cycle, first: FirstHit, endX: (Cycle) -> Double, endZ: (Cycle) -> Double) {
+    val x0 = first.x0; val z0 = first.z0; val x1 = first.x1; val z1 = first.z1
+    grid.query(min(x0, x1) - 0.1, min(z0, z1) - 0.1, max(x0, x1) + 0.1, max(z0, z1) + 0.1) { s ->
+        val ownTail = s.owner == c.id && s.n >= c.segN - Physics.OWN_WAKE_FREE
+        if (!ownTail && Physics.wakeBlocks(c.y, (s.ay + s.by) / 2, c.air)) {
+            val f = solid(s)
+            if (f > 0) first.wall(s.owner, s.ax, s.az, s.ax + (s.bx - s.ax) * f, s.az + (s.bz - s.az) * f)
+        }
+        false
+    }
+    for (o in cycles) {
+        if (o === c || !o.alive || !o.emitting || !Physics.wakeBlocks(c.y, (o.lpy + o.y) / 2, c.air)) continue
+        val f = o.wakeStart - o.segN
+        if (f > 0) first.wall(o.id, o.lpx, o.lpz, o.lpx + (endX(o) - o.lpx) * f, o.lpz + (endZ(o) - o.lpz) * f)
+    }
 }
 
 /**
@@ -52,34 +94,14 @@ internal fun Game.checkHit(c: Cycle): Hit? {
     val a = arena
     if (a != null) {
         if (!pointInPoly(c.x, c.z, a.boundary, shrink)) return edgeHit(c, a)
-        for (o in a.obstacles) if (o.contains(c.x, c.z, 0.6)) return obstacleHit(c, o)
+        for (o in a.obstacles) if (o.contains(c.x, c.z, OBSTACLE_GAP)) return obstacleHit(c, o)
     }
     if (c.phaseT > 0 || c.invulnT > 0) return null
-    val px = c.px; val pz = c.pz; val x = c.x; val z = c.z
-    if (px == x && pz == z) return null
-    // how far up a wall counts, whatever height it's drawn; airborne riders only need to lift their wheels over
-    val top = if (c.air) 0.9 else 1.4
-    fun inHeight(sy: Double): Boolean { val d = c.y - sy; return d > -1.4 && d < top }
-    var best = 2.0; var hit: Hit? = null
-    fun consider(by: String, ax: Double, az: Double, bx: Double, bz: Double) {
-        val t = segHit(px, pz, x, z, ax, az, bx, bz)
-        if (t < 0 || t >= best) return
-        val h = lineHit(by, ax, az, bx, bz, px, pz, px + (x - px) * t, pz + (z - pz) * t) ?: return
-        h.safeX = px + (x - px) * t * 0.8; h.safeZ = pz + (z - pz) * t * 0.8
-        best = t; hit = h
-    }
-    grid.query(min(px, x) - 0.1, min(pz, z) - 0.1, max(px, x) + 0.1, max(pz, z) + 0.1) { s ->
-        // the newest bit of your own wake is right behind you; the oldest bit of any wake is sizzling away
-        if (!(s.owner == c.id && s.n >= c.segN - 3) && inHeight((s.ay + s.by) / 2)) {
-            val f = solid(s); if (f > 0) consider(s.owner, s.ax, s.az, s.ax + (s.bx - s.ax) * f, s.az + (s.bz - s.az) * f)
-        }
-        false
-    }
-    for (o in cycles) {
-        if (o === c || !o.alive || !o.emitting || !inHeight((o.lpy + o.y) / 2)) continue
-        val f = o.wakeStart - o.segN; if (f > 0) consider(o.id, o.lpx, o.lpz, o.lpx + (o.px - o.lpx) * f, o.lpz + (o.pz - o.lpz) * f)
-    }
-    return hit
+    if (c.px == c.x && c.pz == c.z) return null
+    val first = FirstHit(c.px, c.pz, c.x, c.z)
+    // the others' wakes as they were when the tick began, like the start of this path
+    offerWakes(c, first, { it.px }, { it.pz })
+    return first.hit?.also { it.safeX = c.px + (c.x - c.px) * first.t * 0.8; it.safeZ = c.pz + (c.z - c.pz) * first.t * 0.8 }
 }
 
 /**
@@ -115,8 +137,8 @@ internal fun Game.edgeHit(c: Cycle, a: Arena): Hit? {
 }
 
 /** Hitting a pillar (pushed out along the radius) or a wall block (out of the face it came through). */
-internal fun Game.obstacleHit(c: Cycle, o: io.github.lionblaze55.holotrace.core.data.Obstacle): Hit {
-    val m = 0.6
+internal fun Game.obstacleHit(c: Cycle, o: Obstacle): Hit {
+    val m = OBSTACLE_GAP
     if (o.circle) {
         var nx = c.px - o.x; var nz = c.pz - o.z; val l = hypot(nx, nz).coerceAtLeast(1e-6); nx /= l; nz /= l
         return Hit("wall", nx, nz, o.x + nx * (o.r + m), o.z + nz * (o.r + m))
@@ -267,53 +289,33 @@ internal fun Game.steerArc(c: Cycle, dt: Double) {
  * obstacle, with the distance to it. Wakes at a height the cycle would clear are skipped.
  */
 internal fun Game.rayHit(c: Cycle, ex: Double, ez: Double): Pair<Hit, Double>? {
-    val x0 = c.x; val z0 = c.z; val len = hypot(ex - x0, ez - z0)
-    var best = 2.0; var hit: Hit? = null
-    fun consider(by: String, ax: Double, az: Double, bx: Double, bz: Double) {
-        val t = segHit(x0, z0, ex, ez, ax, az, bx, bz)
-        if (t < 0 || t >= best) return
-        val h = lineHit(by, ax, az, bx, bz, x0, z0, x0 + (ex - x0) * t, z0 + (ez - z0) * t) ?: return
-        best = t; hit = h
-    }
-    val top = if (c.air) 0.9 else 1.4
-    fun inHeight(sy: Double): Boolean { val d = c.y - sy; return d > -1.4 && d < top }
-    grid.query(min(x0, ex) - 0.1, min(z0, ez) - 0.1, max(x0, ex) + 0.1, max(z0, ez) + 0.1) { s ->
-        if (!(s.owner == c.id && s.n >= c.segN - 3) && inHeight((s.ay + s.by) / 2)) {
-            val f = solid(s); if (f > 0) consider(s.owner, s.ax, s.az, s.ax + (s.bx - s.ax) * f, s.az + (s.bz - s.az) * f)
-        }
-        false
-    }
-    for (o in cycles) if (o !== c && o.alive && o.emitting && inHeight((o.lpy + o.y) / 2)) {
-        val f = o.wakeStart - o.segN; if (f > 0) consider(o.id, o.lpx, o.lpz, o.lpx + (o.x - o.lpx) * f, o.lpz + (o.z - o.lpz) * f)
-    }
+    val first = FirstHit(c.x, c.z, ex, ez)
+    offerWakes(c, first, { it.x }, { it.z })
     val a = arena
     if (a != null) {
         val b = a.boundary
-        if (shrink >= 1.0) for (i in b.indices) { val p = b[i]; val q = b[(i + 1) % b.size]; consider("wall", p.x, p.z, q.x, q.z) }
-        for (o in a.obstacles) {
-            val m = 0.6
-            if (o.circle) {
-                // a pillar: where the line first meets its circle (grown by the bike's half width)
-                val r = o.r + m; val dx = ex - x0; val dz = ez - z0
-                val fx = x0 - o.x; val fz = z0 - o.z
-                val qa = dx * dx + dz * dz; val qb = 2 * (fx * dx + fz * dz); val qc = fx * fx + fz * fz - r * r
-                val disc = qb * qb - 4 * qa * qc
-                if (qa > 1e-9 && disc >= 0 && qc > 0) {
-                    val t = (-qb - sqrt(disc)) / (2 * qa)
-                    if (t in 0.0..1.0 && t < best) {
-                        val mx = x0 + dx * t; val mz = z0 + dz * t
-                        best = t; hit = Hit("wall", (mx - o.x) / r, (mz - o.z) / r, mx, mz)
-                    }
-                }
-            } else {
-                val hx = o.hx + m; val hz = o.hz + m
-                consider("wall", o.x - hx, o.z - hz, o.x + hx, o.z - hz); consider("wall", o.x + hx, o.z - hz, o.x + hx, o.z + hz)
-                consider("wall", o.x + hx, o.z + hz, o.x - hx, o.z + hz); consider("wall", o.x - hx, o.z + hz, o.x - hx, o.z - hz)
-            }
+        if (shrink >= 1.0) for (i in b.indices) { val p = b[i]; val q = b[(i + 1) % b.size]; first.wall("wall", p.x, p.z, q.x, q.z) }
+        for (o in a.obstacles) if (o.circle) offerPillar(first, o) else {
+            val hx = o.hx + OBSTACLE_GAP; val hz = o.hz + OBSTACLE_GAP
+            first.wall("wall", o.x - hx, o.z - hz, o.x + hx, o.z - hz); first.wall("wall", o.x + hx, o.z - hz, o.x + hx, o.z + hz)
+            first.wall("wall", o.x + hx, o.z + hz, o.x - hx, o.z + hz); first.wall("wall", o.x - hx, o.z + hz, o.x - hx, o.z - hz)
         }
     }
-    val h = hit ?: return null
-    return h to best * len
+    val h = first.hit ?: return null
+    return h to first.t * hypot(ex - c.x, ez - c.z)
+}
+
+/** Offers [first] the pillar [o]: where the line first meets its circle, grown by half a cycle's width. */
+private fun offerPillar(first: FirstHit, o: Obstacle) {
+    val r = o.r + OBSTACLE_GAP; val dx = first.x1 - first.x0; val dz = first.z1 - first.z0
+    val fx = first.x0 - o.x; val fz = first.z0 - o.z
+    val qa = dx * dx + dz * dz; val qb = 2 * (fx * dx + fz * dz); val qc = fx * fx + fz * fz - r * r
+    val disc = qb * qb - 4 * qa * qc
+    if (qa <= 1e-9 || disc < 0 || qc <= 0) return
+    val t = (-qb - sqrt(disc)) / (2 * qa)
+    if (t !in 0.0..1.0) return
+    val mx = first.x0 + dx * t; val mz = first.z0 + dz * t
+    first.take(t, Hit("wall", (mx - o.x) / r, (mz - o.z) / r, mx, mz))
 }
 
 /**
@@ -333,8 +335,9 @@ internal fun Game.onHit(c: Cycle, by: String, ledge: Boolean, at: Hit? = null) {
 
 /**
  * Two cycles touching, anywhere from nose to back tyre. In an arena, meeting head-on at speed is settled
- * by [headOn], and a nose driven hard into another's side shatters it (see [sideRam]). Otherwise they bounce off each other the way a cycle bounces off a wall: pushed apart,
- * knocked away and turned onto the line that leaves them on, the lighter one more than the heavier.
+ * by [headOn], and a nose driven hard into another's side shatters it (see [sideRam]). Otherwise
+ * they bounce off each other the way a cycle bounces off a wall: pushed apart, knocked away and turned
+ * onto the line that leaves them on, the lighter one more than the heavier.
  */
 internal fun Game.contact(a: Cycle, b: Cycle) {
     if (!a.alive || !b.alive) return

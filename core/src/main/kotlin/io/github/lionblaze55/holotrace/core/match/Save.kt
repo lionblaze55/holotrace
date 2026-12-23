@@ -8,8 +8,6 @@
 package io.github.lionblaze55.holotrace.core.match
 
 import io.github.lionblaze55.holotrace.core.data.Design
-import io.github.lionblaze55.holotrace.core.data.DesignSchema
-import io.github.lionblaze55.holotrace.core.data.Paints
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -37,7 +35,8 @@ import kotlin.random.Random
  */
 data class Settings(
     val control: String = "stick", val steerSens: Double = 1.0, val btnScale: Double = 1.0, val mirror: Boolean = false,
-    val tiltSens: Double = 1.0, val tiltInvert: Boolean = false, val swipeTurn: Boolean = true, val shakeJump: Boolean = false, val campPickups: Boolean = true, val haptics: Boolean = true,
+    val tiltSens: Double = 1.0, val tiltInvert: Boolean = false, val swipeTurn: Boolean = true, val shakeJump: Boolean = false,
+    val campPickups: Boolean = true, val haptics: Boolean = true,
     val music: Double = 0.5, val sfx: Double = 0.8, val engine: Double = 0.4, val quality: String = "med", val showFps: Boolean = false, val highFps: Boolean = true,
     val camDist: Double = 1.0, val menuScale: Double = 1.0, val nameTags: Boolean = true, val autoUpdate: Boolean = true,
     val turnUrl: String = "", val turnUser: String = "", val turnPass: String = "",
@@ -89,11 +88,11 @@ data class SaveData(
         private fun JsonObject.int(k: String) = (this[k] as? JsonPrimitive)?.intOrNull
         private fun JsonObject.dbl(k: String) = (this[k] as? JsonPrimitive)?.doubleOrNull
         private fun JsonObject.bool(k: String) = (this[k] as? JsonPrimitive)?.booleanOrNull
-        private fun JsonObject.strings(k: String): Set<String> = (this[k] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content }?.toSet() ?: emptySet()
 
         private fun settingsJson(s: Settings) = buildJsonObject {
             put("control", s.control); put("steerSens", s.steerSens); put("btnScale", s.btnScale); put("mirror", s.mirror)
-            put("tiltSens", s.tiltSens); put("tiltFlip", s.tiltInvert); put("swipeTurn", s.swipeTurn); put("shakeJump", s.shakeJump); put("campPickups", s.campPickups); put("haptics", s.haptics)
+            put("tiltSens", s.tiltSens); put("tiltFlip", s.tiltInvert); put("swipeTurn", s.swipeTurn)
+            put("shakeJump", s.shakeJump); put("campPickups", s.campPickups); put("haptics", s.haptics)
             put("music", s.music); put("sfx", s.sfx); put("engine", s.engine); put("quality", s.quality); put("showFps", s.showFps); put("highFps", s.highFps)
             put("camDist", s.camDist); put("menuScale", s.menuScale); put("nameTags", s.nameTags); put("autoUpdate", s.autoUpdate)
             put("turnUrl", s.turnUrl); put("turnUser", s.turnUser); put("turnPass", s.turnPass)
@@ -104,12 +103,16 @@ data class SaveData(
             fun pick(k: String, ok: List<String>, def: String) = o.str(k)?.takeIf { it in ok } ?: def
             return Settings(
                 control = pick("control", listOf("stick", "drag", "tilt"), d.control),
-                steerSens = (o.dbl("steerSens") ?: d.steerSens).coerceIn(0.4, 2.0), btnScale = (o.dbl("btnScale") ?: d.btnScale).coerceIn(0.7, 1.4), mirror = o.bool("mirror") ?: d.mirror,
-                tiltSens = (o.dbl("tiltSens") ?: d.tiltSens).coerceIn(0.4, 2.5), tiltInvert = o.bool("tiltFlip") ?: d.tiltInvert, swipeTurn = o.bool("swipeTurn") ?: d.swipeTurn, shakeJump = o.bool("shakeJump") ?: d.shakeJump,
+                steerSens = (o.dbl("steerSens") ?: d.steerSens).coerceIn(0.4, 2.0),
+                btnScale = (o.dbl("btnScale") ?: d.btnScale).coerceIn(0.7, 1.4), mirror = o.bool("mirror") ?: d.mirror,
+                tiltSens = (o.dbl("tiltSens") ?: d.tiltSens).coerceIn(0.4, 2.5), tiltInvert = o.bool("tiltFlip") ?: d.tiltInvert,
+                swipeTurn = o.bool("swipeTurn") ?: d.swipeTurn, shakeJump = o.bool("shakeJump") ?: d.shakeJump,
                 campPickups = o.bool("campPickups") ?: d.campPickups, haptics = o.bool("haptics") ?: d.haptics,
                 music = (o.dbl("music") ?: d.music).coerceIn(0.0, 1.0), sfx = (o.dbl("sfx") ?: d.sfx).coerceIn(0.0, 1.0), engine = (o.dbl("engine") ?: d.engine).coerceIn(0.0, 1.0),
                 quality = pick("quality", listOf("low", "med", "high"), d.quality), showFps = o.bool("showFps") ?: d.showFps, highFps = o.bool("highFps") ?: d.highFps,
-                camDist = (o.dbl("camDist") ?: d.camDist).coerceIn(0.7, 1.6), menuScale = (o.dbl("menuScale") ?: d.menuScale).coerceIn(0.7, 1.6), nameTags = o.bool("nameTags") ?: d.nameTags, autoUpdate = o.bool("autoUpdate") ?: d.autoUpdate,
+                camDist = (o.dbl("camDist") ?: d.camDist).coerceIn(0.7, 1.6),
+                menuScale = (o.dbl("menuScale") ?: d.menuScale).coerceIn(0.7, 1.6), nameTags = o.bool("nameTags") ?: d.nameTags,
+                autoUpdate = o.bool("autoUpdate") ?: d.autoUpdate,
                 turnUrl = o.str("turnUrl") ?: "", turnUser = o.str("turnUser") ?: "", turnPass = o.str("turnPass") ?: "",
             )
         }
@@ -121,8 +124,13 @@ data class SaveData(
             return SaveData(
                 name = o.str("name")?.take(16)?.ifBlank { null } ?: f.name,
                 design = (o["design"] as? JsonObject)?.let { Design.fromJson(it) } ?: f.design,
-                designs = (o["designs"] as? JsonArray)?.mapNotNull { e -> (e as? JsonObject)?.let { SavedDesign(it.str("name") ?: "Design", Design.fromJson(it["design"])) } } ?: emptyList(),
-                campaign = listOf("arena", "race").associateWith { m -> ((o["campaign"] as? JsonObject)?.get(m) as? JsonObject)?.mapNotNull { (k, v) -> (v as? JsonPrimitive)?.intOrNull?.let { k to it } }?.toMap() ?: emptyMap() },
+                designs = (o["designs"] as? JsonArray)?.mapNotNull { e ->
+                    (e as? JsonObject)?.let { SavedDesign(it.str("name") ?: "Design", Design.fromJson(it["design"])) }
+                } ?: emptyList(),
+                campaign = listOf("arena", "race").associateWith { m ->
+                    ((o["campaign"] as? JsonObject)?.get(m) as? JsonObject)
+                        ?.mapNotNull { (k, v) -> (v as? JsonPrimitive)?.intOrNull?.let { k to it } }?.toMap() ?: emptyMap()
+                },
                 settings = settingsFrom(o["settings"] as? JsonObject),
                 stats = (o["stats"] as? JsonObject).let { s -> Stats(s?.int("matches") ?: 0, s?.int("wins") ?: 0, s?.int("shatters") ?: 0) },
                 updateCheck = (o["updateCheck"] as? JsonPrimitive)?.longOrNull ?: 0,

@@ -128,7 +128,9 @@ object Setup {
     }
 
     /** A lobby with [n] Normal bots added. */
-    fun withBots(l: Lobby, n: Int, rnd: Random = Random.Default): Lobby { var x = l; repeat(n) { if (x.hasRoom) x = x.copy(bots = x.bots + newBot(x, BotSkill.NORMAL, rnd)) }; return x }
+    fun withBots(l: Lobby, n: Int, rnd: Random = Random.Default): Lobby {
+        var x = l; repeat(n) { if (x.hasRoom) x = x.copy(bots = x.bots + newBot(x, BotSkill.NORMAL, rnd)) }; return x
+    }
 
     /** A random, complete-looking bot design whose wake isn't [avoid]. */
     fun botDesign(i: Int, avoid: String?, rnd: Random): Design {
@@ -171,7 +173,10 @@ object Setup {
         val rv = Campaign.RIVALS.getValue(key)
         if (rv.pair) {
             val a = PlayerSlot("rv1", "Ada Lindqvist", rv.design(), isBot = true, team = 7, skill = rv.skill, aggr = rv.aggr, rival = key)
-            val b = PlayerSlot("rv2", "Ebbe Lindqvist", rv.design().with(mapOf("trail" to "teal", "body" to "graphite")), isBot = true, team = 7, skill = rv.skill, aggr = rv.aggr, rival = key)
+            val b = PlayerSlot(
+                "rv2", "Ebbe Lindqvist", rv.design().with(mapOf("trail" to "teal", "body" to "graphite")), isBot = true, team = 7,
+                skill = rv.skill, aggr = rv.aggr, rival = key,
+            )
             return listOf(a, b)
         }
         return listOf(PlayerSlot("rv1", rv.name, rv.design(), isBot = true, skill = rv.skill, aggr = rv.aggr, rival = key))
@@ -187,7 +192,10 @@ object Setup {
         val players = mutableListOf(if (ally != null) me.copy(team = 1) else me)
         if (ally != null) {
             val c = io.github.lionblaze55.holotrace.core.data.Story.character(ally)!!
-            players += PlayerSlot(ALLY_ID, c.name, io.github.lionblaze55.holotrace.core.data.Story.allyDesign(ally), isBot = true, team = 1, skill = (e.skill + 0.08).coerceAtMost(0.95), aggr = 0.85)
+            players += PlayerSlot(
+                ALLY_ID, c.name, io.github.lionblaze55.holotrace.core.data.Story.allyDesign(ally), isBot = true, team = 1,
+                skill = (e.skill + 0.08).coerceAtMost(0.95), aggr = 0.85,
+            )
         }
         e.rival?.let { players += rivalSlots(it) }
         val all = fillBots(players, e.bots + 1 + (if (ally != null) 1 else 0), e.skill, me.design.trail, rnd)

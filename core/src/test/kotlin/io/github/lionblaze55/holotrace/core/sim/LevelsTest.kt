@@ -20,7 +20,11 @@ import kotlin.math.sin
 class LevelsTest {
     /** A game on [map] with one rider and two parked out of the way, in play. */
     private fun game(map: String): Pair<Game, Cycle> {
-        val g = Game(MatchConfig(Mode.ARENA, map, listOf(PlayerSlot("r", "Rider", Design.DEFAULT), PlayerSlot("a", "A", Design.DEFAULT), PlayerSlot("b", "B", Design.DEFAULT)), seed = 1, target = 3, introSeconds = 0.0))
+        val g = Game(MatchConfig(
+            Mode.ARENA, map,
+            listOf(PlayerSlot("r", "Rider", Design.DEFAULT), PlayerSlot("a", "A", Design.DEFAULT), PlayerSlot("b", "B", Design.DEFAULT)),
+            seed = 1, target = 3, introSeconds = 0.0,
+        ))
         var i = 0
         while (g.phase != Phase.PLAY && i++ < 600) g.step()
         val far = g.arena!!.radius * 0.6
@@ -90,7 +94,9 @@ class LevelsTest {
                 val ang = if (d.alongX) (if (side > 0) -Math.PI / 2 else Math.PI / 2) else (if (side > 0) Math.PI else 0.0)
                 var run = 20.0
                 fun sp(q: Double) = if (d.alongX) (d.x + along) to (d.z + side * (half + q)) else (d.x + side * (half + q)) to (d.z + along)
-                fun clear(rr: Double) = (0..rr.toInt()).all { k -> val (x, z) = sp(rr - k); pointInPoly(x, z, a.boundary, 0.97) && Math.abs(a.groundAt(x, z, d.base + 0.1) - d.base) < 0.05 }
+                fun clear(rr: Double) = (0..rr.toInt()).all { k ->
+                    val (x, z) = sp(rr - k); pointInPoly(x, z, a.boundary, 0.97) && Math.abs(a.groundAt(x, z, d.base + 0.1) - d.base) < 0.05
+                }
                 while (run > 6 && !clear(run)) run -= 1
                 if (!clear(run)) continue
                 val (sx, sz) = sp(run)

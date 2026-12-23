@@ -50,7 +50,10 @@ object DesignSchema {
         group("tail", "Tail", "stock" to "Stock", "fin" to "Fin", "twin" to "Twin fins", "wing" to "Wing", "boosters" to "Capacitors"),
         group("sides", "Sides", "stock" to "Stock", "intakes" to "Coolers", "blades" to "Blades", "tanks" to "Cells", "skirts" to "Skirts"),
         group("lines", "Light lines", "single" to "Single", "double" to "Double", "thick" to "Thick", "dashed" to "Dashed", "none" to "None"),
-        group("wheel", "Wheels", "halo" to "Hubless holo", "disc" to "Holo disc", "ring" to "Hubless", "spoke" to "Spokes", "solid" to "Solid", "tri" to "Tri", "turbine" to "Rotor"),
+        group(
+            "wheel", "Wheels", "halo" to "Hubless holo", "disc" to "Holo disc", "ring" to "Hubless", "spoke" to "Spokes", "solid" to "Solid",
+            "tri" to "Tri", "turbine" to "Rotor",
+        ),
         group("exhaust", "Emitters", "none" to "None", "twin" to "Light rails", "stack" to "Masts", "vents" to "Heat sinks"),
         group("livery", "Livery", "classic" to "Two-tone", "mono" to "Single", "inverse" to "Inverse", "stealth" to "Stealth", "bright" to "Bright"),
     )
@@ -99,12 +102,6 @@ object DesignSchema {
 
     /** Emblems shown beside a rider's name. */
     val EMBLEMS = listOf("◆", "✦", "▲", "●", "✚", "☾", "⚡", "✿", "♠", "★", "⬢", "✶")
-
-    /** Every option group by key. */
-    val GROUPS: Map<String, OptionGroup> = (BODY_PARTS + RIDER_PARTS).associateBy { it.key }
-
-    /** Every slider by key. */
-    val SLIDERS: Map<String, SliderDef> = (BODY_SLIDERS + RIDER_SLIDERS).associateBy { it.key }
 }
 
 /**
@@ -135,10 +132,10 @@ class Design private constructor(private val v: Map<String, Any?>) {
     /** Frame colour for footrests and fittings (null = Auto: gunmetal). */
     val frame: String? get() = v["frame"] as String?
 
-    /** The chosen option in group [key] (see [DesignSchema.GROUPS]), such as part("nose"). */
+    /** The chosen option in group [key] (see [DesignSchema.BODY_PARTS] and [DesignSchema.RIDER_PARTS]), such as part("nose"). */
     fun part(key: String): String = v[key] as String
 
-    /** The value of slider [key] (see [DesignSchema.SLIDERS]), such as slider("len"). */
+    /** The value of slider [key] (see [DesignSchema.BODY_SLIDERS] and [DesignSchema.RIDER_SLIDERS]), such as slider("len"). */
     fun slider(key: String): Double = v[key] as Double
 
     /** Any field by key, as stored. */

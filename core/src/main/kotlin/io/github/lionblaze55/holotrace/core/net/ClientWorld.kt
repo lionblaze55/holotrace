@@ -105,8 +105,24 @@ class ClientWorld(val cfg: MatchConfig, val localId: String) : SceneState {
      * effects; segment removals from them are already applied.
      */
     fun applySnapshot(o: JsonObject, now: Double): List<GameEvent> {
-        // place this snapshot on our clock by the host's tick, not by when it arrived
-        val hostT = o.i("tk") * Physics.TICK
+        val at = placeOnClock(o.i("tk") * Physics.TICK, now)
+        phase = Phase.entries.firstOrNull { it.name == o.s("ph") } ?: phase
+        phaseT = o.d("pt"); shrink = o.d("sh", 1.0); round = o.i("rd", 1); roundT = o.d("rt")
+        val events = (o["e"] as? JsonArray)?.mapNotNull { (it as? JsonObject)?.let { e -> Events.decode(e) } } ?: emptyList()
+        for (e in events) before(e)
+        ((o["a"] as? JsonObject)?.get(localId) as? JsonArray)?.let { a -> with(J) { ackSince = a.d(0); ackFor = a.d(1) } }
+        (o["c"] as? JsonArray)?.forEach { readCycle(it as? JsonArray ?: return@forEach, at) }
+        (o["g"] as? JsonObject)?.forEach { (id, w) -> readWake(byId[id] ?: return@forEach, w as? JsonArray ?: return@forEach) }
+        (o["p"] as? JsonArray)?.let { readPickups(it) }
+        correct()
+        return events
+    }
+
+    /**
+     * Places a snapshot of the host's time [hostT], received at [now], on our clock: by the host's tick,
+     * not by when it arrived. Also works out how late snapshots tend to be, which sets [interpDelay].
+     */
+    private fun placeOnClock(hostT: Double, now: Double): Double {
         val off = now - hostT
         if (clockOffset.isNaN() || off < clockOffset) clockOffset = off
         else clockOffset += (off - clockOffset) * 0.002   // let it drift up if the connection slows for good
@@ -114,12 +130,13 @@ class ClientWorld(val cfg: MatchConfig, val localId: String) : SceneState {
         // a single lag spike shouldn't hold everyone back for long: rise quickly, settle back within a second or two
         lateness += (minOf(late, 0.2) - lateness) * (if (late > lateness) 0.1 else 0.05)
         interpDelay = (0.1 + lateness * 1.5).coerceAtMost(0.3)
-        val at = hostT + clockOffset
-        phase = Phase.entries.firstOrNull { it.name == o.s("ph") } ?: phase
-        phaseT = o.d("pt"); shrink = o.d("sh", 1.0); round = o.i("rd", 1); roundT = o.d("rt")
-        val events = (o["e"] as? JsonArray)?.mapNotNull { (it as? JsonObject)?.let { e -> Events.decode(e) } } ?: emptyList()
-        // a new round clears everyone's wakes; a collapse removes some segments
-        for (e in events) when (e) {
+        return hostT + clockOffset
+    }
+
+    /** What event [e] changes here before the rest of its snapshot is read. */
+    private fun before(e: GameEvent) {
+        when (e) {
+            // a new round clears everyone's wakes; a collapse removes some segments
             is GameEvent.Round -> { for (c in cycles) { c.segs.clear(); history[c.id]?.clear() }; pred = null }
             is GameEvent.Collapse -> { val rm = e.removed.toSet(); for (c in cycles) c.segs.removeAll { (c.id to it.n) in rm } }
             // back in at a spawn point: forget where they were before, so they appear there rather
@@ -130,41 +147,49 @@ class ClientWorld(val cfg: MatchConfig, val localId: String) : SceneState {
             is GameEvent.Ram -> if (e.a == localId || e.b == localId) hostGlanced = true
             else -> {}
         }
-        ((o["a"] as? JsonObject)?.get(localId) as? JsonArray)?.let { a -> with(J) { ackSince = a.d(0); ackFor = a.d(1) } }
-        (o["c"] as? JsonArray)?.forEach { el ->
-            val a = el as? JsonArray ?: return@forEach
-            val c = byId[a.s(0)] ?: return@forEach
-            with(J) {
-                val fl = a.i(6)
-                hostPos[c.id] = doubleArrayOf(a.d(1), a.d(2), a.d(3), a.d(4))
-                c.v = a.d(5); c.alive = fl and 1 != 0; c.emitting = fl and 2 != 0; c.boosting = fl and 4 != 0; c.shield = fl and 8 != 0
-                c.finished = fl and 16 != 0; c.dissolve = fl and 32 != 0; c.air = fl and 64 != 0
-                c.boost = a.d(7); c.steer = a.d(8); c.lpx = a.d(9); c.lpz = a.d(10); c.lpy = a.d(11); c.segN = a.i(12); c.lap = a.i(13); c.dist = a.d(14)
-                c.jumpT = a.d(15); c.phaseT = a.d(16); c.invulnT = a.d(17); c.surgeT = a.d(18); c.item = Snapshots.item(a.i(19)); c.roundWins = a.i(20); c.kills = a.i(21)
-                c.longT = a.d(22); c.place = a.i(23); c.kx = a.d(24); c.kz = a.d(25); c.vy = a.d(26); c.deaths = a.i(27); c.finishT = a.d(28)
-                val hst = history.getValue(c.id)
-                hst.addLast(Sample(at, a.d(1), a.d(2), a.d(3), a.d(4))); while (hst.size > 30) hst.removeFirst()
-            }
+    }
+
+    /** One cycle in a snapshot placed at [at] on our clock: [a] is the list [CycleField] describes. */
+    private fun readCycle(a: JsonArray, at: Double): Unit = with(J) {
+        val c = byId[a.s(CycleField.ID)] ?: return
+        val x = a.d(CycleField.X); val z = a.d(CycleField.Z); val y = a.d(CycleField.Y); val h = a.d(CycleField.HEADING)
+        hostPos[c.id] = doubleArrayOf(x, z, y, h)
+        val past = history.getValue(c.id)
+        past.addLast(Sample(at, x, z, y, h)); while (past.size > 30) past.removeFirst()
+
+        val flags = a.i(CycleField.FLAGS)
+        c.alive = CycleFlag.ALIVE.inside(flags); c.emitting = CycleFlag.EMITTING.inside(flags); c.boosting = CycleFlag.BOOSTING.inside(flags)
+        c.shield = CycleFlag.SHIELD.inside(flags); c.finished = CycleFlag.FINISHED.inside(flags)
+        c.dissolve = CycleFlag.DISSOLVING.inside(flags); c.air = CycleFlag.IN_AIR.inside(flags)
+
+        c.v = a.d(CycleField.SPEED); c.vy = a.d(CycleField.RISE); c.kx = a.d(CycleField.KNOCK_X); c.kz = a.d(CycleField.KNOCK_Z)
+        c.boost = a.d(CycleField.BOOST); c.steer = a.d(CycleField.STEER)
+        c.lpx = a.d(CycleField.WAKE_X); c.lpz = a.d(CycleField.WAKE_Z); c.lpy = a.d(CycleField.WAKE_Y); c.segN = a.i(CycleField.WAKE_N)
+        c.jumpT = a.d(CycleField.JUMP_T); c.phaseT = a.d(CycleField.PHASE_T); c.invulnT = a.d(CycleField.INVULN_T)
+        c.surgeT = a.d(CycleField.SURGE_T); c.longT = a.d(CycleField.LONG_T); c.item = Snapshots.item(a.i(CycleField.ITEM))
+        c.lap = a.i(CycleField.LAP); c.dist = a.d(CycleField.DISTANCE); c.place = a.i(CycleField.PLACE); c.finishT = a.d(CycleField.FINISH_T)
+        c.roundWins = a.i(CycleField.ROUND_WINS); c.kills = a.i(CycleField.KILLS); c.deaths = a.i(CycleField.DEATHS)
+    }
+
+    /** Cycle [c]'s wake in a snapshot: [a] is its oldest segment's number, then the segments that are new. */
+    private fun readWake(c: Cycle, a: JsonArray) = with(J) {
+        val first = a.i(0)
+        (a.getOrNull(1) as? JsonArray)?.forEach { new ->
+            val q = new as? JsonArray ?: return@forEach
+            val n = q.i(0)
+            if (c.segs.isEmpty() || n > c.segs.last().n)
+                c.segs.addLast(Seg(q.d(1), q.d(2), q.d(3), q.d(4), q.d(5), q.d(6), c.id, n, Physics.SEG_LEN))
         }
-        (o["g"] as? JsonObject)?.forEach { (id, el) ->
-            val c = byId[id] ?: return@forEach
-            val a = el as? JsonArray ?: return@forEach
-            val first = with(J) { a.i(0) }
-            (a.getOrNull(1) as? JsonArray)?.forEach { se ->
-                val q = se as? JsonArray ?: return@forEach
-                with(J) {
-                    val n = q.i(0)
-                    if (c.segs.isEmpty() || n > c.segs.last().n) c.segs.addLast(Seg(q.d(1), q.d(2), q.d(3), q.d(4), q.d(5), q.d(6), c.id, n, 1.6))
-                }
-            }
-            while (c.segs.isNotEmpty() && c.segs.first().n < first) c.segs.removeFirst()
+        while (c.segs.isNotEmpty() && c.segs.first().n < first) c.segs.removeFirst()
+    }
+
+    /** The pickups in a snapshot: number, type, x, z, y, and 1 if it's been taken. */
+    private fun readPickups(all: JsonArray) = with(J) {
+        pickups.clear()
+        for (p in all) {
+            val a = p as? JsonArray ?: continue
+            pickups += Pickup(a.i(0), a.s(1) ?: "surge", a.d(2), a.d(3), a.d(4)).also { it.gone = if (a.i(5) != 0) 1.0 else 0.0 }
         }
-        (o["p"] as? JsonArray)?.let { ps ->
-            pickups.clear()
-            for (el in ps) { val a = el as? JsonArray ?: continue; with(J) { pickups += Pickup(a.i(0), a.s(1) ?: "surge", a.d(2), a.d(3), a.d(4)).also { it.gone = if (a.i(5) != 0) 1.0 else 0.0 } } }
-        }
-        correct()
-        return events
     }
 
     /** Set when a snapshot says the host bounced your cycle off a wall; correct() then follows it at once. */
@@ -253,9 +278,15 @@ class ClientWorld(val cfg: MatchConfig, val localId: String) : SceneState {
         p.input.set(inp); p.input.item = p.lastItem    // items are the host's business
         val a = arena; val tr = track
         val py = p.y
-        stepMotion(p, dt, race, null, if (a != null) { q -> a.bankSlope(q.x, q.z, q.y, q.h) } else null) { q -> if (a != null) a.groundAt(q.x, q.z, q.y) else if (q.groundY.isNaN()) q.y else q.groundY }
+        stepMotion(p, dt, race, null, if (a != null) { q -> a.bankSlope(q.x, q.z, q.y, q.h) } else null) { q ->
+            if (a != null) a.groundAt(q.x, q.z, q.y) else if (q.groundY.isNaN()) q.y else q.groundY
+        }
         // under a bridge your head stops at its underside (the host decides what riding into its side does)
-        if (a != null) a.slabAt(p.x, p.z, p.y)?.let { d -> if (d.covers(ppx, ppz) && py < d.bottom) { p.y = d.bottom - io.github.lionblaze55.holotrace.core.data.Arena.CLEAR; if (p.vy > 0) p.vy = 0.0 } }
+        if (a != null) a.slabAt(p.x, p.z, p.y)?.let { d ->
+            if (d.covers(ppx, ppz) && py < d.bottom) {
+                p.y = d.bottom - io.github.lionblaze55.holotrace.core.data.Arena.CLEAR; if (p.vy > 0) p.vy = 0.0
+            }
+        }
         p.ledge = false
         if (tr != null) keepOnRoad(p, tr)
         stopAtWakes(p)
@@ -279,9 +310,9 @@ class ClientWorld(val cfg: MatchConfig, val localId: String) : SceneState {
             for (i in segs.indices) {
                 val g = segs[i]
                 if (i == 0) continue                                               // the oldest piece is sizzling away
-                if (c === me && g.n >= c.segN - 3) continue                       // right behind you
+                if (c === me && g.n >= c.segN - Physics.OWN_WAKE_FREE) continue   // right behind you
                 if (max(g.ax, g.bx) < minx || min(g.ax, g.bx) > maxx || max(g.az, g.bz) < minz || min(g.az, g.bz) > maxz) continue
-                if (abs(p.y - (g.ay + g.by) / 2) > 1.4) continue
+                if (!Physics.wakeBlocks(p.y, (g.ay + g.by) / 2, p.air)) continue
                 val t = segHit(x0, z0, x1, z1, g.ax, g.az, g.bx, g.bz)
                 if (t >= 0 && t < best) { best = t; ax = g.ax; az = g.az; bx = g.bx; bz = g.bz }
             }

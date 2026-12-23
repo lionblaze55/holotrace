@@ -67,17 +67,24 @@ class SynthTest {
         val dir = File(System.getProperty("holotrace.audio") ?: return).apply { mkdirs() }
         for (name in Songs.ALL.keys) { val s = Synth(48000); s.music(name); writeWav(File(dir, "music-$name.wav"), render(s, 150f), s.rate) }
         val effects: Map<String, (Sfx) -> Unit> = linkedMapOf(
-            "click" to { it.click() }, "back" to { it.back() }, "deny" to { it.deny() }, "hop" to { it.hop(0.5f) },
+            "click" to { it.click() }, "back" to { it.back() }, "hop" to { it.hop(0.5f) },
             "beep" to { it.beep(false) }, "beep-high" to { it.beep(true) }, "go" to { it.go() }, "lap" to { it.lap() }, "win" to { it.win() }, "lose" to { it.lose() },
             "snap" to { it.snap() }, "jump" to { it.jump() }, "land" to { it.land() }, "boost" to { it.boost() }, "pad" to { it.pad() }, "scrape" to { it.scrape() },
             "glance-soft" to { it.glance(0.2f) }, "glance-hard" to { it.glance(1f) }, "ram" to { it.ram(1f) }, "shield" to { it.shield() }, "pickup" to { it.pickup() },
-            "use-surge" to { it.use("surge") }, "use-collapse" to { it.use("collapse") }, "use-phase" to { it.use("phase") }, "use-aegis" to { it.use("aegis") }, "use-longwake" to { it.use("longwake") },
+            "use-surge" to { it.use("surge") }, "use-collapse" to { it.use("collapse") }, "use-phase" to { it.use("phase") },
+            "use-aegis" to { it.use("aegis") }, "use-longwake" to { it.use("longwake") },
             "shatter" to { it.shatter(1f) }, "kill" to { it.kill() }, "respawn" to { it.respawn() }, "rez-in" to { it.rezIn() },
         )
         for ((name, play) in effects) { val s = Synth(48000); play(s.sfx); writeWav(File(dir, "sfx-$name.wav"), render(s, 3.2f), s.rate) }
         // the motor: pulling away, cruising, a boost, slowing
         val s = Synth(48000); val parts = ArrayList<FloatArray>()
-        for (k in 0 until 80) { val t = k / 10f; s.motor(true, when { t < 3 -> t / 3; t < 5 -> 1f; t < 6.5f -> 1.25f; else -> 1 - (t - 6.5f) / 3 }.coerceIn(0f, 1.3f), t in 5f..6.5f); parts += render(s, 0.1f) }
+        for (k in 0 until 80) {
+            val t = k / 10f
+            s.motor(
+                true, when { t < 3 -> t / 3; t < 5 -> 1f; t < 6.5f -> 1.25f; else -> 1 - (t - 6.5f) / 3 }.coerceIn(0f, 1.3f), t in 5f..6.5f,
+            )
+            parts += render(s, 0.1f)
+        }
         writeWav(File(dir, "motor.wav"), parts.reduce { a, b -> a + b }, s.rate)
         // the start of a match as the game plays it: the build-up, the countdown, GO and the drop, then some riding
         val m = Synth(48000); val mix = ArrayList<FloatArray>(); m.music("arena")

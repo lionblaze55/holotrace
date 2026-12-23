@@ -46,7 +46,10 @@ class Effects(private val gl: Gl) {
             gl.enableVertexAttribArray(Attr.INST2); gl.vertexAttribPointer(Attr.INST2, 3, Gl.FLOAT, false, 28, 16); gl.vertexAttribDivisor(Attr.INST2, 1)
             gl.bindVertexArray(0)
         }
-        fun put(i: Int, x: Float, y: Float, z: Float, s: Float, c: Col) { val o = live * 7; data[o] = x; data[o + 1] = y; data[o + 2] = z; data[o + 3] = s; data[o + 4] = c.r; data[o + 5] = c.g; data[o + 6] = c.b; live++ }
+        fun put(i: Int, x: Float, y: Float, z: Float, s: Float, c: Col) {
+            val o = live * 7; data[o] = x; data[o + 1] = y; data[o + 2] = z; data[o + 3] = s; data[o + 4] = c.r; data[o + 5] = c.g
+            data[o + 6] = c.b; live++
+        }
         fun draw(f: FrameCtx, sc: StateCache, state: State, shape: FloatArray, rotY: Float, alpha: Float, fog: Boolean) {
             if (live == 0) return
             buf.clear(); buf.put(data, 0, live * 7); buf.flip()
@@ -59,13 +62,19 @@ class Effects(private val gl: Gl) {
     }
 
     private class Spark { var life = 0f; var max = 1f; var x = 0f; var y = 0f; var z = 0f; var vx = 0f; var vy = 0f; var vz = 0f; var s = 1f; var c = Col.BLACK }
-    private class Voxel { var life = 0f; var hold = 0f; var x = 0f; var y = 0f; var z = 0f; var vx = 0f; var vy = 0f; var vz = 0f; var g = 0f; var s = 0f; var f = 0f; var c = Col.BLACK }
+    private class Voxel {
+        var life = 0f; var hold = 0f; var x = 0f; var y = 0f; var z = 0f; var vx = 0f; var vy = 0f; var vz = 0f; var g = 0f
+        var s = 0f; var f = 0f; var c = Col.BLACK
+    }
     private class Ring(val x: Float, val y: Float, val z: Float, val c: Col, val r1: Float, val dur: Float) { var t = 0f }
     private class Flash(val x: Float, val y: Float, val z: Float, val c: Col, val size: Float, val star: Boolean) { var t = 0f; var rot = 0f }
     private class Beam(val x: Float, val y: Float, val z: Float, val c: Col) { var t = 0f }
     private class Streak { var x = 0f; var y = -999f; var z = 0f }
     /** A voxel flying in to build a cycle: from (sx, sy, sz) to (tx, ty, tz), setting off after [delay]. */
-    private class RezVoxel { var t = -1f; var delay = 0f; var fly = 0f; var sx = 0f; var sy = 0f; var sz = 0f; var tx = 0f; var ty = 0f; var tz = 0f; var s = 0f; var f = 0f; var c = Col.BLACK }
+    private class RezVoxel {
+        var t = -1f; var delay = 0f; var fly = 0f; var sx = 0f; var sy = 0f; var sz = 0f; var tx = 0f; var ty = 0f; var tz = 0f
+        var s = 0f; var f = 0f; var c = Col.BLACK
+    }
 
     private val sparks = Array(320) { Spark() }
     private var sparkCur = 0
@@ -205,7 +214,10 @@ class Effects(private val gl: Gl) {
             val w = rnd.nextFloat() * 0.5f
             val c = Col(cols[i * 3], cols[i * 3 + 1], cols[i * 3 + 2])
             // mostly the cycle's light colour with a little of each block's own, so the shape reads as light
-            p.c = Col((light.r * 0.7f + c.r * 0.3f) + (1 - light.r) * w * 0.4f, (light.g * 0.7f + c.g * 0.3f) + (1 - light.g) * w * 0.4f, (light.b * 0.7f + c.b * 0.3f) + (1 - light.b) * w * 0.4f)
+            p.c = Col(
+                (light.r * 0.7f + c.r * 0.3f) + (1 - light.r) * w * 0.4f, (light.g * 0.7f + c.g * 0.3f) + (1 - light.g) * w * 0.4f,
+                (light.b * 0.7f + c.b * 0.3f) + (1 - light.b) * w * 0.4f,
+            )
         }
         rezLen = dur
     }
@@ -341,7 +353,10 @@ class Effects(private val gl: Gl) {
         /** The impact star's shape: a 16-point star, as single-channel coverage. */
         fun starShape(size: Int): java.nio.ByteBuffer {
             val px = FloatArray(16); val pz = FloatArray(16)
-            for (i in 0 until 16) { val a = i / 16f * (PI * 2).toFloat(); val r = if (i % 2 == 1) 14f else if (i % 4 != 0) 40f else 62f; px[i] = cos(a) * r * size / 128f; pz[i] = sin(a) * r * size / 128f }
+            for (i in 0 until 16) {
+                val a = i / 16f * (PI * 2).toFloat(); val r = if (i % 2 == 1) 14f else if (i % 4 != 0) 40f else 62f
+                px[i] = cos(a) * r * size / 128f; pz[i] = sin(a) * r * size / 128f
+            }
             val out = Buffers.bytes(size * size)
             for (y in 0 until size) for (x in 0 until size) {
                 // 2x2 samples per pixel for smooth edges

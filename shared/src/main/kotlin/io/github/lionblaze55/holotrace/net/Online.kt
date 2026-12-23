@@ -63,7 +63,9 @@ object Online {
                         else -> onMsg(o)
                     }
                 }
-                override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) { if (!closed) onFail("Can't reach the room server. Check your internet connection.") }
+                override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                    if (!closed) onFail("Can't reach the room server. Check your internet connection.")
+                }
                 override fun onClosed(webSocket: WebSocket, code: Int, reason: String) { if (!closed) onFail("Lost the room server.") }
             })
             beat.schedule(5000, 5000) { ws.send("""{"type":"HEARTBEAT"}""") }

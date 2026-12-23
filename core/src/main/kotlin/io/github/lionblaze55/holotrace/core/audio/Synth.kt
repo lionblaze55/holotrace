@@ -123,7 +123,10 @@ class Synth(val rate: Int) {
      * with the note, so it starts bright and ends pure: bells with a whole-number ratio, metal
      * with an uneven one.
      */
-    internal fun fm(fc: Float, ratio: Float, index: Float, dur: Float, to: Float? = null, peak: Float = 0.2f, whenS: Float = 0f, bus: Bus = Bus.SFX, echo: Float = 0f, room: Float = 0f, pan: Float = 0f) {
+    internal fun fm(
+        fc: Float, ratio: Float, index: Float, dur: Float, to: Float? = null, peak: Float = 0.2f, whenS: Float = 0f, bus: Bus = Bus.SFX,
+        echo: Float = 0f, room: Float = 0f, pan: Float = 0f,
+    ) {
         val depth = Curve(fc * index).set(0f, fc * index).exp(dur, max(1f, fc * index * 0.05f))
         voices += Voice(at(whenS), dur, bus, env(0.003f, peak, dur), listOf(Osc(Wave.SINE, glide(fc, to, dur))), echo = echo, room = room,
             fmOsc = Osc(Wave.SINE, Curve(fc * ratio).set(0f, fc * ratio)), fmDepth = depth, pan = pan)
@@ -205,9 +208,6 @@ class Synth(val rate: Int) {
     /** Jumps the music to its first drop if it's still building up to it. Call it as a match starts. */
     fun drop() = queue { player.drop() }
 
-    /** The names of the pieces [music] can play. */
-    val songs: List<String> get() = Songs.ALL.keys.toList()
-
     /** The kick ducks the rest of the music at these sample times (sidechain), set by the sequencer. */
     private val pumpTimes = ArrayDeque<Long>()
     internal fun pumpAt(whenS: Float) { pumpTimes += at(whenS) }
@@ -258,7 +258,11 @@ class Synth(val rate: Int) {
     fun render(out: FloatArray, frames: Int) {
         while (true) { val c = commands.poll() ?: break; c() }
         player.sequence(now + frames)
-        if (echoIn.size < frames) { bufL = Array(Bus.entries.size) { FloatArray(frames) }; bufR = Array(Bus.entries.size) { FloatArray(frames) }; echoIn = FloatArray(frames); roomIn = FloatArray(frames) }
+        if (echoIn.size < frames) {
+            bufL = Array(Bus.entries.size) { FloatArray(frames) }
+            bufR = Array(Bus.entries.size) { FloatArray(frames) }
+            echoIn = FloatArray(frames); roomIn = FloatArray(frames)
+        }
         for (b in bufL) b.fill(0f, 0, frames); for (b in bufR) b.fill(0f, 0, frames)
         echoIn.fill(0f, 0, frames); roomIn.fill(0f, 0, frames)
         val mv = volMusic * 0.6f; val sv = volSfx; val ev = volEngine

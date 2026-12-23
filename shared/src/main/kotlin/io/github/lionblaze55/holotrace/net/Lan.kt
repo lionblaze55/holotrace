@@ -129,7 +129,14 @@ object Lan {
         override fun broadcast(o: JsonObject) { val s = o.toString(); for (c in conns.values) c.send(s) }
         override fun kick(id: String) { conns.remove(id)?.finish() }
         override fun advertise(name: String, players: Int) { this.name = name; this.players = players }
-        override fun close() { open = false; for (c in conns.values) c.close(); conns.clear(); runCatching { server.close() }; runCatching { udp?.close() }; runCatching { hearing.close() } }
+        override fun close() {
+            open = false
+            for (c in conns.values) c.close()
+            conns.clear()
+            runCatching { server.close() }
+            runCatching { udp?.close() }
+            runCatching { hearing.close() }
+        }
     }
 
     /** Joining a LAN room at [address] ("192.168.1.20:47730"). */
@@ -176,7 +183,10 @@ object Lan {
                             val t = String(p.data, 0, p.length, Charsets.UTF_8)
                             if (t.startsWith(TAG)) {
                                 val parts = t.removePrefix(TAG).split('|')
-                                onFound(Found(parts.getOrElse(0) { "Room" }, parts.getOrNull(1)?.toIntOrNull() ?: 1, p.address.hostAddress ?: "", parts.getOrNull(2)?.toIntOrNull() ?: PORT))
+                                onFound(Found(
+                                    parts.getOrElse(0) { "Room" }, parts.getOrNull(1)?.toIntOrNull() ?: 1, p.address.hostAddress ?: "",
+                                    parts.getOrNull(2)?.toIntOrNull() ?: PORT,
+                                ))
                             }
                         } catch (e: SocketTimeoutException) {}
                     }

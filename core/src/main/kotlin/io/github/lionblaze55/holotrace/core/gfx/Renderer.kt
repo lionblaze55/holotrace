@@ -28,7 +28,6 @@ import io.github.lionblaze55.holotrace.core.sim.Physics
 import io.github.lionblaze55.holotrace.core.sim.SceneState
 import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.atan2
 import kotlin.math.atan
 import kotlin.math.cos
 import kotlin.math.max
@@ -39,6 +38,10 @@ import kotlin.random.Random
 
 /** How fast the showroom cycle turns on its own, in radians a second. */
 private const val STAND_SPEED = 0.4f
+
+/** How near the camera a cycle must be, in metres, for its ink outline and for its glow and shadow on the ground. */
+private const val INK_RANGE = 90f
+private const val UNDER_RANGE = 120f
 
 /** A rider's name tag position on screen, for the HUD to draw. */
 class NameTag(val name: String, val emblem: String, val color: Int, val x: Float, val y: Float)
@@ -108,7 +111,6 @@ class Renderer(private val gl: Gl, var quality: Quality) {
     }
     private val views = HashMap<String, View>()
 
-
     /** The garage showroom, while it's showing. */
     private inner class Showroom {
         val venue = VenueGpu(gl, venuePrograms, VenueBuilder.showroom())
@@ -122,7 +124,13 @@ class Renderer(private val gl: Gl, var quality: Quality) {
         var dragged = 0f
         var pop = 0f
         var side = 0f
-        val arc = GpuMesh(gl, listOf(Attr.POS to 3, Attr.NRM to 3), io.github.lionblaze55.holotrace.core.gfx.geom.Prims.torus(6.4f, 0.03f, 4, 96, (PI * 0.6).toFloat()).let { GpuMesh.interleave(it.pos to 3, it.nrm to 3) }, null)
+        val arc = GpuMesh(
+            gl, listOf(Attr.POS to 3, Attr.NRM to 3),
+            io.github.lionblaze55.holotrace.core.gfx.geom.Prims.torus(6.4f, 0.03f, 4, 96, (PI * 0.6).toFloat()).let {
+                GpuMesh.interleave(it.pos to 3, it.nrm to 3)
+            },
+            null,
+        )
     }
     private var showroom: Showroom? = null
 
@@ -187,7 +195,10 @@ class Renderer(private val gl: Gl, var quality: Quality) {
                 fx.ring(x, y, z, Col(1f, 1f, 1f), 22f, 0.4f); fx.ring(x, y + 0.9f, z, c, 12f, 0.55f); fx.ring(x, y + 1.8f, z, c, 7f, 0.4f)
                 fx.flash(x, y + 1, z, c, 11f)
             }
-            is GameEvent.Ram -> { val x = e.x.toFloat(); val z = e.z.toFloat(); fx.burst(x, 0.8f, z, Col(1f, 1f, 1f), 14, 8f, 0.4f, 0f, 0f, 0.5f); fx.star(x, 1.2f, z, Col(1f, 1f, 1f), 3 + e.power.toFloat() * 6) }
+            is GameEvent.Ram -> {
+                val x = e.x.toFloat(); val z = e.z.toFloat(); fx.burst(x, 0.8f, z, Col(1f, 1f, 1f), 14, 8f, 0.4f, 0f, 0f, 0.5f)
+                fx.star(x, 1.2f, z, Col(1f, 1f, 1f), 3 + e.power.toFloat() * 6)
+            }
             is GameEvent.Glance -> {
                 // sparks the colour of what was hit (a wake's colour, or the deck's light for a wall)
                 val c = if (e.by == "wall" || e.by == "rail") Col.hex(s.arena?.tint ?: 0x31d8ff) else if (e.by == "gate") Col.hex(0xff7a1a) else viewColour(e.by)
@@ -200,12 +211,19 @@ class Renderer(private val gl: Gl, var quality: Quality) {
             is GameEvent.PickupTaken -> {
                 val p = s.pickups.firstOrNull { it.id == e.id } ?: return
                 val c = col(Pickups.ALL[e.type]?.hex ?: "#ffffff"); val y = p.y.toFloat() + 1.4f
-                fx.ring(p.x.toFloat(), y - 1.2f, p.z.toFloat(), c, 5f, 0.4f); fx.star(p.x.toFloat(), y, p.z.toFloat(), c, 6f); fx.burst(p.x.toFloat(), y, p.z.toFloat(), c, 14, 8f, 0.3f, 0f, 0f, 0.45f)
+                fx.ring(p.x.toFloat(), y - 1.2f, p.z.toFloat(), c, 5f, 0.4f); fx.star(p.x.toFloat(), y, p.z.toFloat(), c, 6f)
+                fx.burst(p.x.toFloat(), y, p.z.toFloat(), c, 14, 8f, 0.3f, 0f, 0f, 0.45f)
             }
-            is GameEvent.Collapse -> { trailEpoch++; fx.ring(e.x.toFloat(), 0f, e.z.toFloat(), Col.hex(0xff7a1a), e.r.toFloat(), 0.6f); fx.flash(e.x.toFloat(), 1f, e.z.toFloat(), Col.hex(0xffb070), 30f) }
+            is GameEvent.Collapse -> {
+                trailEpoch++; fx.ring(e.x.toFloat(), 0f, e.z.toFloat(), Col.hex(0xff7a1a), e.r.toFloat(), 0.6f)
+                fx.flash(e.x.toFloat(), 1f, e.z.toFloat(), Col.hex(0xffb070), 30f)
+            }
             is GameEvent.Round -> { trailEpoch++; if (e.r > 1) introRez = false }
             is GameEvent.ShieldHit -> cyc(e.id)?.let { fx.flash(it.x.toFloat(), it.y.toFloat() + 1, it.z.toFloat(), Col.hex(0x5ab8ff), 8f) }
-            is GameEvent.Land -> cyc(e.id)?.let { val c = viewColour(e.id); fx.ring(it.x.toFloat(), it.y.toFloat(), it.z.toFloat(), c, 4f, 0.28f); fx.burst(it.x.toFloat(), it.y.toFloat() + 0.1f, it.z.toFloat(), c, 6, 5f, 0.25f, 0f, 0f, 0.3f) }
+            is GameEvent.Land -> cyc(e.id)?.let {
+                val c = viewColour(e.id); fx.ring(it.x.toFloat(), it.y.toFloat(), it.z.toFloat(), c, 4f, 0.28f)
+                fx.burst(it.x.toFloat(), it.y.toFloat() + 0.1f, it.z.toFloat(), c, 6, 5f, 0.25f, 0f, 0f, 0.3f)
+            }
             is GameEvent.Snap -> cyc(e.id)?.let { fx.ring(it.x.toFloat(), it.y.toFloat(), it.z.toFloat(), viewColour(e.id), 2.6f, 0.22f) }
             is GameEvent.Jump -> cyc(e.id)?.let { fx.ring(it.x.toFloat(), it.y.toFloat(), it.z.toFloat(), viewColour(e.id), 3f, 0.35f) }
             else -> {}
@@ -240,7 +258,10 @@ class Renderer(private val gl: Gl, var quality: Quality) {
     /** About [n] points on [v]'s model at its current pose, with their colours and whether each is a light. */
     private fun samplePoints(v: View, n: Int): Triple<FloatArray, FloatArray, BooleanArray> {
         val m = v.gpu.model
-        val parts = listOf(m.body.lit to v.pose.lean, m.body.unlit to v.pose.lean, m.upper.lit to v.pose.upper, m.upper.unlit to v.pose.upper, m.head.lit to v.pose.head, m.head.unlit to v.pose.head)
+        val parts = listOf(
+            m.body.lit to v.pose.lean, m.body.unlit to v.pose.lean, m.upper.lit to v.pose.upper, m.upper.unlit to v.pose.upper,
+            m.head.lit to v.pose.head, m.head.unlit to v.pose.head,
+        )
         var total = 0; for ((d, _) in parts) total += d?.count ?: 0
         val stride = max(1, total / n)
         val pts = ArrayList<Float>(); val cols = ArrayList<Float>(); val lights = ArrayList<Boolean>()
@@ -298,77 +319,18 @@ class Renderer(private val gl: Gl, var quality: Quality) {
         drawScene(s, w, h)
     }
 
-    /** Brings each cycle's view up to date: spawn animation, springs, shadows, and the wake. */
+    /** Brings each cycle's view up to date: how it's built in, how it moves, its effects and its wake. */
     private fun updateViews(s: SceneState, localId: String?, dt: Float) {
         val seen = HashSet<String>()
-        val track = s.track
         for (c in s.cycles) {
-            val own = c.id == localId
             var vw = views[c.id]
             if (vw != null && vw.design !== c.design) { vw.delete(); vw = null }
-            if (vw == null) { vw = View(c.id, c.design, own); views[c.id] = vw }
+            if (vw == null) { vw = View(c.id, c.design, c.id == localId); views[c.id] = vw }
             seen += c.id
-            val x = c.rx.toFloat(); val z = c.rz.toFloat(); val y = c.ry.toFloat(); val hd = c.rh.toFloat()
             vw.visible = c.alive
-            if (c.alive) {
-                // Materialise: at the end of the intro (voxels fly in and build the cycle), or during
-                // the countdown for later rounds, and after a respawn.
-                var scl = 1f
-                var k = 1f
-                if (s.phase == Phase.INTRO) {
-                    introRez = true
-                    val t = (s.introSeconds - s.phaseT).toFloat()
-                    val rezStart = (s.introSeconds - MatchConfig.REZ_SECONDS).toFloat()
-                    val rez = MatchConfig.REZ_SECONDS.toFloat()
-                    if (t >= rezStart && !vw.rezzed) { vw.rezzed = true; rezIn(vw, c, rez) }
-                    // the solid cycle fades up through the last part of the build
-                    k = ((t - rezStart - rez * 0.62f) / (rez * 0.3f)).coerceIn(0f, 1f)
-                    scl = if (k <= 0) 0.001f else easeBack(k)
-                    vw.spawned = true; vw.grow = -1f
-                } else if (s.phase == Phase.COUNTDOWN && !(introRez && vw.rezzed)) {
-                    k = ((3 - s.phaseT.toFloat() - 0.12f * c.idx) / 0.5f).coerceIn(0f, 1f)
-                    scl = if (k <= 0) 0.001f else easeBack(k)
-                    if (k <= 0) vw.spawned = false
-                }
-                if (scl > 0.01f && !vw.spawned) {
-                    vw.spawned = true; vw.grow = 0f
-                    if (s.phase != Phase.INTRO) {
-                        val col = vw.look.wake
-                        fx.beam(x, y, z, col); fx.ring(x, y, z, col, 8f, 0.55f); fx.ring(x, y, z, Col(1f, 1f, 1f), 4f, 0.3f); fx.star(x, y + 1.2f, z, col, 5.5f); fx.burst(x, y + 0.5f, z, col, 22, 9f, 0.35f, 0f, 0f, 0.5f)
-                    }
-                }
-                if (vw.grow in 0f..0.999f && s.phase != Phase.COUNTDOWN && s.phase != Phase.INTRO) { vw.grow = min(1f, vw.grow + dt * 2.8f); scl = easeBack(vw.grow); k = vw.grow }
-                vw.scale = scl; vw.stretch = 1 + (1 - k) * (1 - k) * 2.8f
-                if (scl < 0.01f) vw.visible = false
-                val bst = c.boosting || c.surgeT > 0
-                if (bst && !vw.wasBoost) { fx.ring(x - cos(hd) * 1.6f, y, z - sin(hd) * 1.6f, vw.look.wake, 5f, 0.3f); fx.star(x - cos(hd) * 2.2f, y + 0.9f, z - sin(hd) * 2.2f, vw.look.wake, 2.4f) }
-                vw.wasBoost = bst
-                if (track != null) {   // lean with the banking
-                    vw.si = track.nearest(c.rx, c.rz, vw.si, c.ry); val ts = track.s[vw.si]
-                    val target = (-atan(ts.bank) * (cos(c.rh) * ts.tx + sin(c.rh) * ts.tz)).toFloat()
-                    vw.anim.bank += (target - vw.anim.bank) * min(1f, dt * 8)
-                }
-                vw.anim.step(c.steer.toFloat(), c.v.toFloat(), c.jumpT > 0, c.vy.toFloat(), bst, dt, time)
-                vw.pose.set(x, y, z, hd, vw.scale, vw.stretch, vw.anim, vw.gpu.model)
-                val gy = if (s.race) (if (c.groundY.isNaN()) y else c.groundY.toFloat()) else (s.arena?.groundAt(c.rx, c.rz, c.ry)?.toFloat() ?: 0f)
-                vw.shadowY = 0.04f - (y - gy); vw.shadowAlpha = if (c.jumpT > 0) 0.3f else 0.75f; vw.shadowScale = if (c.jumpT > 0) 1.3f else 1f
-                vw.shield = c.shield; if (c.shield) vw.shieldRot += dt * 1.5f
-                // the slipstream bubble, worked out here so it shows on every phone in a room too
-                val slip = if (s.race) Physics.slipDepth(c, s.cycles).toFloat() else 0f
-                vw.slip += (slip - vw.slip) * min(1f, dt * 7)
-                // sparks off the rear tyre when leaning hard at speed
-                if (abs(c.steer) > 0.75 && c.v > 30 && c.jumpT <= 0 && rnd.nextFloat() < dt * 30)
-                    fx.burst(x - cos(hd) * 1.4f, y + 0.05f, z - sin(hd) * 1.4f, vw.look.wake, 1, 4f, 0.22f, -cos(hd) * 6, -sin(hd) * 6, 0.35f)
-                vw.ghost = c.phaseT > 0 || c.invulnT > 0
-                val dx = camera.pos[0] - x; val dy = camera.pos[1] - y; val dz = camera.pos[2] - z
-                val far = dx * dx + dy * dy + dz * dz
-                vw.ink = !vw.ghost && far < 8100
-                vw.under = far < 14400
-            } else if (vw.spawned) vw.spawned = false
-            val rear = vw.gpu.model.rear
-            vw.flying += ((if (c.jumpT > 0) 1f else 0f) - vw.flying) * min(1f, dt * 12)
-            val tyreY = y + (vw.anim.leanY + rear[0] * sin(vw.anim.leanZ)) * MODEL_SCALE
-            vw.trail.update(c, -rear[0] * MODEL_SCALE, rear[1] * MODEL_SCALE, tyreY, vw.flying, trailEpoch)
+            if (c.alive) { buildIn(vw, c, s, dt); move(vw, c, s, dt); mark(vw, c, s, dt) }
+            else vw.spawned = false
+            updateWake(vw, c, dt)
         }
         // riders who've left: free their views (rare, so only look when the count says so)
         if (views.size > seen.size) {
@@ -377,7 +339,103 @@ class Renderer(private val gl: Gl, var quality: Quality) {
         }
         if (kit.cached > 12) kit.trim(views.values.map { it.gpu })
         // pickups' glows go in with the rest
-        for (p in s.pickups) if (p.gone <= 0) glows.add(p.x.toFloat(), p.y.toFloat() + 1.4f + sin(time * 3 + p.id) * 0.25f, p.z.toFloat(), 5f, col(Pickups.ALL[p.type]?.hex ?: "#ffffff"), 0.7f)
+        for (p in s.pickups) if (p.gone <= 0) {
+            val bob = sin(time * 3 + p.id) * 0.25f
+            glows.add(p.x.toFloat(), p.y.toFloat() + 1.4f + bob, p.z.toFloat(), 5f, col(Pickups.ALL[p.type]?.hex ?: "#ffffff"), 0.7f)
+        }
+    }
+
+    /**
+     * How much of cycle [c] there is to see: its size and stretch while it materialises. That's at the end of the intro
+     * (voxels fly in and build it), during the countdown for later rounds, and after a respawn.
+     */
+    private fun buildIn(vw: View, c: Cycle, s: SceneState, dt: Float) {
+        // how far built it is, 0 to 1, and the size that makes it (which springs past 1 and back)
+        var built = 1f; var size = 1f
+        if (s.phase == Phase.INTRO) {
+            introRez = true
+            val t = (s.introSeconds - s.phaseT).toFloat()
+            val rezStart = (s.introSeconds - MatchConfig.REZ_SECONDS).toFloat()
+            val rez = MatchConfig.REZ_SECONDS.toFloat()
+            if (t >= rezStart && !vw.rezzed) { vw.rezzed = true; rezIn(vw, c, rez) }
+            // the solid cycle fades up through the last part of the build
+            built = ((t - rezStart - rez * 0.62f) / (rez * 0.3f)).coerceIn(0f, 1f)
+            size = if (built <= 0) 0.001f else easeBack(built)
+            vw.spawned = true; vw.grow = -1f
+        } else if (s.phase == Phase.COUNTDOWN && !(introRez && vw.rezzed)) {
+            // one after another, down the grid
+            built = ((3 - s.phaseT.toFloat() - 0.12f * c.idx) / 0.5f).coerceIn(0f, 1f)
+            size = if (built <= 0) 0.001f else easeBack(built)
+            if (built <= 0) vw.spawned = false
+        }
+        if (size > 0.01f && !vw.spawned) {
+            vw.spawned = true; vw.grow = 0f
+            if (s.phase != Phase.INTRO) spawnFlash(vw, c)
+        }
+        if (vw.grow in 0f..0.999f && s.phase != Phase.COUNTDOWN && s.phase != Phase.INTRO) {
+            vw.grow = min(1f, vw.grow + dt * 2.8f)
+            size = easeBack(vw.grow); built = vw.grow
+        }
+        vw.scale = size
+        vw.stretch = 1 + (1 - built) * (1 - built) * 2.8f
+        if (size < 0.01f) vw.visible = false
+    }
+
+    /** The burst of light where cycle [c] appears. */
+    private fun spawnFlash(vw: View, c: Cycle) {
+        val x = c.rx.toFloat(); val y = c.ry.toFloat(); val z = c.rz.toFloat(); val col = vw.look.wake
+        fx.beam(x, y, z, col)
+        fx.ring(x, y, z, col, 8f, 0.55f)
+        fx.ring(x, y, z, Col(1f, 1f, 1f), 4f, 0.3f)
+        fx.star(x, y + 1.2f, z, col, 5.5f)
+        fx.burst(x, y + 0.5f, z, col, 22, 9f, 0.35f, 0f, 0f, 0.5f)
+    }
+
+    /** Where cycle [c] is and how it sits: leaning with its springs and the road's banking, over its shadow. */
+    private fun move(vw: View, c: Cycle, s: SceneState, dt: Float) {
+        val x = c.rx.toFloat(); val z = c.rz.toFloat(); val y = c.ry.toFloat(); val hd = c.rh.toFloat()
+        val boosting = c.boosting || c.surgeT > 0; val jumping = c.jumpT > 0
+        if (boosting && !vw.wasBoost) {
+            fx.ring(x - cos(hd) * 1.6f, y, z - sin(hd) * 1.6f, vw.look.wake, 5f, 0.3f)
+            fx.star(x - cos(hd) * 2.2f, y + 0.9f, z - sin(hd) * 2.2f, vw.look.wake, 2.4f)
+        }
+        vw.wasBoost = boosting
+        val track = s.track
+        if (track != null) {   // lean with the banking
+            vw.si = track.nearest(c.rx, c.rz, vw.si, c.ry); val ts = track.s[vw.si]
+            val target = (-atan(ts.bank) * (cos(c.rh) * ts.tx + sin(c.rh) * ts.tz)).toFloat()
+            vw.anim.bank += (target - vw.anim.bank) * min(1f, dt * 8)
+        }
+        vw.anim.step(c.steer.toFloat(), c.v.toFloat(), jumping, c.vy.toFloat(), boosting, dt, time)
+        vw.pose.set(x, y, z, hd, vw.scale, vw.stretch, vw.anim, vw.gpu.model)
+        val ground = if (s.race) (if (c.groundY.isNaN()) y else c.groundY.toFloat()) else (s.arena?.groundAt(c.rx, c.rz, c.ry)?.toFloat() ?: 0f)
+        vw.shadowY = 0.04f - (y - ground)
+        vw.shadowAlpha = if (jumping) 0.3f else 0.75f; vw.shadowScale = if (jumping) 1.3f else 1f
+    }
+
+    /** What marks cycle [c] out: its shield, slipstream bubble and sparks, whether it's a ghost, and how much detail it needs from here. */
+    private fun mark(vw: View, c: Cycle, s: SceneState, dt: Float) {
+        val x = c.rx.toFloat(); val z = c.rz.toFloat(); val y = c.ry.toFloat(); val hd = c.rh.toFloat()
+        vw.shield = c.shield; if (c.shield) vw.shieldRot += dt * 1.5f
+        // the slipstream bubble, worked out here so it shows on every phone in a room too
+        val slip = if (s.race) Physics.slipDepth(c, s.cycles).toFloat() else 0f
+        vw.slip += (slip - vw.slip) * min(1f, dt * 7)
+        // sparks off the rear tyre when leaning hard at speed
+        if (abs(c.steer) > 0.75 && c.v > 30 && c.jumpT <= 0 && rnd.nextFloat() < dt * 30)
+            fx.burst(x - cos(hd) * 1.4f, y + 0.05f, z - sin(hd) * 1.4f, vw.look.wake, 1, 4f, 0.22f, -cos(hd) * 6, -sin(hd) * 6, 0.35f)
+        vw.ghost = c.phaseT > 0 || c.invulnT > 0
+        val dx = camera.pos[0] - x; val dy = camera.pos[1] - y; val dz = camera.pos[2] - z
+        val far2 = dx * dx + dy * dy + dz * dz
+        vw.ink = !vw.ghost && far2 < INK_RANGE * INK_RANGE
+        vw.under = far2 < UNDER_RANGE * UNDER_RANGE
+    }
+
+    /** Joins cycle [c]'s wake to its back tyre, wherever its lean and height have put that. */
+    private fun updateWake(vw: View, c: Cycle, dt: Float) {
+        val rear = vw.gpu.model.rear
+        vw.flying += ((if (c.jumpT > 0) 1f else 0f) - vw.flying) * min(1f, dt * 12)
+        val tyreY = c.ry.toFloat() + (vw.anim.leanY + rear[0] * sin(vw.anim.leanZ)) * MODEL_SCALE
+        vw.trail.update(c, -rear[0] * MODEL_SCALE, rear[1] * MODEL_SCALE, tyreY, vw.flying, trailEpoch)
     }
 
     private val tagTmp = FloatArray(4)

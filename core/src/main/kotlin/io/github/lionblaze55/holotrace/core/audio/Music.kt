@@ -141,7 +141,10 @@ internal class Music(private val s: Synth) {
 
     /** The kick: a sine that drops fast in pitch, with a click on the front. It ducks the rest of the music. */
     private fun kick(t: Float, gain: Float) {
-        s.add(s.Voice(s.at(t), 0.26f, Bus.DRUMS, Curve(0.0001f).set(0f, 0.0001f).exp(0.002f, 0.55f * gain).exp(0.24f, 0.0001f), listOf(Osc(Wave.SINE, Curve(165f).set(0f, 165f).exp(0.1f, 46f)))))
+        s.add(s.Voice(
+            s.at(t), 0.26f, Bus.DRUMS, Curve(0.0001f).set(0f, 0.0001f).exp(0.002f, 0.55f * gain).exp(0.24f, 0.0001f),
+            listOf(Osc(Wave.SINE, Curve(165f).set(0f, 165f).exp(0.1f, 46f))),
+        ))
         s.add(s.Voice(s.at(t), 0.012f, Bus.DRUMS, s.env(0.001f, 0.14f * gain, 0.012f), emptyList(), Noise(s.rnd.nextInt()), Biquad(FilterType.BANDPASS, 1f, Curve(3200f))))
         s.pumpAt(t)
     }
@@ -155,17 +158,26 @@ internal class Music(private val s: Synth) {
 
     /** A snare, for the rolls in build-ups; [vel] 0..1 is how hard. */
     private fun snare(t: Float, vel: Float) {
-        s.add(s.Voice(s.at(t), 0.13f, Bus.DRUMS, s.env(0.001f, 0.3f * vel, 0.13f), emptyList(), Noise(s.rnd.nextInt()), Biquad(FilterType.BANDPASS, 0.8f, Curve(1800f + 1400f * vel)), room = 0.2f))
+        s.add(s.Voice(
+            s.at(t), 0.13f, Bus.DRUMS, s.env(0.001f, 0.3f * vel, 0.13f), emptyList(), Noise(s.rnd.nextInt()),
+            Biquad(FilterType.BANDPASS, 0.8f, Curve(1800f + 1400f * vel)), room = 0.2f,
+        ))
         s.add(s.Voice(s.at(t), 0.08f, Bus.DRUMS, s.env(0.001f, 0.12f * vel, 0.08f), listOf(Osc(Wave.TRIANGLE, Curve(230f).set(0f, 230f).exp(0.07f, 150f)))))
     }
 
     private fun hat(t: Float, open: Boolean, vel: Float) {
         val d = if (open) 0.19f else 0.035f; val p = (if (open) 0.22f else 0.2f) * vel
-        s.add(s.Voice(s.at(t), d, Bus.DRUMS, s.env(0.001f, p, d), emptyList(), Noise(s.rnd.nextInt()), Biquad(FilterType.HIGHPASS, 0f, Curve(if (open) 7000f else 8500f)), pan = if (open) -0.25f else 0.2f))
+        s.add(s.Voice(
+            s.at(t), d, Bus.DRUMS, s.env(0.001f, p, d), emptyList(), Noise(s.rnd.nextInt()),
+            Biquad(FilterType.HIGHPASS, 0f, Curve(if (open) 7000f else 8500f)), pan = if (open) -0.25f else 0.2f,
+        ))
     }
 
     private fun shaker(t: Float, vel: Float) {
-        s.add(s.Voice(s.at(t), 0.03f, Bus.DRUMS, s.env(0.004f, 0.06f * vel, 0.03f), emptyList(), Noise(s.rnd.nextInt()), Biquad(FilterType.BANDPASS, 2f, Curve(6000f)), pan = -0.3f))
+        s.add(s.Voice(
+            s.at(t), 0.03f, Bus.DRUMS, s.env(0.004f, 0.06f * vel, 0.03f), emptyList(), Noise(s.rnd.nextInt()),
+            Biquad(FilterType.BANDPASS, 2f, Curve(6000f)), pan = -0.3f,
+        ))
     }
 
     /** The hit that opens a drop: a crash that rings out and a boom underneath. */
@@ -177,14 +189,18 @@ internal class Music(private val s: Synth) {
     /** The rush before a drop: noise sweeping up, getting louder, over [dur] seconds. */
     private fun riser(t: Float, dur: Float) {
         val g = Curve(0.0001f).set(0f, 0.0001f).exp(dur, 0.17f).exp(dur + 0.04f, 0.0001f)
-        s.add(s.Voice(s.at(t), dur + 0.04f, Bus.DRUMS, g, emptyList(), Noise(s.rnd.nextInt()), Biquad(FilterType.BANDPASS, 2.5f, Curve(300f).set(0f, 300f).exp(dur, 9000f)), room = 0.2f))
+        s.add(s.Voice(
+            s.at(t), dur + 0.04f, Bus.DRUMS, g, emptyList(), Noise(s.rnd.nextInt()),
+            Biquad(FilterType.BANDPASS, 2.5f, Curve(300f).set(0f, 300f).exp(dur, 9000f)), room = 0.2f,
+        ))
     }
 
     /** The bass: a saw with a square an octave under it, through a filter that snaps shut. [growl] leaves it open and rougher. */
     private fun bass(t: Float, m: Int, dur: Float, growl: Boolean) {
         val g = Curve(0.0001f).set(0f, 0.0001f).exp(0.006f, (if (growl) 0.2f else 0.25f)).set(dur * 0.7f, (if (growl) 0.16f else 0.19f)).exp(dur, 0.0001f)
         // the square an octave down is the weight; it's kept under the saw so the bass doesn't swamp the mix
-        val oscs = if (growl) listOf(osc(Wave.SAW, m, -8f), osc(Wave.SAW, m, 9f), osc(Wave.SQUARE, m - 12, level = 0.45f)) else listOf(osc(Wave.SAW, m), osc(Wave.SQUARE, m, 5f, 0.5f), osc(Wave.SQUARE, m - 12, level = 0.4f))
+        val oscs = if (growl) listOf(osc(Wave.SAW, m, -8f), osc(Wave.SAW, m, 9f), osc(Wave.SQUARE, m - 12, level = 0.45f))
+            else listOf(osc(Wave.SAW, m), osc(Wave.SQUARE, m, 5f, 0.5f), osc(Wave.SQUARE, m - 12, level = 0.4f))
         val f = if (growl) Curve(2600f).set(0f, 2600f).exp(dur, 320f) else Curve(1300f).set(0f, 1300f).exp(dur, 170f)
         s.add(s.Voice(s.at(t), dur, Bus.PUMP, g, oscs, filter = Biquad(FilterType.LOWPASS, 8f, f)))
     }
@@ -203,7 +219,10 @@ internal class Music(private val s: Synth) {
         for (side in intArrayOf(-1, 1)) {
             val g = Curve(0.0001f).set(0f, 0.0001f).exp(0.4f, 0.065f).set(dur - 0.3f, 0.065f).exp(dur, 0.0001f)
             val f = Curve(700f).set(0f, 700f).lin(dur * 0.6f, 2200f).lin(dur, 900f)
-            s.add(s.Voice(s.at(t), dur, Bus.PUMP, g, ms.map { osc(Wave.SAW, it, side * (4f + s.rnd.nextFloat() * 7f)) }, filter = Biquad(FilterType.LOWPASS, 0f, f), room = 0.5f, pan = side * 0.7f))
+            s.add(s.Voice(
+                s.at(t), dur, Bus.PUMP, g, ms.map { osc(Wave.SAW, it, side * (4f + s.rnd.nextFloat() * 7f)) },
+                filter = Biquad(FilterType.LOWPASS, 0f, f), room = 0.5f, pan = side * 0.7f,
+            ))
         }
     }
 

@@ -17,7 +17,10 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 
 /** One line of the results table. [time] is the finishing time in a race, null if they didn't finish. */
-data class ResultRow(val id: String, val name: String, val trail: String, val place: Int, val wins: Int, val kills: Int, val deaths: Int, val finished: Boolean, val time: Double?, val isBot: Boolean, val team: Int = 0)
+data class ResultRow(
+    val id: String, val name: String, val trail: String, val place: Int, val wins: Int, val kills: Int, val deaths: Int,
+    val finished: Boolean, val time: Double?, val isBot: Boolean, val team: Int = 0,
+)
 
 /**
  * A finished match. [champ] is the championship table after this event, if one is running.
@@ -60,13 +63,23 @@ data class Results(val race: Boolean, val dm: Boolean, val rows: List<ResultRow>
             fun JsonObject.i(k: String) = (this[k] as? JsonPrimitive)?.intOrNull ?: 0
             fun JsonObject.b(k: String) = (this[k] as? JsonPrimitive)?.booleanOrNull ?: false
             val rows = (o["rows"] as? JsonArray)?.mapNotNull { e -> (e as? JsonObject)?.let { r ->
-                ResultRow(r.s("id"), r.s("name"), r.s("trail"), r.i("place"), r.i("wins"), r.i("kills"), r.i("deaths"), r.b("finished"), (r["time"] as? JsonPrimitive)?.doubleOrNull, r.b("bot"), r.i("team"))
+                ResultRow(
+                    r.s("id"), r.s("name"), r.s("trail"), r.i("place"), r.i("wins"), r.i("kills"), r.i("deaths"), r.b("finished"),
+                    (r["time"] as? JsonPrimitive)?.doubleOrNull, r.b("bot"), r.i("team"),
+                )
             } } ?: emptyList()
             val champ = (o["champ"] as? JsonObject)?.let { c ->
-                val n = c.i("n"); val table = (c["table"] as? JsonArray)?.mapNotNull { e -> (e as? JsonObject)?.let { it.s("id") to ChampEntry(it.s("name"), it.s("trail"), it.i("pts")) } }?.toMap() ?: emptyMap()
+                val n = c.i("n")
+                val table = (c["table"] as? JsonArray)?.mapNotNull { e ->
+                    (e as? JsonObject)?.let { it.s("id") to ChampEntry(it.s("name"), it.s("trail"), it.i("pts")) }
+                }?.toMap() ?: emptyMap()
                 Championship(List(n) { io.github.lionblaze55.holotrace.core.match.LobbyMode.ARENA to "" }, c.i("i"), table)
             }
-            val teams = (o["teams"] as? JsonArray)?.mapNotNull { e -> (e as? JsonArray)?.let { a -> ((a.getOrNull(0) as? JsonPrimitive)?.intOrNull ?: 0) to ((a.getOrNull(1) as? JsonPrimitive)?.intOrNull ?: 0) } }
+            val teams = (o["teams"] as? JsonArray)?.mapNotNull { e ->
+                (e as? JsonArray)?.let { a ->
+                    ((a.getOrNull(0) as? JsonPrimitive)?.intOrNull ?: 0) to ((a.getOrNull(1) as? JsonPrimitive)?.intOrNull ?: 0)
+                }
+            }
             return Results(o.b("race"), o.b("dm"), rows, champ, teams)
         }
     }
@@ -97,7 +110,10 @@ object Rewards {
      */
     fun apply(save: SaveData, r: Results, myId: String, campaign: Triple<CampaignEvent, String, Int>?): Pair<SaveData, Reward> {
         val mine = r.rows.firstOrNull { it.id == myId } ?: return save to Reward(null, null)
-        var s = save.copy(stats = save.stats.copy(matches = save.stats.matches + 1, wins = save.stats.wins + if (mine.place == 1) 1 else 0, shatters = save.stats.shatters + mine.kills))
+        var s = save.copy(stats = save.stats.copy(
+            matches = save.stats.matches + 1, wins = save.stats.wins + if (mine.place == 1) 1 else 0,
+            shatters = save.stats.shatters + mine.kills,
+        ))
         var msg: String? = null; var ok: Boolean? = null; var firstClear = false
         if (campaign != null) {
             val (e, mode, tier) = campaign

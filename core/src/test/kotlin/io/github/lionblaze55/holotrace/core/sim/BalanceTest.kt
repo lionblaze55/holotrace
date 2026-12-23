@@ -32,14 +32,31 @@ class BalanceTest {
         val crash = ids.associateWith { HashMap<String, Int>() }
         for (m in 0 until n) {
             val g = Game(MatchConfig(Mode.RACE, Tracks.ALL[m % Tracks.ALL.size].id, field(m), seed = 100L + m, laps = 2, introSeconds = 0.0))
-            run { var k = 0; while (g.phase != Phase.MATCH_END && k < 420 * 60) { g.step(); for (e in g.drainEvents()) if (e is GameEvent.Shatter) { val ch = g.cycle(e.id)!!.design.chassis; val by = if (e.by == "wall" || e.by == "gate" || e.by == "rail") e.by!! else "wake"; crash.getValue(ch).merge(by, 1, Int::plus) }; k++ } }
-            for (c in g.cycles) { val id = c.design.chassis; if (c.place == 1) race[id] = race[id]!! + 1; place[id] = place[id]!! + (if (c.place > 0) c.place else g.cycles.size) / 2.0 }
+            run {
+                var k = 0
+                while (g.phase != Phase.MATCH_END && k < 420 * 60) {
+                    g.step()
+                    for (e in g.drainEvents()) if (e is GameEvent.Shatter) {
+                        val ch = g.cycle(e.id)!!.design.chassis
+                        val by = if (e.by == "wall" || e.by == "gate" || e.by == "rail") e.by!! else "wake"
+                        crash.getValue(ch).merge(by, 1, Int::plus)
+                    }
+                    k++
+                }
+            }
+            for (c in g.cycles) {
+                val id = c.design.chassis
+                if (c.place == 1) race[id] = race[id]!! + 1
+                place[id] = place[id]!! + (if (c.place > 0) c.place else g.cycles.size) / 2.0
+            }
             if (System.getProperty("holotrace.balance.races") != null) continue
             val ga = Game(MatchConfig(Mode.ARENA, Arenas.ALL[m % Arenas.ALL.size].id, field(m), seed = 200L + m, target = 1, introSeconds = 0.0))
             play(ga, 600.0)
             val w = ga.cycles.maxBy { it.roundWins }; if (w.roundWins > 0) arena[w.design.chassis] = arena[w.design.chassis]!! + 1
         }
         println("== $n races and $n arena matches, two bots per cycle")
-        for (id in ids) println("%-8s race wins %3d  avg place %.2f   arena wins %3d   race crashes %s".format(Cycles.byId(id).name, race[id], place[id]!! / n, arena[id], crash[id]))
+        for (id in ids) println("%-8s race wins %3d  avg place %.2f   arena wins %3d   race crashes %s".format(
+            Cycles.byId(id).name, race[id], place[id]!! / n, arena[id], crash[id],
+        ))
     }
 }

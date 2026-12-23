@@ -46,12 +46,13 @@ class PerfTest {
             val sent = HashMap<String, Int>()
             val events = ArrayList<GameEvent>()
             time("$map: encode a snapshot to text", 500) { Snapshots.encode(g, sent, events).toString() }
+            // with every wake whole, as a rider gets it once at the start; the 20 a second after that are about 1.5 KB
             val text = Snapshots.encode(g, HashMap(), events).toString()
             println("%-44s %9d bytes".format("$map: full snapshot size", text.length))
             val json = Json { ignoreUnknownKeys = true }
             val w = ClientWorld(g.cfg, "b0")
             var tt = 0.0
-            time("$map: parse + apply a snapshot", 500) { tt += 0.05; w.applySnapshot(json.parseToJsonElement(text).jsonObject, tt) }
+            time("$map: parse + apply the full snapshot", 500) { tt += 0.05; w.applySnapshot(json.parseToJsonElement(text).jsonObject, tt) }
             val inp = Input()
             time("$map: client predict + prepareRender", 2000) { w.predict(Physics.TICK, inp); w.prepareRender(tt) }
             Codec.input(inp, 1.0)

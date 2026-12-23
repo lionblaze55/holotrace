@@ -54,13 +54,14 @@ internal fun Game.probe(c: Cycle, steer: Double, horizon: Double, dtStep: Double
             // blockades count as walls, unless we're already in the air over a low one
             for (b in trk.blockNear[si]) if ((!c.air || b.tall) && abs(trk.lat(nx, nz, b.i) - b.lat) < b.w / 2 + 2.2) return Probe(t - dtStep, h, x, z, penalty)
         }
+        // wakes count as if riding even in the air: a bot that plans on landing first leaves itself room
         if (c.phaseT <= dtStep * 2) {
             val x0 = x; val z0 = z
             var hit = grid.query(min(x0, nx) - 1, min(z0, nz) - 1, max(x0, nx) + 1, max(z0, nz) + 1) { s ->
-                !(s.owner == c.id && s.n >= c.segN - 4) && abs(yy - (s.ay + s.by) / 2) < 1.4 && segHit(x0, z0, nx, nz, s.ax, s.az, s.bx, s.bz) >= 0
+                !(s.owner == c.id && s.n >= c.segN - 4) && Physics.wakeBlocks(yy, (s.ay + s.by) / 2, false) && segHit(x0, z0, nx, nz, s.ax, s.az, s.bx, s.bz) >= 0
             }
             if (!hit) for (o in cycles) {
-                if (o === c || !o.alive || !o.emitting || abs(yy - o.y) > 1.4) continue
+                if (o === c || !o.alive || !o.emitting || !Physics.wakeBlocks(yy, o.y, false)) continue
                 if (segHit(x0, z0, nx, nz, o.lpx, o.lpz, o.x, o.z) >= 0) { hit = true; break }
             }
             if (hit) return Probe(t - dtStep, h, x, z, penalty)

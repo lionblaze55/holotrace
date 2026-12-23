@@ -51,7 +51,10 @@ private fun shoot(name: String, ms: Long = 2500, content: @Composable () -> Unit
 
 /** A vote between [cands] with some votes in, at [stage] with card [lit] lit. */
 @Composable
-private fun vote(race: Boolean, cands: List<String>, votes: Map<String, String>, stage: VoteStage, lit: Int, tied: List<String> = emptyList(), winner: String? = null, pool: String = "all") {
+private fun vote(
+    race: Boolean, cands: List<String>, votes: Map<String, String>, stage: VoteStage, lit: Int, tied: List<String> = emptyList(),
+    winner: String? = null, pool: String = "all",
+) {
     val v = MapVote(race, cands, listOf("me", "p1", "p2", "p3"), votes, winner = winner, tied = tied)
     MapVoteView(
         v, cands.map { Maps.info(it, race) }, cands.map { Maps.preview(it, race) },
@@ -67,7 +70,7 @@ fun main(args: Array<String>) {
     val arenas = listOf("narrows", "basin@s", "terrace", "causeway")
     // longest skyway names, to check they fit
     val tracks = listOf("switchback", "glasswater", "lattice", "trefoil")
-    if (on("menu")) shoot("menu") { MainMenuView("2.9.4", "◆ Rider", Holo.cyan, "Bastion") {} }
+    if (on("menu")) shoot("menu") { MainMenuView("2.9.5", "◆ Rider", Holo.cyan, "Bastion") {} }
     // the driving numbers for each cycle, as on the garage's Cycle tab
     if (on("cycles")) shoot("cycles") {
         androidx.compose.foundation.layout.Row(Modifier.fillMaxSize().background(Holo.bg).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -75,10 +78,22 @@ fun main(args: Array<String>) {
         }
     }
     if (on("vote")) shoot("vote") { vote(false, arenas, mapOf("me" to "terrace", "p1" to "causeway", "p2" to "terrace"), VoteStage.VOTING, -1) }
-    if (on("vote-tie")) shoot("vote-tie") { vote(false, arenas, mapOf("me" to "terrace", "p1" to "causeway", "p2" to "terrace", "p3" to "causeway"), VoteStage.SPINNING, 3, listOf("terrace", "causeway"), "terrace") }
-    if (on("vote-landed")) shoot("vote-landed") { vote(false, arenas, mapOf("me" to "terrace", "p1" to "causeway", "p2" to "terrace", "p3" to "causeway"), VoteStage.LANDED, 2, listOf("terrace", "causeway"), "terrace") }
+    if (on("vote-tie")) shoot("vote-tie") {
+        vote(
+            false, arenas, mapOf("me" to "terrace", "p1" to "causeway", "p2" to "terrace", "p3" to "causeway"), VoteStage.SPINNING, 3,
+            listOf("terrace", "causeway"), "terrace",
+        )
+    }
+    if (on("vote-landed")) shoot("vote-landed") {
+        vote(
+            false, arenas, mapOf("me" to "terrace", "p1" to "causeway", "p2" to "terrace", "p3" to "causeway"), VoteStage.LANDED, 2,
+            listOf("terrace", "causeway"), "terrace",
+        )
+    }
     if (on("vote-race")) shoot("vote-race") { vote(true, tracks, mapOf("p1" to "lattice"), VoteStage.VOTING, -1, pool = "all") }
-    if (on("vote-all-sweep")) shoot("vote-all-sweep", ms = 350) { vote(false, Maps.candidates(false, "all"), mapOf("me" to "citadel", "p1" to "oval", "p2" to "citadel"), VoteStage.VOTING, -1) }
+    if (on("vote-all-sweep")) shoot("vote-all-sweep", ms = 350) {
+        vote(false, Maps.candidates(false, "all"), mapOf("me" to "citadel", "p1" to "oval", "p2" to "citadel"), VoteStage.VOTING, -1)
+    }
     if (on("vote-all")) shoot("vote-all") { vote(false, Maps.candidates(false, "all"), mapOf("me" to "citadel", "p1" to "oval", "p2" to "citadel"), VoteStage.VOTING, -1) }
     // cards:<id>,<id>,... draws those arenas as vote cards, for checking map drawings
     for (a in args.filter { it.startsWith("cards:") }) {

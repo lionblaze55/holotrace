@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.9.5
+
+- **Jumping over a wake in someone else's room** no longer looks for a moment like you hit it when you only
+  just cleared it.
+- **Rooms check versions.** Joining a room that's on a different version says who needs to update, where
+  before you could join and see things that didn't match.
+
 ## 2.9.4
 
 - In a jump, your wake stays on the back tyre as the cycle tilts.

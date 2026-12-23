@@ -24,7 +24,10 @@ class BumpTest {
 
     /** A match on the open Glass Basin with cycles [a] and [b], already under way, and a third parked far off. */
     private fun match(a: String, b: String): Game {
-        val g = Game(MatchConfig(Mode.ARENA, "basin", listOf(PlayerSlot("a", "A", of(a)), PlayerSlot("b", "B", of(b)), PlayerSlot("o", "O", Design.DEFAULT)), seed = 2, target = 3, introSeconds = 0.0, pickups = false))
+        val g = Game(MatchConfig(
+            Mode.ARENA, "basin", listOf(PlayerSlot("a", "A", of(a)), PlayerSlot("b", "B", of(b)), PlayerSlot("o", "O", Design.DEFAULT)),
+            seed = 2, target = 3, introSeconds = 0.0, pickups = false,
+        ))
         var i = 0
         while (g.phase != Phase.PLAY && i++ < 600) g.step()
         put(g.cycle("o")!!, 0.0, -150.0, 0.0)

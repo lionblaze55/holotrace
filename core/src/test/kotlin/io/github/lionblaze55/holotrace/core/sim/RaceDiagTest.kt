@@ -23,14 +23,19 @@ class RaceDiagTest {
             val hits = HashMap<String, Int>(); val wins = HashMap<String, Int>(); val place = HashMap<String, Double>()
             var time = 0.0; var leadChanges = 0; var gap4 = 0.0; var crashes = 0; var drafting = 0.0; var samples = 0
             for (m in 0 until races) {
-                val slots = ids.indices.map { k -> val id = ids[(k + m) % ids.size]; PlayerSlot("b$k", id, Design.DEFAULT.with("chassis", id), isBot = true, skill = 0.8, aggr = 0.5) }
+                val slots = ids.indices.map { k ->
+                    val id = ids[(k + m) % ids.size]
+                    PlayerSlot("b$k", id, Design.DEFAULT.with("chassis", id), isBot = true, skill = 0.8, aggr = 0.5)
+                }
                 val g = Game(MatchConfig(Mode.RACE, t.id, slots, seed = 50L + m, laps = 2, introSeconds = 0.0))
                 var k = 0; var leader: String? = null
                 while (g.phase != Phase.MATCH_END && k < 420 * 60) {
                     g.step()
                     for (e in g.drainEvents()) if (e is GameEvent.Shatter) {
                         crashes++
-                        val c = g.cycle(e.id)!!; val key = "${e.by?.let { if (it.startsWith("b")) "wake" else it }}@${(c.si * 2 / 20) * 20}m/${c.design.chassis}"; hits.merge(key, 1, Int::plus)
+                        val c = g.cycle(e.id)!!
+                        val key = "${e.by?.let { if (it.startsWith("b")) "wake" else it }}@${(c.si * 2 / 20) * 20}m/${c.design.chassis}"
+                        hits.merge(key, 1, Int::plus)
                     }
                     if (k % 30 == 0 && g.phase == Phase.PLAY && g.t > 8) {
                         val lead = g.cycles.maxBy { g.progress(it) }.id
@@ -61,11 +66,18 @@ class RaceDiagTest {
             val res = Cycles.ALL.associate { ch ->
                 var best = 1e9; var crashes = 0
                 for (seed in 0 until 3) {
-                    val g = Game(MatchConfig(Mode.RACE, t.id, listOf(PlayerSlot("b0", ch.id, Design.DEFAULT.with("chassis", ch.id), isBot = true, skill = 0.9, aggr = 0.5)), seed = 7L + seed, laps = 3, introSeconds = 0.0))
+                    val g = Game(MatchConfig(
+                        Mode.RACE, t.id,
+                        listOf(PlayerSlot("b0", ch.id, Design.DEFAULT.with("chassis", ch.id), isBot = true, skill = 0.9, aggr = 0.5)),
+                        seed = 7L + seed, laps = 3, introSeconds = 0.0,
+                    ))
                     var k = 0; var lapStart = 0.0; var lap = 0
                     while (g.phase != Phase.MATCH_END && k < 400 * 60) {
                         g.step()
-                        for (e in g.drainEvents()) { if (e is GameEvent.Shatter) crashes++; if (e is GameEvent.Lap) { if (e.lap >= 2) best = minOf(best, g.t - lapStart); lapStart = g.t } }
+                        for (e in g.drainEvents()) {
+                            if (e is GameEvent.Shatter) crashes++
+                            if (e is GameEvent.Lap) { if (e.lap >= 2) best = minOf(best, g.t - lapStart); lapStart = g.t }
+                        }
                         k++
                     }
                 }

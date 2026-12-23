@@ -19,6 +19,11 @@ networks and strict Wi-Fi.
 - If you're in the same place, use **LAN** instead.
 - If you run your own TURN server, add it under **Custom TURN relay** in Settings.
 
+## "Update yours to play together"
+
+You and the host have different versions. Update from the prompt on the main menu, or with **Check for
+updates now** in Settings, and join again. If the message says the host is behind, they need to do that instead.
+
 ## LAN: "Looking for games" finds nothing
 
 Some Wi-Fi networks (hotels, schools, offices, guest networks) stop phones from seeing each other.

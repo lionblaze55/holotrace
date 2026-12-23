@@ -78,6 +78,13 @@ class OnlineTest {
         host.close(); assertEquals("The host closed the room", b.next())
     }
 
+    @Test fun aKickSaysWhy() {
+        val h = Log(); val host = host(h); assertEquals("ready ABCDE", h.next())
+        val a = Log(); client("ABCDE", a); assertEquals("open", a.next()); assertEquals("p1 joined", h.next())
+        host.send("p1", msg("why")); host.kick("p1")
+        assertEquals("""{"t":"why"}""", a.next())
+    }
+
     @Test fun aWrongCodeSaysSo() {
         val c = Log(); client("WRONG", c)
         assertEquals("Room not found. Check the code.", c.next())

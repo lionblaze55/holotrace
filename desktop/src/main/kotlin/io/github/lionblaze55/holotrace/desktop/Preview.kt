@@ -54,7 +54,10 @@ fun main(args: Array<String>) {
                 "glance" -> glance(r, parts.getOrElse(1) { "8" }.toDouble(), parts.getOrElse(2) { "0.9" }.toDouble(), w, h)
                 "arena", "race", "intro" -> match(r, parts[0], parts.getOrElse(1) { "" }, parts.getOrElse(2) { "6" }.toDouble(), w, h)
                 // view:<arena>:<bearing deg>:<elevation deg>:<distance, x the arena's size>[:<seconds of play>]
-                "view" -> view(r, parts[1], parts.getOrElse(2) { "35" }.toDouble(), parts.getOrElse(3) { "35" }.toDouble(), parts.getOrElse(4) { "1.1" }.toDouble(), parts.getOrElse(5) { "6" }.toDouble(), w, h)
+                "view" -> view(
+                    r, parts[1], parts.getOrElse(2) { "35" }.toDouble(), parts.getOrElse(3) { "35" }.toDouble(),
+                    parts.getOrElse(4) { "1.1" }.toDouble(), parts.getOrElse(5) { "6" }.toDouble(), w, h,
+                )
                 // road:<track>:<block number>:<metres back>:<height> looks down the road at one of its blocks
                 "road" -> road(r, parts[1], parts.getOrElse(2) { "0" }.toInt(), parts.getOrElse(3) { "45" }.toDouble(), parts.getOrElse(4) { "6" }.toDouble(), w, h)
                 "cine" -> { cine(r, hl, parts, shot.replace(':', '_').replace('@', '_'), w, h); if (parts.size > 5) continue }
@@ -102,7 +105,10 @@ private fun view(r: Renderer, map: String, bearing: Double, elev: Double, dist: 
     r.setVenue(g)
     val a = g.arena!!; val R = a.radius * dist
     val b = Math.toRadians(bearing); val e = Math.toRadians(elev)
-    r.fixedCamera = floatArrayOf((kotlin.math.cos(b) * kotlin.math.cos(e) * R).toFloat(), (kotlin.math.sin(e) * R).toFloat(), (kotlin.math.sin(b) * kotlin.math.cos(e) * R).toFloat(), 0f, 0f, 0f)
+    r.fixedCamera = floatArrayOf(
+        (kotlin.math.cos(b) * kotlin.math.cos(e) * R).toFloat(), (kotlin.math.sin(e) * R).toFloat(),
+        (kotlin.math.sin(b) * kotlin.math.cos(e) * R).toFloat(), 0f, 0f, 0f,
+    )
     val ticks = (seconds * 60).toInt()
     for (i in 0 until ticks) {
         g.step()

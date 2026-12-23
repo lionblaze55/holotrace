@@ -40,11 +40,24 @@ import io.github.lionblaze55.holotrace.net.ClientEvents
 import io.github.lionblaze55.holotrace.net.ClientTransport
 import io.github.lionblaze55.holotrace.net.HostEvents
 import io.github.lionblaze55.holotrace.net.HostTransport
+import io.github.lionblaze55.holotrace.net.Updates
 import io.github.lionblaze55.holotrace.platform.Platform
 import io.github.lionblaze55.holotrace.platform.clockMs
 import io.github.lionblaze55.holotrace.store.SaveStore
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+
+/**
+ * What to tell a rider whose version differs from the host's, or null if they're the same. A version is null
+ * if it's from before 2.9.5, when they weren't sent. Rules and maps change between versions, and both sides
+ * work out the match from their own, so only the same version can play together.
+ */
+internal fun versionMismatch(host: String?, rider: String?): String? = when {
+    host == rider -> null
+    host == null -> "The host has an older Holotrace. They need to update to play with you."
+    rider == null || Updates.isNewer(host, rider) -> "The host has Holotrace $host. Update yours to play together."
+    else -> "The host has Holotrace $host and you have $rider. They need to update to play with you."
+}
 
 /** Who runs the match. */
 enum class Kind { OFFLINE, HOST, CLIENT }
@@ -298,30 +311,47 @@ class Session(val kind: Kind, private val platform: Platform, private val store:
                     // controls are hot: straight to the engine, no UI hop
                     MsgType.IN -> { val inp = Input(); Codec.input(o, inp); engine.remoteInput(id, inp, Codec.inputSince(o)) }
                     MsgType.PING -> host?.send(id, Codec.msg(MsgType.PONG) { it["c"] = o["c"] ?: JsonPrimitive(0) })
-                    MsgType.HELLO, MsgType.CUST -> ui { join(id, o) }
+                    MsgType.HELLO -> ui { if (sameVersion(id, o)) join(id, o) }
+                    MsgType.CUST -> ui { if (lobby.players.any { it.id == id }) join(id, o) }
                     MsgType.VOTE -> ui { o.s("v")?.let { countVote(id, it) } }
                     MsgType.TEAM -> ui { setTeam(id, (o["v"] as? JsonPrimitive)?.content?.toIntOrNull() ?: 0) }
-                    MsgType.READY -> ui { val v = (o["v"] as? JsonPrimitive)?.content == "true"; lobby = lobby.copy(players = lobby.players.map { if (it.id == id) it.copy(ready = v) else it }); broadcastLobby() }
+                    MsgType.READY -> ui {
+                        val v = (o["v"] as? JsonPrimitive)?.content == "true"
+                        lobby = lobby.copy(players = lobby.players.map { if (it.id == id) it.copy(ready = v) else it })
+                        broadcastLobby()
+                    }
                 }
             }
         })
     }
 
+    /** Checks the version in rider [id]'s hello [o]. If it isn't ours, tells them (and the host) why and disconnects them. */
+    private fun sameVersion(id: String, o: JsonObject): Boolean {
+        val why = versionMismatch(host = platform.version, rider = o.s("v")) ?: return true
+        host?.send(id, Codec.msg(MsgType.KICK) { it["why"] = JsonPrimitive(why) }); host?.kick(id)
+        note("${riderName(o)} couldn't join: they have ${o.s("v") ?: "an older version"}, you have ${platform.version}")
+        return false
+    }
+
+    private fun riderName(o: JsonObject) = (o.s("name") ?: "Rider").take(16).ifBlank { "Rider" }
+
     /** A rider said hello or changed their design. */
     private fun join(id: String, o: JsonObject) {
         val h = host ?: return
-        val name = (o.s("name") ?: "Rider").take(16).ifBlank { "Rider" }
+        val name = riderName(o)
         val existing = lobby.players.any { it.id == id }
         val team = lobby.players.firstOrNull { it.id == id }?.team ?: if (lobby.teams) lobby.smallerTeam() else 0
         val p = LobbyPlayer(id, name, Design.fromJson(o["design"]), ready = lobby.players.firstOrNull { it.id == id }?.ready ?: true, team = team)
         if (!existing && !lobby.hasRoom) {
             // a person takes a bot's seat; with no bots left the room is full
-            if (lobby.bots.isEmpty() || lobby.players.size >= lobby.maxPlayers) { h.send(id, Codec.msg(MsgType.KICK) { it["why"] = JsonPrimitive("The room is full") }); h.kick(id); return }
+            if (lobby.bots.isEmpty() || lobby.players.size >= lobby.maxPlayers) {
+                h.send(id, Codec.msg(MsgType.KICK) { it["why"] = JsonPrimitive("The room is full") }); h.kick(id); return
+            }
             lobby = lobby.copy(bots = lobby.bots.dropLast(1))
         }
         lobby = if (existing) lobby.copy(players = lobby.players.map { if (it.id == id) p else it }) else lobby.copy(players = lobby.players + p)
         if (!existing) {
-            h.send(id, Codec.msg(MsgType.WELCOME) { it["id"] = JsonPrimitive(id) })
+            h.send(id, Codec.msg(MsgType.WELCOME) { it["id"] = JsonPrimitive(id); it["v"] = JsonPrimitive(platform.version) })
             note("$name joined")
             // someone joining mid-match waits in the lobby for the next one
         }
@@ -360,7 +390,7 @@ class Session(val kind: Kind, private val platform: Platform, private val store:
             override fun onOpen() = ui {
                 status = null; connected = true
                 val m = me()
-                client?.send(Codec.msg(MsgType.HELLO) { it["name"] = JsonPrimitive(m.name); it["design"] = m.design.toJson() })
+                client?.send(Codec.msg(MsgType.HELLO) { it["v"] = JsonPrimitive(platform.version); it["name"] = JsonPrimitive(m.name); it["design"] = m.design.toJson() })
             }
             override fun onClose(reason: String) = ui { if (ended == null) { ended = reason; close() } }
             override fun onMessage(o: JsonObject) {
@@ -375,7 +405,11 @@ class Session(val kind: Kind, private val platform: Platform, private val store:
 
     private fun clientMessage(o: JsonObject) {
         when (o.s("t")) {
-            MsgType.WELCOME -> myId = o.s("id") ?: myId
+            MsgType.WELCOME -> {
+                myId = o.s("id") ?: myId
+                // hosts since 2.9.5 turn other versions away themselves; an older one lets everyone in
+                versionMismatch(host = o.s("v"), rider = platform.version)?.let { ended = it; close() }
+            }
             MsgType.LOBBY, MsgType.TO_LOBBY -> {
                 (o["lobby"] as? JsonObject)?.let { lobby = Codec.lobby(it) }
                 if (o.s("t") == MsgType.TO_LOBBY) { playing = false; results = null; engine.post { stopMatch() } }

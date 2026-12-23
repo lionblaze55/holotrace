@@ -66,7 +66,10 @@ class CameraRig {
         rollTarget = 0f
         val me = s.cycles.firstOrNull { it.id == localId }
         if (me != null) {
-            if (wasAlive && !me.alive) { deathT = 1.8f; set(deathPos, me.rx.toFloat(), me.ry.toFloat(), me.rz.toFloat()); orbit = atan2(pos[2] - deathPos[2], pos[0] - deathPos[0]) }
+            if (wasAlive && !me.alive) {
+                deathT = 1.8f; set(deathPos, me.rx.toFloat(), me.ry.toFloat(), me.rz.toFloat())
+                orbit = atan2(pos[2] - deathPos[2], pos[0] - deathPos[0])
+            }
             wasAlive = me.alive; if (me.alive) deathT = 0f
         }
         val cd = o.dist

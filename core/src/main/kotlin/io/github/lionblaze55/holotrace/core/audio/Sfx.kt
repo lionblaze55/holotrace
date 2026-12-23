@@ -54,8 +54,6 @@ class Sfx internal constructor(private val s: Synth) {
     }
     /** Going back, or closing something: the click, falling. */
     fun back() = q { s.tone(Wave.SINE, n(3), 0.07f, to = n(0), peak = 0.07f); s.noise(0.012f, 0.025f, 2400f, null, q = 1.2f) }
-    /** Something locked or not allowed: two low, muted notes. Not a buzzer. */
-    fun deny() = q { for (i in 0..1) s.tone(Wave.TRIANGLE, n(0), 0.09f, peak = 0.11f, whenS = i * 0.11f, cut = 1100f) }
     /** One hop of the map vote's tie spinner; [k] 0..1 rises as the spin slows, so it winds down in pitch. It bounces side to side. */
     fun hop(k: Float) = q {
         val f = 1150f - 480f * k
@@ -73,7 +71,12 @@ class Sfx internal constructor(private val s: Synth) {
     }
     /** GO: a wide chord that opens up, a drop underneath and a rush of air. */
     fun go() = q {
-        listOf(0, 3, 5, 8).forEachIndexed { i, d -> s.tone(Wave.SAW, n(d, -1), 0.9f, peak = 0.075f, whenS = i * 0.008f, echo = 0.25f, room = 0.4f, a = 0.01f, pan = (i - 1.5f) * 0.4f, cut = 5200f, cutTo = 700f) }
+        listOf(0, 3, 5, 8).forEachIndexed { i, d ->
+            s.tone(
+                Wave.SAW, n(d, -1), 0.9f, peak = 0.075f, whenS = i * 0.008f, echo = 0.25f, room = 0.4f, a = 0.01f, pan = (i - 1.5f) * 0.4f,
+                cut = 5200f, cutTo = 700f,
+            )
+        }
         bell(n(5, 1), 0.7f, 0.07f, echo = 0.35f, room = 0.5f)
         thump(120f, 38f, 0.5f, 0.42f)
         air(0.5f, 0.12f, 600f, 9000f, room = 0.4f)
@@ -87,7 +90,10 @@ class Sfx internal constructor(private val s: Synth) {
         val chords = listOf(listOf(0, 3, 5), listOf(2, 5, 7), listOf(4, 6, 8), listOf(5, 8, 10))
         for ((i, c) in chords.withIndex()) {
             val t = i * 0.26f; val last = i == chords.size - 1; val dur = if (last) 1.5f else 0.3f
-            for ((k, d) in c.withIndex()) s.tone(Wave.SAW, n(d), dur, peak = if (last) 0.075f else 0.06f, whenS = t, echo = 0.2f, room = 0.45f, a = 0.012f, pan = (k - 1) * 0.5f, cut = 4200f, cutTo = if (last) 900f else 1500f)
+            for ((k, d) in c.withIndex()) s.tone(
+                Wave.SAW, n(d), dur, peak = if (last) 0.075f else 0.06f, whenS = t, echo = 0.2f, room = 0.45f, a = 0.012f,
+                pan = (k - 1) * 0.5f, cut = 4200f, cutTo = if (last) 900f else 1500f,
+            )
             thump(110f, 50f, 0.2f, if (last) 0.34f else 0.2f, whenS = t)
             bell(n(c.last() + 5), if (last) 1.2f else 0.2f, 0.05f, whenS = t, echo = 0.35f, room = 0.4f, pan = side * 0.4f)
         }
@@ -189,13 +195,18 @@ class Sfx internal constructor(private val s: Synth) {
     fun shatter(near: Float) = q {
         s.noise(0.24f, 0.15f * near, 4800f, 600f, q = 0.8f, room = 0.3f)
         for (i in 0 until 8) bell(n(12 - i), 0.08f, 0.075f * near, whenS = i * 0.028f, echo = 0.25f, pan = side * 0.4f, bus = Bus.DIGI)
-        for (i in 0 until 6) bell(n(6 + rnd.nextInt(7)), 0.06f, 0.035f * near, whenS = 0.26f + i * 0.05f + rnd.nextFloat() * 0.03f, echo = 0.4f, pan = (rnd.nextFloat() - 0.5f) * 1.6f)
+        for (i in 0 until 6) bell(
+            n(6 + rnd.nextInt(7)), 0.06f, 0.035f * near, whenS = 0.26f + i * 0.05f + rnd.nextFloat() * 0.03f, echo = 0.4f,
+            pan = (rnd.nextFloat() - 0.5f) * 1.6f,
+        )
         thump(150f, 34f, 0.42f, 0.34f * near)
     }
     /** You shattered someone: a quick rising run of bells, a punch of brass and a sparkle. */
     fun kill() = q {
         listOf(0, 2, 3, 5).forEachIndexed { i, d -> bell(n(d, 1), 0.18f, 0.09f, whenS = i * 0.05f, echo = 0.35f, room = 0.3f, pan = (i - 1.5f) * 0.3f) }
-        for ((k, d) in listOf(0, 3, 5).withIndex()) s.tone(Wave.SAW, n(d), 0.35f, peak = 0.05f, whenS = 0.15f, room = 0.4f, a = 0.008f, pan = (k - 1) * 0.5f, cut = 4000f, cutTo = 1000f)
+        for ((k, d) in listOf(0, 3, 5).withIndex()) s.tone(
+            Wave.SAW, n(d), 0.35f, peak = 0.05f, whenS = 0.15f, room = 0.4f, a = 0.008f, pan = (k - 1) * 0.5f, cut = 4000f, cutTo = 1000f,
+        )
         thump(90f, 42f, 0.26f, 0.34f)
         for (i in 0 until 5) bell(n(5 + i, 1), 0.12f, 0.028f, whenS = 0.26f + i * 0.035f, echo = 0.45f, pan = side * 0.6f)
     }
@@ -215,7 +226,13 @@ class Sfx internal constructor(private val s: Synth) {
         air(1.4f, 0.09f, 300f, 7000f, room = 0.4f, a = 0.3f)
         s.tone(Wave.SAW, n(0, -2), 1.3f, to = n(0, 0), peak = 0.05f, room = 0.3f, a = 0.3f, cut = 400f, cutTo = 2600f)
         // sixteen bells over 1.2 seconds, bunching toward the end
-        for (i in 0 until 16) { val u = i / 15f; bell(n(i, 0), 0.07f, 0.02f + 0.03f * u, whenS = 1.2f * (1 - (1 - u) * (1 - u)) * 0.95f, echo = 0.3f, pan = side * 0.6f, bus = Bus.DIGI) }
+        for (i in 0 until 16) {
+            val u = i / 15f
+            bell(
+                n(i, 0), 0.07f, 0.02f + 0.03f * u, whenS = 1.2f * (1 - (1 - u) * (1 - u)) * 0.95f, echo = 0.3f, pan = side * 0.6f,
+                bus = Bus.DIGI,
+            )
+        }
         listOf(0, 3, 5, 7).forEachIndexed { i, d -> bell(n(d, 0), 1.0f, 0.07f, whenS = 1.25f, echo = 0.2f, room = 0.6f, pan = (i - 1.5f) * 0.4f) }
         thump(85f, 45f, 0.3f, 0.28f, whenS = 1.25f)
     }

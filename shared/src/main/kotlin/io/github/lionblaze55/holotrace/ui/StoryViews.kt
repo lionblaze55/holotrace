@@ -72,10 +72,16 @@ fun CastList(save: SaveData) {
             val known = met(save, c.first)
             Column(Modifier.width(260.dp).background(Holo.panel2).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (known) Portrait(c.id, 40) else Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) { Text("?", style = Holo.heading.copy(color = Holo.dim, fontSize = 20.sp)) }
+                    if (known) Portrait(c.id, 40) else Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                        Text("?", style = Holo.heading.copy(color = Holo.dim, fontSize = 20.sp))
+                    }
                     Column {
                         Text(if (known) c.name.uppercase() else "???", style = Holo.heading.copy(fontSize = 14.sp, color = if (known) rgb(Paints.rgb(c.hex)) else Holo.dim))
-                        Text(if (known) c.role + if (c.ally) " · Ally" else if (c.id == "wren" && save.cleared("race", "r8")) " · Ally" else " · Rival" else "Not met yet", style = Holo.hint)
+                        Text(
+                            if (known) c.role + if (c.ally) " · Ally"
+                                else if (c.id == "wren" && save.cleared("race", "r8")) " · Ally" else " · Rival" else "Not met yet",
+                            style = Holo.hint,
+                        )
                     }
                 }
                 if (known) Text(c.bio, style = Holo.hint)

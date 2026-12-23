@@ -50,7 +50,9 @@ fun MainMenuView(version: String, rider: String, riderColour: Color, cycle: Stri
         HoloButton("Quit", Modifier.align(Alignment.TopEnd), small = true) { onPick(MenuItem.QUIT) }
         Column(Modifier.align(Alignment.CenterStart).widthIn(300.dp, 470.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Logo()
-            HoloButton("Multiplayer", Modifier.fillMaxWidth(), primary = true, big = true, sub = "Online room codes and LAN, bots fill empty seats") { onPick(MenuItem.MULTIPLAYER) }
+            HoloButton("Multiplayer", Modifier.fillMaxWidth(), primary = true, big = true, sub = "Online room codes and LAN, bots fill empty seats") {
+                onPick(MenuItem.MULTIPLAYER)
+            }
             // each pair shares a row; IntrinsicSize keeps the two the same height when one line wraps
             Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 HoloButton("Campaign", Modifier.weight(1f).fillMaxHeight(), sub = "Arena League, Skyway Circuit") { onPick(MenuItem.CAMPAIGN) }
@@ -75,12 +77,15 @@ fun MainMenuView(version: String, rider: String, riderColour: Color, cycle: Stri
 /** HOLOTRACE in two colours over a thin rule. */
 @Composable
 fun Logo() {
-    Column(Modifier.background(Brush.horizontalGradient(listOf(Color(0xF2030814), Color(0xE6030814), Color(0x00030814)))).padding(start = 0.dp, end = 70.dp, top = 4.dp, bottom = 5.dp)) {
+    Column(Modifier.background(Brush.horizontalGradient(listOf(Color(0xF2030814), Color(0xE6030814), Color(0x00030814))))
+        .padding(start = 0.dp, end = 70.dp, top = 4.dp, bottom = 5.dp)) {
         Text(buildAnnotatedString {
             withStyle(SpanStyle(color = Color(0xFFF4F9FF))) { append("HOLO") }
             withStyle(SpanStyle(color = Holo.cyan)) { append("TRACE") }
         }, style = Holo.heading.copy(fontSize = 40.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp))
-        Box(Modifier.padding(vertical = 5.dp).width(280.dp).height(3.dp).background(Brush.horizontalGradient(0f to Color(0xFFF4F9FF), 0.3f to Color(0xFFF4F9FF), 0.42f to Holo.cyan, 1f to Color.Transparent)))
+        Box(Modifier.padding(vertical = 5.dp).width(280.dp).height(3.dp).background(
+            Brush.horizontalGradient(0f to Color(0xFFF4F9FF), 0.3f to Color(0xFFF4F9FF), 0.42f to Holo.cyan, 1f to Color.Transparent)
+        ))
         Text("GRID COMBAT RACING", style = Holo.hint.copy(letterSpacing = 6.sp, fontSize = 11.sp))
     }
 }

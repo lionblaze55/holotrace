@@ -192,7 +192,10 @@ class Arena(
  */
 fun Arena.mapShapes(k: Double, ox: Double = 0.0, oz: Double = 0.0): FloatArray {
     val out = ArrayList<Float>()
-    fun put(kind: Int, x: Double, z: Double, w: Double, h: Double) { out += kind.toFloat(); out += ((x - ox) * k + 0.5).toFloat(); out += ((z - oz) * k + 0.5).toFloat(); out += (w * k).toFloat(); out += (h * k).toFloat() }
+    fun put(kind: Int, x: Double, z: Double, w: Double, h: Double) {
+        out += kind.toFloat(); out += ((x - ox) * k + 0.5).toFloat(); out += ((z - oz) * k + 0.5).toFloat()
+        out += (w * k).toFloat(); out += (h * k).toFloat()
+    }
     for (d in decks) when (d.kind) {
         DeckKind.CIRCLE -> if (d.rIn > 0) put(7, d.x, d.z, d.r * 2, d.rIn * 2) else put(1, d.x, d.z, d.r * 2, d.r * 2)
         DeckKind.RAMP -> put(2, d.x, d.z, d.hx * 2, d.hz * 2)
@@ -294,7 +297,8 @@ object Arenas {
             decks = listOf(deckCircle(0.0, 0.0, 44.0, 5.0), deckCircle(0.0, 0.0, 18.0, 10.0),
                 up(44.0, 0.0, true, -1, 9.0, 5.0), up(-44.0, 0.0, true, 1, 9.0, 5.0), up(0.0, 44.0, false, -1, 9.0, 5.0), up(0.0, -44.0, false, 1, 9.0, 5.0),
                 // up from the lower tier onto the top, set between the ramps below
-                up(18.0, 0.0, true, -1, 5.0, 10.0, 5.0), up(-18.0, 0.0, true, 1, 5.0, 10.0, 5.0), up(0.0, 18.0, false, -1, 5.0, 10.0, 5.0), up(0.0, -18.0, false, 1, 5.0, 10.0, 5.0),
+                up(18.0, 0.0, true, -1, 5.0, 10.0, 5.0), up(-18.0, 0.0, true, 1, 5.0, 10.0, 5.0), up(0.0, 18.0, false, -1, 5.0, 10.0, 5.0),
+                up(0.0, -18.0, false, 1, 5.0, 10.0, 5.0),
                 diamond(0.0, 0.0, 16.8, 16.8, 4.4, base = 10.0),
                 diamond(64.0, 64.0, 16.8, 16.8, 5.6), diamond(-64.0, 64.0, 16.8, 16.8, 5.6), diamond(64.0, -64.0, 16.8, 16.8, 5.6), diamond(-64.0, -64.0, 16.8, 16.8, 5.6))),
         Arena("citadel", "Citadel", "A high walkway round a sunken yard full of jumps, and a tall keep in the middle reached by long ramps.", rect(96.0, 96.0), 136.0, 0xdff1ff,
@@ -315,7 +319,8 @@ object Arenas {
                 up(46.0, 0.0, true, -1, 9.0, 6.0), up(-46.0, 0.0, true, 1, 9.0, 6.0), up(0.0, 46.0, false, -1, 9.0, 6.0), up(0.0, -46.0, false, 1, 9.0, 6.0),
                 diamond(-56.0, 56.0, 16.8, 16.8, 5.6), diamond(56.0, -56.0, 16.8, 16.8, 5.6)),
             // pads on the mid tier launch you high enough to land on the spire top; two more on the floor throw you onto the mid tier
-            pads = listOf(pad(17.0, 17.0, 4.5, 6.0), pad(-17.0, 17.0, 4.5, 6.0), pad(17.0, -17.0, 4.5, 6.0), pad(-17.0, -17.0, 4.5, 6.0), pad(64.0, 50.0, 4.5), pad(-64.0, -50.0, 4.5))),
+            pads = listOf(pad(17.0, 17.0, 4.5, 6.0), pad(-17.0, 17.0, 4.5, 6.0), pad(17.0, -17.0, 4.5, 6.0), pad(-17.0, -17.0, 4.5, 6.0),
+                pad(64.0, 50.0, 4.5), pad(-64.0, -50.0, 4.5))),
         Arena("undercroft", "Undercroft", "A high square rim round a sunken bowl, crossed by a great bridge. Diamonds and ramps down in the bowl and under the bridge, long drops from above.", rect(112.0, 112.0), 158.0, 0xff7a1a,
             decks = listOf(
                 // the rim, 15 m up: four wide sides round the bowl
@@ -366,7 +371,8 @@ object Arenas {
 
         // ---- small
         Arena("fourfold", "Fourfold", "Square deck with four high blocks, each with a steep ramp from the middle, and a diamond between them.", rect(84.0, 84.0), 118.0, 0xff7a1a,
-            decks = listOf(deckBox(-36.0, -36.0, 11.0, 11.0, 8.0), deckBox(36.0, -36.0, 11.0, 11.0, 8.0), deckBox(-36.0, 36.0, 11.0, 11.0, 8.0), deckBox(36.0, 36.0, 11.0, 11.0, 8.0),
+            decks = listOf(deckBox(-36.0, -36.0, 11.0, 11.0, 8.0), deckBox(36.0, -36.0, 11.0, 11.0, 8.0),
+                deckBox(-36.0, 36.0, 11.0, 11.0, 8.0), deckBox(36.0, 36.0, 11.0, 11.0, 8.0),
                 // one ramp up onto each block, from the side facing the middle
                 up(-36.0, -25.0, false, -1, 7.0, 8.0), up(36.0, 25.0, false, 1, 7.0, 8.0), up(-25.0, 36.0, true, -1, 7.0, 8.0), up(25.0, -36.0, true, 1, 7.0, 8.0),
                 diamond(0.0, 0.0, 12.0, 12.0, 4.0))),

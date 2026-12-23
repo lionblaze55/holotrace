@@ -22,7 +22,6 @@ package io.github.lionblaze55.holotrace.core.net
 
 import io.github.lionblaze55.holotrace.core.data.Arenas
 import io.github.lionblaze55.holotrace.core.data.Design
-import io.github.lionblaze55.holotrace.core.sim.Cycle
 import io.github.lionblaze55.holotrace.core.sim.Game
 import io.github.lionblaze55.holotrace.core.sim.GameEvent
 import io.github.lionblaze55.holotrace.core.sim.Input
@@ -36,9 +35,7 @@ import io.github.lionblaze55.holotrace.core.sim.pointInPoly
 import io.github.lionblaze55.holotrace.core.sim.segHit
 import io.github.lionblaze55.holotrace.core.util.wrapAng
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.PI
@@ -197,7 +194,12 @@ class NetSimTest {
         val chassis = listOf("dart", "glaive", "trike", "skiff")
         val humans = listOf("h") + (1..riders).map { "p$it" }
         val slots = humans.mapIndexed { i, id -> PlayerSlot(id, id.uppercase(), Design.DEFAULT.with("chassis", chassis[i % 4]), team = if (teams) 1 + i % 2 else 0) } +
-            (0 until bots).map { PlayerSlot("b$it", "Bot$it", Design.DEFAULT.with("chassis", chassis[(it + 3) % 4]), isBot = true, skill = 0.7, team = if (teams) 2 - it % 2 else 0) }
+            (0 until bots).map {
+                PlayerSlot(
+                    "b$it", "Bot$it", Design.DEFAULT.with("chassis", chassis[(it + 3) % 4]), isBot = true, skill = 0.7,
+                    team = if (teams) 2 - it % 2 else 0,
+                )
+            }
         val cfg = MatchConfig(mode, map, slots, seed = seed.toLong(), laps = 2, target = 2, dm = dm, teams = teams, introSeconds = 0.0)
         val g = Game(cfg)
         val sent = HashMap<String, Int>()
@@ -244,7 +246,9 @@ class NetSimTest {
                 }
                 if (System.getProperty("holotrace.netdebug") != null && e.id.startsWith("p")) {
                     val hcx = g.cycle(e.id)!!; val cw = remotes.first { it.id == e.id }.world.get(e.id)!!
-                    println("CRASH ${e.id} by ${e.by} t=%.1f host si=${hcx.si} v=%.1f y=%.2f air=${hcx.air} | client sees x,z off by %.1f air=${cw.air}".format(t, hcx.v, hcx.y - hcx.groundY, hypot(cw.rx - e.x, cw.rz - e.z)))
+                    println("CRASH ${e.id} by ${e.by} t=%.1f host si=${hcx.si} v=%.1f y=%.2f air=${hcx.air} | client sees x,z off by %.1f air=${cw.air}".format(
+                        t, hcx.v, hcx.y - hcx.groundY, hypot(cw.rx - e.x, cw.rz - e.z),
+                    ))
                 }
             }
             if (g.tick % 3 == 0) {
@@ -256,7 +260,11 @@ class NetSimTest {
             // riders: snapshots in, a prediction tick with their controls, controls out
             for (r in remotes) {
                 val w = r.world
-                for (m in r.down.receive(t)) w.applySnapshot(json.parseToJsonElement(m).jsonObject, t).forEach { e -> r.events += e; if (e is GameEvent.Respawn) r.respawned[e.id] = t; if (e is GameEvent.Round) { r.prevOther.clear(); r.prevOwn = null } }
+                for (m in r.down.receive(t)) w.applySnapshot(json.parseToJsonElement(m).jsonObject, t).forEach { e ->
+                    r.events += e
+                    if (e is GameEvent.Respawn) r.respawned[e.id] = t
+                    if (e is GameEvent.Round) { r.prevOther.clear(); r.prevOwn = null }
+                }
                 w.alpha = 1.0
                 w.prepareRender(t)
                 val me = w.get(r.id)!!
@@ -276,8 +284,12 @@ class NetSimTest {
                         if (pv != null && hypot(me.rx - pv[0], me.rz - pv[1]) > me.v * dt + 2.5) {
                             r.ownJumps++
                             if (System.getProperty("holotrace.netdebug") != null && r.ownJumps < 12) {
-                                val recent = r.events.takeLast(30).filter { e -> (e is GameEvent.Shatter && e.id == r.id) || (e is GameEvent.Respawn && e.id == r.id) || (e is GameEvent.Glance && e.id == r.id) }
-                                println("OWNSNAP ${r.id} t=%.2f d=%.1f v=%.1f err=%.1f recent=${recent.map { it::class.simpleName + "@" }}".format(t, hypot(me.rx - pv[0], me.rz - pv[1]), me.v, hypot(me.rx - host.x, me.rz - host.z)))
+                                val recent = r.events.takeLast(30).filter { e ->
+                                    (e is GameEvent.Shatter && e.id == r.id) || (e is GameEvent.Respawn && e.id == r.id) || (e is GameEvent.Glance && e.id == r.id)
+                                }
+                                println("OWNSNAP ${r.id} t=%.2f d=%.1f v=%.1f err=%.1f recent=${recent.map { it::class.simpleName + "@" }}".format(
+                                    t, hypot(me.rx - pv[0], me.rz - pv[1]), me.v, hypot(me.rx - host.x, me.rz - host.z),
+                                ))
                             }
                         }
                         r.prevOwn = doubleArrayOf(me.rx, me.rz)
@@ -296,7 +308,9 @@ class NetSimTest {
                             r.otherJumps++
                             if (System.getProperty("holotrace.netdebug") != null && r.otherJumps < 25) {
                                 val recent = r.events.takeLast(40).filter { e -> (e is GameEvent.Shatter && e.id == c.id) || (e is GameEvent.Respawn && e.id == c.id) }
-                                println("JUMP ${r.id} sees ${c.id} t=%.2f d=%.1f v=%.1f host alive=${g.cycle(c.id)!!.alive} recent=$recent".format(t, hypot(c.rx - pv[0], c.rz - pv[1]), c.v))
+                                println("JUMP ${r.id} sees ${c.id} t=%.2f d=%.1f v=%.1f host alive=${g.cycle(c.id)!!.alive} recent=$recent".format(
+                                    t, hypot(c.rx - pv[0], c.rz - pv[1]), c.v,
+                                ))
                             }
                         }
                         r.prevOther[c.id] = doubleArrayOf(c.rx, c.rz)
@@ -329,7 +343,13 @@ class NetSimTest {
         rep.kbps = remotes.sumOf { it.down.bytes } / remotes.size / g.t / 1000 * 8
         val upKbps = remotes.sumOf { it.up.bytes } / remotes.size / g.t / 1000 * 8
         // every shatter, lap and finish the host had must have reached each rider
-        fun key(e: GameEvent) = when (e) { is GameEvent.Shatter -> "sh:${e.id}"; is GameEvent.Lap -> "lap:${e.id}:${e.lap}"; is GameEvent.Finish -> "fin:${e.id}"; is GameEvent.RoundEnd -> "re:${e.winnerId}"; is GameEvent.MatchEnd -> "end"; else -> null }
+        fun key(e: GameEvent) = when (e) {
+            is GameEvent.Shatter -> "sh:${e.id}"
+            is GameEvent.Lap -> "lap:${e.id}:${e.lap}"
+            is GameEvent.Finish -> "fin:${e.id}"
+            is GameEvent.RoundEnd -> "re:${e.winnerId}"
+            is GameEvent.MatchEnd -> "end"; else -> null
+        }
         val want = hostEvents.mapNotNull { key(it) }.groupingBy { it }.eachCount()
         for (r in remotes) {
             val got = r.events.mapNotNull { key(it) }.groupingBy { it }.eachCount()
@@ -340,7 +360,8 @@ class NetSimTest {
         }
         val shownMs = remotes.flatMap { it.delays }.average() * 1000
         rep.lines.add(0, "%-22s %-8s own p95 %5.2f m, snaps %4.1f/min | others p95 %5.2f m, jumps %4.1f/min, shown %3.0f ms behind | crashes/min remote %4.2f host %4.2f unseen %4.2f | snaps %d | down %4.0f kbit/s up %3.0f | events %s results %s".format(
-            rep.mode, p.name, rep.ownP95, rep.ownSnapsPerMin, rep.otherP95, rep.otherJumpsPerMin, shownMs, rep.remoteCrashesPerMin, rep.hostCrashesPerMin, rep.unseenPerMin, remotes.sumOf { it.driver.snaps }, rep.kbps, upKbps,
+            rep.mode, p.name, rep.ownP95, rep.ownSnapsPerMin, rep.otherP95, rep.otherJumpsPerMin, shownMs, rep.remoteCrashesPerMin,
+            rep.hostCrashesPerMin, rep.unseenPerMin, remotes.sumOf { it.driver.snaps }, rep.kbps, upKbps,
             if (rep.eventsOk) "ok" else "BAD", if (rep.resultsOk) "ok" else "BAD"))
         return rep
     }
@@ -354,8 +375,16 @@ class NetSimTest {
     /** -Pholotrace.net=1 for everything, =arena or =race for one mode, or a map name for that map on LAN. */
     @Test fun everyConnectionAndMode() {
         val only = System.getProperty("holotrace.net") ?: return
-        if (only == "dm") { for (p in profiles.drop(if (System.getProperty("holotrace.netbad") != null) 3 else 0)) play(Mode.ARENA, "basin", p, 300.0, dm = true).lines.forEach(::println); return }
-        val list = when (only) { "1" -> matches; "arena" -> matches.filter { it.first == Mode.ARENA }; "race" -> matches.filter { it.first == Mode.RACE }; else -> matches.filter { it.second == only } }
+        if (only == "dm") {
+            for (p in profiles.drop(if (System.getProperty("holotrace.netbad") != null) 3 else 0)) play(Mode.ARENA, "basin", p, 300.0, dm = true).lines.forEach(::println)
+            return
+        }
+        val list = when (only) {
+            "1" -> matches
+            "arena" -> matches.filter { it.first == Mode.ARENA }
+            "race" -> matches.filter { it.first == Mode.RACE }
+            else -> matches.filter { it.second == only }
+        }
         val profs = if (only == "1" || only == "arena" || only == "race") profiles else profiles.take(1)
         for ((m, map) in list) for (p in profs) play(m, map, p, 300.0).lines.forEach(::println)
         if (only == "1" || only == "arena") {

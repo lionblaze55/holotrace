@@ -168,7 +168,8 @@ object Tracks {
             listOf(TrackPad(c.at("r1", -225.0), 0.0, "boost"), TrackPad(c.at("r2", -40.0), 0.0, "boost")),
             w(c.at("r1", -30.0) to 1.0, c.at("r1") to 0.68, c.at("back") to 0.68, c.at("back", 40.0) to 1.0),
             tunnels = listOf(TrackTunnel(c.at("r3", -230.0), 80.0)),
-            blocks = chicane(c.at("r2", -170.0), n = 2, gapM = 44.0, tall = true) + chicane(c.at("r3", -130.0), n = 3, first = -1) + chicane(c.at("r4", -170.0), n = 2, gapM = 44.0, tall = true, first = -1))
+            blocks = chicane(c.at("r2", -170.0), n = 2, gapM = 44.0, tall = true) + chicane(c.at("r3", -130.0), n = 3, first = -1) +
+                chicane(c.at("r4", -170.0), n = 2, gapM = 44.0, tall = true, first = -1))
     }
 
     /** Three fast lobes, each cut by a hairpin the other way. */

@@ -22,7 +22,13 @@ class GlanceTest {
      * Returns the cycle [after] ticks after it bounced (or after 3 s if it never did).
      */
     private fun ride(frac: Double, deg: Double, start: Double = 6.0, after: Int = 60): Cycle {
-        val g = Game(MatchConfig(Mode.ARENA, "basin", listOf(PlayerSlot("r", "Rider", Design.DEFAULT), PlayerSlot("w", "Wall", Design.DEFAULT), PlayerSlot("o", "Other", Design.DEFAULT)), seed = 1, target = 3, introSeconds = 0.0))
+        val g = Game(MatchConfig(
+            Mode.ARENA, "basin",
+            listOf(
+                PlayerSlot("r", "Rider", Design.DEFAULT), PlayerSlot("w", "Wall", Design.DEFAULT), PlayerSlot("o", "Other", Design.DEFAULT),
+            ),
+            seed = 1, target = 3, introSeconds = 0.0,
+        ))
         var i = 0
         while (g.phase != Phase.PLAY && i++ < 600) g.step()
         // a third rider keeps the round going, parked out of the way
@@ -95,7 +101,14 @@ class GlanceTest {
         repeat(150) { run ->
             // every chassis, light to heavy, since armor changes how steep a glance can be
             val chassis = listOf("skiff", "dart", "glaive", "trike")[run % 4]
-            val g = Game(MatchConfig(Mode.ARENA, "basin", listOf(PlayerSlot("r", "Rider", Design.DEFAULT.with("chassis", chassis)), PlayerSlot("w", "Wall", Design.DEFAULT), PlayerSlot("o", "Other", Design.DEFAULT)), seed = run.toLong(), target = 3, introSeconds = 0.0))
+            val g = Game(MatchConfig(
+                Mode.ARENA, "basin",
+                listOf(
+                    PlayerSlot("r", "Rider", Design.DEFAULT.with("chassis", chassis)), PlayerSlot("w", "Wall", Design.DEFAULT),
+                    PlayerSlot("o", "Other", Design.DEFAULT),
+                ),
+                seed = run.toLong(), target = 3, introSeconds = 0.0,
+            ))
             var i = 0
             while (g.phase != Phase.PLAY && i++ < 600) g.step()
             g.cycle("o")!!.let { it.x = 0.0; it.z = -150.0; it.lpx = it.x; it.lpz = it.z }
@@ -121,7 +134,10 @@ class GlanceTest {
                 if (r.alive) assertTrue("run $run: rider got through the wall at (${r.x}, ${r.z})", r.x < 0.0 && r.z > 0.0)
                 if (!r.alive || r.x < -60 || r.z > 60) break
             }
-            for (a in r.segs) for (b in wall) assertTrue("run $run: the rider's wake crossed the wall", segHit(a.ax, a.az, a.bx, a.bz, b.ax, b.az, b.bx, b.bz) < 0 || abs(a.bx) < 1e-6 || abs(a.bz) < 1e-6)
+            for (a in r.segs) for (b in wall) assertTrue(
+                "run $run: the rider's wake crossed the wall",
+                segHit(a.ax, a.az, a.bx, a.bz, b.ax, b.az, b.bx, b.bz) < 0 || abs(a.bx) < 1e-6 || abs(a.bz) < 1e-6,
+            )
         }
         println("corner runs: $glances glances")
         assertTrue("the test should actually glance", glances > 15)
@@ -138,12 +154,21 @@ class GlanceTest {
 
     /** Two cycles ([ca] at [va] m/s and [cb] at [vb]) meet head-on; returns who's left alive. */
     private fun ram(ca: String, va: Double, cb: String, vb: Double): Pair<Boolean, Boolean> {
-        val g = Game(MatchConfig(Mode.ARENA, "basin", listOf(PlayerSlot("a", "A", Design.DEFAULT.with("chassis", ca)), PlayerSlot("b", "B", Design.DEFAULT.with("chassis", cb)), PlayerSlot("o", "O", Design.DEFAULT)), seed = 2, target = 3, introSeconds = 0.0))
+        val g = Game(MatchConfig(
+            Mode.ARENA, "basin",
+            listOf(
+                PlayerSlot("a", "A", Design.DEFAULT.with("chassis", ca)), PlayerSlot("b", "B", Design.DEFAULT.with("chassis", cb)),
+                PlayerSlot("o", "O", Design.DEFAULT),
+            ),
+            seed = 2, target = 3, introSeconds = 0.0,
+        ))
         var i = 0
         while (g.phase != Phase.PLAY && i++ < 600) g.step()
         g.cycle("o")!!.let { it.x = 0.0; it.z = -150.0; it.lpx = it.x; it.lpz = it.z }
         val a = g.cycle("a")!!; val b = g.cycle("b")!!
-        for ((c, x, h) in listOf(Triple(a, -6.0, 0.0), Triple(b, 6.0, Math.PI))) { c.x = x; c.z = 0.0; c.h = h; c.px = x; c.pz = 0.0; c.lpx = x; c.lpz = 0.0; c.invulnT = 0.0; c.emitting = false }
+        for ((c, x, h) in listOf(Triple(a, -6.0, 0.0), Triple(b, 6.0, Math.PI))) {
+            c.x = x; c.z = 0.0; c.h = h; c.px = x; c.pz = 0.0; c.lpx = x; c.lpz = 0.0; c.invulnT = 0.0; c.emitting = false
+        }
         repeat(20) { a.v = if (a.alive) va else 0.0; b.v = if (b.alive) vb else 0.0; g.step() }
         return a.alive to b.alive
     }

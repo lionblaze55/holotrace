@@ -11,9 +11,6 @@ import kotlin.math.tan
 
 /** Matrix helpers. Functions write into their first argument and return it, so no garbage is made per frame. */
 object Mat4 {
-    /** A new identity matrix. */
-    fun identity(): FloatArray = FloatArray(16).also { setIdentity(it) }
-
     /** Sets [m] to the identity. */
     fun setIdentity(m: FloatArray): FloatArray { m.fill(0f); m[0] = 1f; m[5] = 1f; m[10] = 1f; m[15] = 1f; return m }
 

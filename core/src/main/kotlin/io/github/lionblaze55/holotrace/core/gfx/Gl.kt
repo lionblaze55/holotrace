@@ -117,7 +117,6 @@ interface Gl {
         const val UNSIGNED_INT = 0x1405
         const val FLOAT = 0x1406
         const val RED = 0x1903
-        const val RGB = 0x1907
         const val RGBA = 0x1908
         const val R8 = 0x8229
         const val RGBA8 = 0x8058

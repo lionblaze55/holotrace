@@ -22,7 +22,13 @@ class ProtocolTest {
     private fun roundTrip(o: JsonObject): JsonObject = Json.parseToJsonElement(o.toString()) as JsonObject
 
     @Test fun lobbyRoundTripsExactly() {
-        val l = Setup.withBots(Lobby(teams = true, players = listOf(LobbyPlayer("h", "Host", Design.DEFAULT.with("trail", "flare"), host = true, team = 1), LobbyPlayer("p1", "Guest", Design.DEFAULT, team = 2))), 3, Random(1))
+        val l = Setup.withBots(Lobby(
+            teams = true,
+            players = listOf(
+                LobbyPlayer("h", "Host", Design.DEFAULT.with("trail", "flare"), host = true, team = 1),
+                LobbyPlayer("p1", "Guest", Design.DEFAULT, team = 2),
+            ),
+        ), 3, Random(1))
         val back = Codec.lobby(roundTrip(Codec.lobby(l)))
         assertEquals(l, back)
         // encoding the decoded lobby gives the same text: nothing for a rider to "correct" and send back

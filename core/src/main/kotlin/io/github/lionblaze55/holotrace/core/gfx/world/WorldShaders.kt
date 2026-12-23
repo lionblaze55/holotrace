@@ -60,7 +60,10 @@ float ln(float u, float w) { float fw = fwidth(u) * w; float f = fract(u); retur
 void main() {
   vec2 p = vW.xz; float dist = length(vW - uCam); float r = length(p);
   float fine = 0.0, major = 0.0;
-  for (int i = 0; i < 3; i++) { float a = float(i) * 2.0944 + 0.5236; float u = dot(p, vec2(cos(a), sin(a))); fine = max(fine, ln(u / 7.0, 1.2)); major = max(major, ln(u / 28.0, 2.2)); }
+  for (int i = 0; i < 3; i++) {
+    float a = float(i) * 2.0944 + 0.5236; float u = dot(p, vec2(cos(a), sin(a)));
+    fine = max(fine, ln(u / 7.0, 1.2)); major = max(major, ln(u / 28.0, 2.2));
+  }
   float fadeF = 1.0 - smoothstep(50.0, 190.0, dist), fadeM = 1.0 - smoothstep(160.0, 420.0, dist);
   float pulse = smoothstep(0.92, 1.0, fract(r / 90.0 - uTime * 0.11));
   float rings = ln(r / (uR * 0.25), 2.0) * step(r, uR * 1.01) + (1.0 - smoothstep(0.0, fwidth(r) * 2.0, abs(r - 9.0))) + (1.0 - smoothstep(0.0, fwidth(r) * 2.0, abs(r - 5.0)));
@@ -136,7 +139,8 @@ void main() { float x = vUv.x, d = vUv.y; float dist = length(vW - uCam);
   float near = 1.0 - smoothstep(50.0, 170.0, dist);
   float u1 = fract((vW.x + vW.z) / 9.0), u2 = fract((vW.x - vW.z) / 9.0); float wl = fwidth((vW.x + vW.z) / 9.0) * 1.2;
   c += uTint * 0.09 * max(1.0 - smoothstep(0.0, wl, min(u1, 1.0 - u1)), 1.0 - smoothstep(0.0, wl, min(u2, 1.0 - u2))) * near;
-  c += vec3(0.9, 0.97, 1.0) * (smoothstep(0.035, 0.0, x) + smoothstep(0.965, 1.0, x)) * 0.75 + uTint * (smoothstep(0.07, 0.035, x) * step(0.035, x) + smoothstep(0.93, 0.965, x) * step(x, 0.965)) * 0.5;
+  c += vec3(0.9, 0.97, 1.0) * (smoothstep(0.035, 0.0, x) + smoothstep(0.965, 1.0, x)) * 0.75
+    + uTint * (smoothstep(0.07, 0.035, x) * step(0.035, x) + smoothstep(0.93, 0.965, x) * step(x, 0.965)) * 0.5;
   float lane = min(abs(x - 0.3333), abs(x - 0.6667)); c += uTint * 0.3 * (1.0 - smoothstep(0.004, 0.008, lane)) * step(0.5, fract(d * 0.08));
   c += uTint * 0.16 * (1.0 - smoothstep(0.003, 0.006, abs(x - 0.5)));
   float chev = fract(d * 0.05 - abs(x - 0.5) * 0.9 + uTime * 0.4); c += uTint * 0.05 * smoothstep(0.85, 1.0, chev);
@@ -222,7 +226,11 @@ void main() { fragColor = vec4(skyColour(normalize(vDir)), 1.0); }"""
 layout(location = 0) in vec2 aPos;
 uniform mat4 uInvViewProj;
 out vec3 vDir;
-void main() { vec4 a = uInvViewProj * vec4(aPos, -1.0, 1.0); vec4 b = uInvViewProj * vec4(aPos, 1.0, 1.0); vDir = b.xyz / b.w - a.xyz / a.w; gl_Position = vec4(aPos, 1.0, 1.0); }"""
+void main() {
+  vec4 a = uInvViewProj * vec4(aPos, -1.0, 1.0); vec4 b = uInvViewProj * vec4(aPos, 1.0, 1.0);
+  vDir = b.xyz / b.w - a.xyz / a.w;
+  gl_Position = vec4(aPos, 1.0, 1.0);
+}"""
     const val SKY_FS = """
 in vec3 vDir;
 uniform samplerCube uSky;

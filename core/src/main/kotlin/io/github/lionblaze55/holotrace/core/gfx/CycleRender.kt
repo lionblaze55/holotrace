@@ -23,7 +23,9 @@ import kotlin.math.sqrt
 
 /** One part of a model (body, upper body or head) on the GPU. */
 class PartGpu(gl: Gl, m: ModelMesh) {
-    private fun up(gl: Gl, d: MeshData?) = d?.let { GpuMesh(gl, listOf(Attr.POS to 3, Attr.NRM to 3, Attr.COL to 1), GpuMesh.interleave(it.pos to 3, it.nrm to 3, it.slot to 1), null) }
+    private fun up(gl: Gl, d: MeshData?) = d?.let {
+        GpuMesh(gl, listOf(Attr.POS to 3, Attr.NRM to 3, Attr.COL to 1), GpuMesh.interleave(it.pos to 3, it.nrm to 3, it.slot to 1), null)
+    }
     val lit = up(gl, m.lit)
     val unlit = up(gl, m.unlit)
     val holo = up(gl, m.holo)
@@ -176,7 +178,10 @@ class CycleKit(private val gl: Gl) {
      * Draws a posed cycle. [pal] is its palette; [ghost] draws it see-through (phasing or just
      * respawned) at [ghostAlpha]; [ink] adds the outline (close cycles only).
      */
-    fun drawCycle(f: FrameCtx, sc: StateCache, g: CycleGpu, pose: CyclePose, pal: FloatArray, pass: CyclePass, ghost: Boolean, ghostAlpha: Float, ink: Boolean, mirror: Boolean = false) {
+    fun drawCycle(
+        f: FrameCtx, sc: StateCache, g: CycleGpu, pose: CyclePose, pal: FloatArray, pass: CyclePass, ghost: Boolean, ghostAlpha: Float,
+        ink: Boolean, mirror: Boolean = false,
+    ) {
         val vp = if (mirror) f.mirrorViewProj else f.viewProj
         fun part(p: Program, mesh: GpuMesh?, m: FloatArray, alpha: Float) {
             if (mesh == null) return
@@ -200,7 +205,9 @@ class CycleKit(private val gl: Gl) {
                 sc.apply(State.ALPHA, mirror)
                 if (ghost) {
                     begin(lit); part(lit, g.body.lit, pose.lean, ghostAlpha); part(lit, g.upper.lit, pose.upper, ghostAlpha); part(lit, g.head.lit, pose.head, ghostAlpha)
-                    begin(unlit); part(unlit, g.body.unlit, pose.lean, ghostAlpha + 0.15f); part(unlit, g.upper.unlit, pose.upper, ghostAlpha + 0.15f); part(unlit, g.head.unlit, pose.head, ghostAlpha + 0.15f)
+                    begin(unlit); part(unlit, g.body.unlit, pose.lean, ghostAlpha + 0.15f)
+                    part(unlit, g.upper.unlit, pose.upper, ghostAlpha + 0.15f)
+                    part(unlit, g.head.unlit, pose.head, ghostAlpha + 0.15f)
                 }
                 // the energy lining the wheels, added on top so it glows
                 sc.apply(State.ADD, mirror); begin(unlit)
@@ -216,7 +223,10 @@ class CycleKit(private val gl: Gl) {
         fun icoLines(r: Float): FloatArray {
             val t = ((1 + sqrt(5.0)) / 2).toFloat()
             val v = floatArrayOf(-1f, t, 0f, 1f, t, 0f, -1f, -t, 0f, 1f, -t, 0f, 0f, -1f, t, 0f, 1f, t, 0f, -1f, -t, 0f, 1f, -t, t, 0f, -1f, t, 0f, 1f, -t, 0f, -1f, -t, 0f, 1f)
-            val idx = intArrayOf(0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8, 3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1)
+            val idx = intArrayOf(
+                0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8, 3, 9, 4, 3, 4, 2, 3, 2, 6,
+                3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1,
+            )
             fun p(i: Int) = floatArrayOf(v[i * 3], v[i * 3 + 1], v[i * 3 + 2])
             fun norm(a: FloatArray): FloatArray { val l = sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]); return floatArrayOf(a[0] / l * r, a[1] / l * r, a[2] / l * r) }
             fun mid(a: FloatArray, b: FloatArray) = norm(floatArrayOf((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2))
@@ -225,7 +235,9 @@ class CycleKit(private val gl: Gl) {
             for (f in 0 until 20) {
                 val a = norm(p(idx[f * 3])); val b = norm(p(idx[f * 3 + 1])); val c = norm(p(idx[f * 3 + 2]))
                 val ab = mid(a, b); val bc = mid(b, c); val ca = mid(c, a)
-                for (tri in arrayOf(arrayOf(a, ab, ca), arrayOf(ab, b, bc), arrayOf(ca, bc, c), arrayOf(ab, bc, ca))) { line(tri[0], tri[1]); line(tri[1], tri[2]); line(tri[2], tri[0]) }
+                for (tri in arrayOf(arrayOf(a, ab, ca), arrayOf(ab, b, bc), arrayOf(ca, bc, c), arrayOf(ab, bc, ca))) {
+                    line(tri[0], tri[1]); line(tri[1], tri[2]); line(tri[2], tri[0])
+                }
             }
             return out.toFloatArray()
         }

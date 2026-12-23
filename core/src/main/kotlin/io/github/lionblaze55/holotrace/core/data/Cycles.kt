@@ -49,7 +49,11 @@ object Cycles {
         Chassis("dart", "Dart", 2, "The all-rounder: even in everything.", 5, 5, 5, 5, 5, 5, half = 1.9),
         Chassis("skiff", "Razor", 2, "Featherweight. Quick off the line and turns inside anything, but slowest flat out and folds in a ram.", 3, 7, 7, 3, 5, 5, half = 1.54),
         Chassis("glaive", "Glaive", 2, "Long blade frame: the fastest flat out, with a huge capacitor, but slow to get there and slow to recharge.", 7, 3, 5, 5, 7, 3, half = 2.24),
-        Chassis("trike", "Bastion", 3, "Two wheels up front and heavy plating. Shrugs off walls it would kill others on and recharges fast, but turns wide.", 5, 5, 3, 7, 3, 7, half = 2.0),
+        Chassis(
+            "trike", "Bastion", 3,
+            "Two wheels up front and heavy plating. Shrugs off walls it would kill others on and recharges fast, but turns wide.", 5, 5, 3,
+            7, 3, 7, half = 2.0,
+        ),
     )
 
     /** The chassis with [id], or the Dart. */

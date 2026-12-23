@@ -36,7 +36,10 @@ object Holo {
 @Composable
 fun HoloTheme(content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = darkColorScheme(primary = Holo.cyan, secondary = Holo.orange, background = Holo.bg, surface = Holo.panel, onPrimary = Color(0xFF04101C), onSurface = Holo.text, onBackground = Holo.text),
+        colorScheme = darkColorScheme(
+            primary = Holo.cyan, secondary = Holo.orange, background = Holo.bg, surface = Holo.panel, onPrimary = Color(0xFF04101C),
+            onSurface = Holo.text, onBackground = Holo.text,
+        ),
         content = content,
     )
 }

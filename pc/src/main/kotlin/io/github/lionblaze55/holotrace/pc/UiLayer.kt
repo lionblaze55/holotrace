@@ -94,7 +94,9 @@ class UiLayer(platform: PcPlatform, content: @Composable () -> Unit) {
         pointer(if (down) PointerEventType.Press else PointerEventType.Release, PointerButton.Primary)
     }
 
-    fun scrolled(x: Double, y: Double) = scene.sendPointerEvent(PointerEventType.Scroll, at, Offset(-x.toFloat(), -y.toFloat()), buttons = PointerButtons(isPrimaryPressed = pressed))
+    fun scrolled(x: Double, y: Double) = scene.sendPointerEvent(
+        PointerEventType.Scroll, at, Offset(-x.toFloat(), -y.toFloat()), buttons = PointerButtons(isPrimaryPressed = pressed),
+    )
 
     private fun pointer(type: PointerEventType, button: PointerButton? = null) =
         scene.sendPointerEvent(type, at, buttons = PointerButtons(isPrimaryPressed = pressed), button = button)

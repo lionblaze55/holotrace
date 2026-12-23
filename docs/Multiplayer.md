@@ -3,6 +3,9 @@
 Up to eight riders per room, people and bots together. One phone hosts: it runs the match and
 sends everyone else what's happening about 20 times a second.
 
+Everyone needs the same version of Holotrace. If yours is different, you're told who has to update when
+you try to join.
+
 ## Online, with a room code
 
 1. One person taps **Multiplayer › Host a room**. A five-letter code appears at the top of the lobby.

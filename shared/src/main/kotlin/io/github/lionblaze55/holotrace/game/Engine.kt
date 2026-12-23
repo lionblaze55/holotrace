@@ -286,7 +286,9 @@ class Engine(private val platform: Platform, private val audio: Sound, private v
     private var flash: Triple<Int, Float, Long>? = null
     private var seq = 0L
     private fun ms() = clockMs()
-    private fun centreMsg(big: String, small: String? = null, seconds: Double = 1.2) { centre = if (big.isEmpty() && small == null) null else Center(++seq, big, small, ms() + (seconds * 1000).toLong()) }
+    private fun centreMsg(big: String, small: String? = null, seconds: Double = 1.2) {
+        centre = if (big.isEmpty() && small == null) null else Center(++seq, big, small, ms() + (seconds * 1000).toLong())
+    }
     private fun feedLine(text: String, bold: String?, color: Int) { feed += FeedLine(++seq, text, bold, color); if (feed.size > 4) feed.removeAt(0) }
     private fun col(c: Cycle?) = if (c == null) 0xffffffff.toInt() else (0xff000000.toInt() or Paints.rgb(c.design.trail))
 
@@ -303,7 +305,8 @@ class Engine(private val platform: Platform, private val audio: Sound, private v
             GameEvent.Go -> { centreMsg("GO", seconds = 0.8); sy.go(); audio.synth.drop(); haptics.buzz(30) }
             is GameEvent.TimeLeft -> { centreMsg("${e.secondsLeft}s", "TIME LEFT", 1.4); sy.beep(false) }
             is GameEvent.Respawn -> if (e.id == lid) { centreMsg(""); sy.respawn() }
-            is GameEvent.Round -> if (dm) centreMsg("DEATHMATCH", "Most shatters wins", 1.8) else if (!s.race) centreMsg("ROUND ${e.r}", if ((local?.champ) != null) "Championship" else null, 1.4)
+            is GameEvent.Round -> if (dm) centreMsg("DEATHMATCH", "Most shatters wins", 1.8)
+                else if (!s.race) centreMsg("ROUND ${e.r}", if ((local?.champ) != null) "Championship" else null, 1.4)
             is GameEvent.Shatter -> {
                 val c = cyc(e.id); val nm = c?.name ?: "?"
                 when (e.by) {
@@ -321,7 +324,13 @@ class Engine(private val platform: Platform, private val audio: Sound, private v
                     centreMsg(nm, "YOU SHATTERED", 1.2); haptics.buzz(40); sy.kill(); flash = Triple(col(c), 0.25f, ms()); slowT = 0.22
                 } else if (near(e.x, e.z) > 0.7f) renderer?.shake(0.5f)
             }
-            is GameEvent.RoundEnd -> { if (e.winnerId == null) centreMsg("DRAW", seconds = 2.6) else if (e.winnerId == lid) { centreMsg("ROUND WON", seconds = 2.6); sy.win() } else centreMsg(e.winnerName ?: "", "ROUND TO", 2.6) }
+            is GameEvent.RoundEnd -> {
+                when (e.winnerId) {
+                    null -> centreMsg("DRAW", seconds = 2.6)
+                    lid -> { centreMsg("ROUND WON", seconds = 2.6); sy.win() }
+                    else -> centreMsg(e.winnerName ?: "", "ROUND TO", 2.6)
+                }
+            }
             is GameEvent.Jump -> if (e.id == lid) sy.jump()
             is GameEvent.Snap -> if (e.id == lid) sy.snap()
             is GameEvent.Land -> if (e.id == lid) sy.land()
@@ -332,13 +341,19 @@ class Engine(private val platform: Platform, private val audio: Sound, private v
             is GameEvent.Ram -> if (e.a == lid || e.b == lid) { sy.ram(e.power.toFloat()); haptics.buzz(35); renderer?.shake(0.6f * e.power.toFloat()) }
             is GameEvent.Scrape -> if (e.id == lid) { sy.scrape(); haptics.buzz(8) }
             // the touch: a thump in the hand scaled by how hard it hit (if Vibration is on in Settings)
-            is GameEvent.Glance -> if (e.id == lid) { val p = e.power.toFloat(); sy.glance(p); haptics.buzz((14 + p * 46).toInt(), 0.3f + p * 0.7f); renderer?.shake(0.12f + p * 0.45f) } else if (near(e.x, e.z) > 0.6f) sy.glance(e.power.toFloat() * 0.4f)
+            is GameEvent.Glance -> if (e.id == lid) {
+                val p = e.power.toFloat()
+                sy.glance(p); haptics.buzz((14 + p * 46).toInt(), 0.3f + p * 0.7f); renderer?.shake(0.12f + p * 0.45f)
+            } else if (near(e.x, e.z) > 0.6f) sy.glance(e.power.toFloat() * 0.4f)
             is GameEvent.ShieldHit -> sy.shield()
             is GameEvent.Lap -> if (e.id == lid) {
                 val laps = (s as? Game)?.laps ?: (s as? ClientWorld)?.laps ?: 3
                 if (e.lap in 1 until laps) { centreMsg(if (e.lap == laps - 1) "FINAL LAP" else "LAP ${e.lap + 1}"); sy.lap() }
             }
-            is GameEvent.Finish -> if (e.id == lid) { centreMsg(ordinal(e.place), "FINISHED", 3.0); if (e.place == 1) sy.win() else sy.lap() } else if (e.place == 1) feedLine("${cyc(e.id)?.name ?: "?"} wins the race", null, col(cyc(e.id)))
+            is GameEvent.Finish -> if (e.id == lid) {
+                centreMsg(ordinal(e.place), "FINISHED", 3.0)
+                if (e.place == 1) sy.win() else sy.lap()
+            } else if (e.place == 1) feedLine("${cyc(e.id)?.name ?: "?"} wins the race", null, col(cyc(e.id)))
             else -> {}
         }
     }
@@ -387,10 +402,15 @@ class Engine(private val platform: Platform, private val audio: Sound, private v
         val order = g?.standings() ?: cw?.standings() ?: s.cycles
         val sc = io.github.lionblaze55.holotrace.core.match.Teams.scores(order, dm, s.race).sortedBy { it.first }
         val mine = c?.team ?: 0
-        return base.copy(title = "RED ${sc[0].second} · BLUE ${sc[1].second}" + (if (mine != 0) "  (you: ${io.github.lionblaze55.holotrace.core.match.Teams.name(mine)})" else "") + " · " + base.title)
+        return base.copy(title = "RED ${sc[0].second} · BLUE ${sc[1].second}" + (
+            if (mine != 0) "  (you: ${io.github.lionblaze55.holotrace.core.match.Teams.name(mine)})" else ""
+        ) + " · " + base.title)
     }
 
-    private fun parts(s: SceneState, lid: String?, c: Cycle?, champ: String, g: Game?, cw: ClientWorld?, dm: Boolean, roundT: Double, round: Int, chipCol: (Cycle) -> Int): HudFrame {
+    private fun parts(
+        s: SceneState, lid: String?, c: Cycle?, champ: String, g: Game?, cw: ClientWorld?, dm: Boolean, roundT: Double, round: Int,
+        chipCol: (Cycle) -> Int,
+    ): HudFrame {
         return when {
             dm -> {
                 val limit = g?.timeLimit ?: cw?.cfg?.timeLimit ?: 180.0
@@ -461,7 +481,10 @@ class Engine(private val platform: Platform, private val audio: Sound, private v
         }
         val alive = s.cycles.count { it.alive }
         val riders = FloatArray(alive * 4); val rc = IntArray(alive); var ri = 0
-        for (c in s.cycles) if (c.alive) { riders[ri * 4] = mx(c.x); riders[ri * 4 + 1] = my(c.z); riders[ri * 4 + 2] = c.h.toFloat(); riders[ri * 4 + 3] = if (c.id == lid) 1f else 0f; rc[ri++] = 0xff000000.toInt() or Paints.rgb(c.design.trail) }
+        for (c in s.cycles) if (c.alive) {
+            riders[ri * 4] = mx(c.x); riders[ri * 4 + 1] = my(c.z); riders[ri * 4 + 2] = c.h.toFloat()
+            riders[ri * 4 + 3] = if (c.id == lid) 1f else 0f; rc[ri++] = 0xff000000.toInt() or Paints.rgb(c.design.trail)
+        }
         val live = s.pickups.count { it.gone <= 0 }
         val pk = FloatArray(live * 2); val pc = IntArray(live); var pi = 0
         for (p in s.pickups) if (p.gone <= 0) { pk[pi * 2] = mx(p.x); pk[pi * 2 + 1] = my(p.z); pc[pi++] = 0xff000000.toInt() or Paints.rgb(Pickups.ALL[p.type]?.hex ?: "#ffffff") }

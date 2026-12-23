@@ -35,7 +35,10 @@ fun cycleModel(d: Design): CycleModel {
 /** The body and the rider's legs as one mesh: fewer draw calls. */
 private fun join(a: ModelMesh, b: ModelMesh): ModelMesh {
     fun cat(x: MeshData?, y: MeshData?): MeshData? = if (x != null && y != null) MeshData(x.pos + y.pos, x.nrm + y.nrm, x.slot + y.slot) else x ?: y
-    fun catO(x: IndexedGeo?, y: IndexedGeo?): IndexedGeo? = if (x != null && y != null) IndexedGeo(x.pos + y.pos, x.nrm + y.nrm, x.idx + y.idx.map { it + x.pos.size / 3 }.toIntArray()) else x ?: y
+    fun catO(x: IndexedGeo?, y: IndexedGeo?): IndexedGeo? = if (x != null && y != null) IndexedGeo(
+        x.pos + y.pos, x.nrm + y.nrm, x.idx + y.idx.map { it + x.pos.size / 3 }.toIntArray(),
+    )
+        else x ?: y
     return ModelMesh(cat(a.lit, b.lit), cat(a.unlit, b.unlit), cat(a.holo, b.holo), catO(a.outline, b.outline))
 }
 

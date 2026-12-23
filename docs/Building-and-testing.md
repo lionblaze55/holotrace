@@ -54,6 +54,8 @@ runs the tests in `core/src/test/`. They need no phone and take about a minute:
   decks, and every raised deck has a way up.
 - **ProtocolTest** sends a lobby and a match across the protocol and checks a rider who joined sees
   what the host sees.
+- **WakeJumpTest** jumps a wake in someone else's room from many distances and checks a jump that clears
+  for the host clears on your screen too.
 - **MapVoteTest** checks map sizes, pools, vote counting, ties, and that the tie spin lands on the
   winner.
 - **SynthTest** renders every sound and piece of music and checks it's audible, doesn't clip, that
@@ -69,6 +71,8 @@ Android app:
 - **KeyboardTest** checks what each key does.
 - **UpdateTest** finds a newer release, turns down a damaged download, and swaps a new version in.
 - **LanTest** opens a LAN room and joins it over real sockets.
+- **RoomTest** joins a room with a whole session on each side, and checks a different version is turned away
+  with the reason.
 - **OnlineTest** hosts and joins with a room code over real WebRTC, with a stand-in for the public
   room server.
 
@@ -83,7 +87,8 @@ APK as a download.
 
 ## Code style
 
-Kotlin, four spaces, lines up to about 160 characters. Every file starts with a comment saying what
+Kotlin, four spaces, lines up to about 160 characters (the menus' help text runs longer). A function that
+needs comments to mark its stages is better split into one function per stage. Every file starts with a comment saying what
 it's for, and public classes and functions have KDoc. Keep `:core` and `shared/` free of Android imports.
 
 ## Balance check

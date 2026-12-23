@@ -54,7 +54,10 @@ private val darkGradient = Brush.linearGradient(listOf(Color(0xEB06121F), Color(
 
 /** The game's button: dark with a thin outline, or bright when [primary], with a strip of light down the left. [sub] is a line of smaller text. */
 @Composable
-fun HoloButton(text: String, modifier: Modifier = Modifier, primary: Boolean = false, sub: String? = null, big: Boolean = false, small: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
+fun HoloButton(
+    text: String, modifier: Modifier = Modifier, primary: Boolean = false, sub: String? = null, big: Boolean = false, small: Boolean = false,
+    enabled: Boolean = true, onClick: () -> Unit,
+) {
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
     Box(
@@ -67,7 +70,13 @@ fun HoloButton(text: String, modifier: Modifier = Modifier, primary: Boolean = f
             .padding(horizontal = if (small) 14.dp else 20.dp, vertical = if (small) 8.dp else if (big) 15.dp else 12.dp),
     ) {
         Column {
-            Text(text.uppercase(), style = Holo.heading.copy(fontSize = if (big) 19.sp else if (small) 12.sp else 14.sp, color = if (!enabled) Holo.dim else if (primary) Color(0xFF04101C) else Holo.text))
+            Text(
+                text.uppercase(),
+                style = Holo.heading.copy(
+                    fontSize = if (big) 19.sp else if (small) 12.sp else 14.sp,
+                    color = if (!enabled) Holo.dim else if (primary) Color(0xFF04101C) else Holo.text,
+                ),
+            )
             if (sub != null) Text(sub, style = Holo.hint.copy(color = if (primary) Color(0xFF0C2A3A) else Holo.dim), modifier = Modifier.padding(top = 3.dp))
         }
     }
@@ -125,7 +134,10 @@ fun FieldLabel(text: String) = Text(text.uppercase(), style = Holo.hint.copy(fon
 fun LabeledSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, shown: String, steps: Int = 0, onChange: (Float) -> Unit) {
     Column {
         Row { FieldLabel(label); Spacer(Modifier.weight(1f)); Text(shown, style = Holo.hint) }
-        Slider(value, onChange, valueRange = range, steps = steps, colors = SliderDefaults.colors(thumbColor = Holo.orange, activeTrackColor = Holo.orange, inactiveTrackColor = Holo.line))
+        Slider(
+            value, onChange, valueRange = range, steps = steps,
+            colors = SliderDefaults.colors(thumbColor = Holo.orange, activeTrackColor = Holo.orange, inactiveTrackColor = Holo.line),
+        )
     }
 }
 
@@ -160,7 +172,12 @@ fun Swatch(color: Color, selected: Boolean, size: Dp = 40.dp, label: String? = n
 
 /** A coloured diamond, as next to rider names. */
 @Composable
-fun Dot(color: Color, size: Dp = 10.dp) = Box(Modifier.size(size).background(color, GenericShape { s, _ -> moveTo(s.width / 2, 0f); lineTo(s.width, s.height / 2); lineTo(s.width / 2, s.height); lineTo(0f, s.height / 2); close() }))
+fun Dot(color: Color, size: Dp = 10.dp) = Box(Modifier.size(size).background(
+    color,
+    GenericShape { s, _ ->
+        moveTo(s.width / 2, 0f); lineTo(s.width, s.height / 2); lineTo(s.width / 2, s.height); lineTo(0f, s.height / 2); close()
+    },
+))
 
 /** A gap of [w] by [h]. */
 @Composable

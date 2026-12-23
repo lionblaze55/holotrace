@@ -17,7 +17,6 @@ import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.min
 import kotlin.math.sin
-import kotlin.math.sqrt
 
 /** Physics constants, in metres and seconds. */
 object Physics {
@@ -39,6 +38,20 @@ object Physics {
     const val BANK_KEEP = 8.0
     /** A new wake segment is laid every this many metres. */
     const val SEG_LEN = 1.6
+    /**
+     * How high above a wake's foot your wheels must be to pass over it. In the air, only the wheels need
+     * lifting over; riding, it's the wall itself. It doesn't depend on how tall the wake is drawn.
+     */
+    private const val WAKE_TOP = 1.4
+    private const val WAKE_TOP_AIR = 0.9
+    /** How many of its newest wake segments a cycle can't run into: they're right behind it. */
+    const val OWN_WAKE_FREE = 3
+
+    /** True if a wake whose foot is at height [wakeY] stops a cycle at height [y], in the [air] or not. The one rule for the host, riders who joined and bots. */
+    fun wakeBlocks(y: Double, wakeY: Double, air: Boolean): Boolean {
+        val d = y - wakeY
+        return d > -WAKE_TOP && d < (if (air) WAKE_TOP_AIR else WAKE_TOP)
+    }
 
     /**
      * The steepest angle (radians, 0 = riding alongside) at which a cycle glances off a wall or

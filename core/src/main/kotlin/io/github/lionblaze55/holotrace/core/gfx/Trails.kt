@@ -75,7 +75,11 @@ void main() {
   float top = step(0.88, v), bot = step(v, 0.07);
   float body = 0.8;
   if (uStyle > 0.5 && uStyle < 1.5) { body = 0.44 + 0.46 * step(abs(v - 0.5), 0.14); }
-  else if (uStyle > 1.5 && uStyle < 2.5) { float g = abs(fract(vAlong * 0.45 + v * 0.9) - 0.5); float g2 = abs(fract(vAlong * 0.45 - v * 0.9) - 0.5); body = 0.44 + 0.46 * max(step(g, 0.07), step(g2, 0.07)); }
+  else if (uStyle > 1.5 && uStyle < 2.5) {
+    float g = abs(fract(vAlong * 0.45 + v * 0.9) - 0.5);
+    float g2 = abs(fract(vAlong * 0.45 - v * 0.9) - 0.5);
+    body = 0.44 + 0.46 * max(step(g, 0.07), step(g2, 0.07));
+  }
   else if (uStyle > 2.5) { body = 0.44 + 0.46 * step(v, 0.35 + 0.3 * abs(fract(vAlong * 0.35 - uTime * 0.8) - 0.5) * 2.0); }
   vec3 c = uColor;
   if (uSpecial > 0.5 && uSpecial < 1.5) c = hue(floor(fract(vAlong * 0.01 + uTime * 0.08) * 8.0) / 8.0) * 0.8 + 0.25;
@@ -97,7 +101,12 @@ void main() {
     outc = mix(outc, mix(c, vec3(1.0), 0.6) * 1.35, fizz);
   }
   // a dead rider's wall breaks up into flickering blocks while it derezzes
-  if (uDerez > 0.5) { vec2 cell = floor(vec2(vAlong * 1.6, v * 5.0)); float r = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453); a *= step(0.5 + 0.35 * sin(uTime * 11.0 + r * 30.0), r + 0.2); outc = mix(outc, vec3(1.0), 0.3 * step(0.8, r)); }
+  if (uDerez > 0.5) {
+    vec2 cell = floor(vec2(vAlong * 1.6, v * 5.0));
+    float r = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
+    a *= step(0.5 + 0.35 * sin(uTime * 11.0 + r * 30.0), r + 0.2);
+    outc = mix(outc, vec3(1.0), 0.3 * step(0.8, r));
+  }
   // the rider's own wall thins out right beside the camera, so it frames the view without covering it
   if (uOwn > 0.5 && cap < 0.5) a *= 0.24 + 0.76 * smoothstep(2.0, 9.0, distance(vW, uCam));
   fragColor = vec4(outc, a);
@@ -185,7 +194,11 @@ class TrailGpu(private val gl: Gl, private val kit: TrailKit, val color: Col, va
         val segs = c.segs; val M = TrailKit.SLOTS
         val first = if (segs.isNotEmpty()) segs.first().n else c.segN
         val last = if (segs.isNotEmpty()) segs.last().n else first - 1
-        fun put(i: Int) { val s = segs[i]; val slot = 1 + s.n % M; if (s.dead) clearSlot(slot) else quad(slot, s.ax.toFloat(), s.ay.toFloat(), s.az.toFloat(), s.bx.toFloat(), s.by.toFloat(), s.bz.toFloat(), s.n * 1.6f) }
+        fun put(i: Int) {
+            val s = segs[i]; val slot = 1 + s.n % M
+            if (s.dead) clearSlot(slot)
+                else quad(slot, s.ax.toFloat(), s.ay.toFloat(), s.az.toFloat(), s.bx.toFloat(), s.by.toFloat(), s.bz.toFloat(), s.n * 1.6f)
+        }
         val rebuild = epoch != epochNow || last + 1 < head || first < tail || last - head >= M
         if (rebuild) {
             d.fill(0f); hi = 1; epoch = epochNow; full = true
