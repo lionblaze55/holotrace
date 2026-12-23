@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.9.8
+
+- **Controllers work on Linux.** Plug in an Xbox, PlayStation or Switch Pro controller (or one of
+  several hundred others) and ride with the same buttons as on Android. Start pauses.
+- **Menus work without a mouse on Linux.** The arrow keys, or a controller's D-pad or left stick, move
+  a highlight from button to button; Enter or A presses it, and B goes back.
+- **A master volume slider** in Settings turns everything up or down together. Music, Effects and Motor
+  keep their own levels under it.
+- **Glass Basin and Halo each come at one size now.** Their second-size versions are gone from the map
+  vote, so every arena is simply itself.
+- **The custom TURN relay setting is gone**, to keep Settings short. Room codes still connect directly
+  and fall back to the built-in public relays, as before.
+- Bridges follow one rule for the host and for everyone else in a room, instead of two copies of it.
+
 ## 2.9.7
 
 - **Jumps no longer crash you near the top.** Boosting straight up the face of a tall jump counted as

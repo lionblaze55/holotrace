@@ -189,14 +189,14 @@ class LevelsTest {
         val apex = Physics.PAD_V * Physics.PAD_V / (2 * Physics.GRAV)
         assertTrue(apex > 10)
         // every deck is either low enough to jump onto, has a ramp up to it, or a pad that clears it
-        for (a in Arenas.ALL + Arenas.VARIANTS) for (d in a.decks) {
+        for (a in Arenas.ALL) for (d in a.decks) {
             if (d.kind == DeckKind.RAMP || d.kind == DeckKind.DIAMOND || d.h <= Physics.JUMP_V * Physics.JUMP_V / (2 * Physics.GRAV)) continue
             val ramp = a.decks.any { it.kind == DeckKind.RAMP && Math.abs(it.h - d.h) < 0.01 }
             val pad = a.pads.any { it.y + apex > d.h + 1 }
             assertTrue("${a.id}: a ${d.h} m deck with no way up", ramp || pad)
         }
         // and nothing on any deck is a wall you can't get over
-        for (a in Arenas.ALL + Arenas.VARIANTS) assertTrue("${a.id} has a solid obstacle", a.obstacles.isEmpty())
+        for (a in Arenas.ALL) assertTrue("${a.id} has a solid obstacle", a.obstacles.isEmpty())
     }
 
     /**

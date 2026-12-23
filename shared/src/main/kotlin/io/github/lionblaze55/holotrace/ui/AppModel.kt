@@ -20,7 +20,6 @@ import io.github.lionblaze55.holotrace.platform.Platform
 import io.github.lionblaze55.holotrace.platform.PlayerControls
 import io.github.lionblaze55.holotrace.platform.Release
 import io.github.lionblaze55.holotrace.platform.Sound
-import io.github.lionblaze55.holotrace.platform.Turn
 import io.github.lionblaze55.holotrace.session.Kind
 import io.github.lionblaze55.holotrace.session.Session
 import io.github.lionblaze55.holotrace.store.SaveStore
@@ -73,7 +72,7 @@ class AppModel(val platform: Platform, val store: SaveStore, val engine: Engine,
         val s = save.settings
         platform.refreshRate(s.highFps)
         engine.settings = s; controls.settings = s; haptics.enabled = s.haptics
-        audio.synth.setVolumes(s.music.toFloat(), s.sfx.toFloat(), s.engine.toFloat())
+        audio.synth.setVolumes(s.music.toFloat(), s.sfx.toFloat(), s.engine.toFloat(), s.volume.toFloat())
     }
 
     /** Your design changed in the garage: show it on the pedestal and tell the lobby. */
@@ -104,7 +103,7 @@ class AppModel(val platform: Platform, val store: SaveStore, val engine: Engine,
     /** Hosts a room (online with a code, or on the LAN). */
     fun host(online: Boolean) {
         val s = newSession(Kind.HOST)
-        if (online) { val code = RoomCode.make(); s.host { ev -> Online.Host(platform.rtc, code, turn(), ev) } }
+        if (online) { val code = RoomCode.make(); s.host { ev -> Online.Host(platform.rtc, code, ev) } }
         else s.host { ev -> Lan.Host(platform, save.name + "'s room", ev) }
         go(Screen.LOBBY)
     }
@@ -112,11 +111,10 @@ class AppModel(val platform: Platform, val store: SaveStore, val engine: Engine,
     /** Joins a room: [code] is a room code (online) or an address (LAN). */
     fun join(online: Boolean, code: String) {
         val s = newSession(Kind.CLIENT)
-        s.join(code) { ev -> if (online) Online.Client(platform.rtc, code, turn(), ev) else Lan.Client(code, ev) }
+        s.join(code) { ev -> if (online) Online.Client(platform.rtc, code, ev) else Lan.Client(code, ev) }
         go(Screen.LOBBY)
     }
 
-    private fun turn() = save.settings.let { Turn(it.turnUrl, it.turnUser, it.turnPass) }
 
     /** Starts the lobby's match (host or offline). */
     fun startFromLobby() { val s = session ?: return; s.startFromLobby(); if (s.playing) startPlay() }

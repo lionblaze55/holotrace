@@ -52,7 +52,8 @@ switches it off.
 
 ## Controllers
 
-Any Bluetooth or USB controller Android recognises works:
+Any Bluetooth or USB controller Android recognises works, and so do controllers on
+[Linux](Linux.md#controllers):
 
 | Control | Does |
 |---|---|

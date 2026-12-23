@@ -67,10 +67,10 @@ fun main(args: Array<String>) {
     System.setProperty("skiko.renderApi", "SOFTWARE")
     val want = args.toSet()
     fun on(n: String) = (want.isEmpty() || n in want) && want.none { it.startsWith("cards:") }
-    val arenas = listOf("narrows", "basin@s", "terrace", "causeway")
+    val arenas = listOf("narrows", "lens", "terrace", "causeway")
     // longest skyway names, to check they fit
     val tracks = listOf("switchback", "glasswater", "lattice", "trefoil")
-    if (on("menu")) shoot("menu") { MainMenuView("2.9.7", "◆ Rider", Holo.cyan, "Bastion") {} }
+    if (on("menu")) shoot("menu") { MainMenuView("2.9.8", "◆ Rider", Holo.cyan, "Bastion") {} }
     // the driving numbers for each cycle, as on the garage's Cycle tab
     if (on("cycles")) shoot("cycles") {
         androidx.compose.foundation.layout.Row(Modifier.fillMaxSize().background(Holo.bg).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -98,7 +98,7 @@ fun main(args: Array<String>) {
     // cards:<id>,<id>,... draws those arenas as vote cards, for checking map drawings
     for (a in args.filter { it.startsWith("cards:") }) {
         val ids = a.removePrefix("cards:").split(",")
-        shoot("cards-" + ids.joinToString("-").replace("@", "")) { vote(false, ids, emptyMap(), VoteStage.VOTING, -1) }
+        shoot("cards-" + ids.joinToString("-")) { vote(false, ids, emptyMap(), VoteStage.VOTING, -1) }
     }
     System.exit(0)
 }

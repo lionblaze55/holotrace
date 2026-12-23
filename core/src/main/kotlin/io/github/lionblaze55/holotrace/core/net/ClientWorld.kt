@@ -32,7 +32,7 @@ import io.github.lionblaze55.holotrace.core.sim.Pickup
 import io.github.lionblaze55.holotrace.core.sim.SceneState
 import io.github.lionblaze55.holotrace.core.sim.Seg
 import io.github.lionblaze55.holotrace.core.sim.Track
-import io.github.lionblaze55.holotrace.core.sim.bankLaunch
+import io.github.lionblaze55.holotrace.core.sim.bridgeHit
 import io.github.lionblaze55.holotrace.core.sim.segHit
 import io.github.lionblaze55.holotrace.core.sim.stepMotion
 import io.github.lionblaze55.holotrace.core.util.wrapAng
@@ -282,16 +282,8 @@ class ClientWorld(val cfg: MatchConfig, val localId: String) : SceneState {
         stepMotion(p, dt, race, null, if (a != null) { q -> a.bankSlope(q.x, q.z, q.y, q.h) } else null) { q ->
             if (a != null) a.groundAt(q.x, q.z, q.y) else if (q.groundY.isNaN()) q.y else q.groundY
         }
-        // under a bridge your head stops at its underside; up the side of the ramp onto it, the bank throws you
-        // up as it does for the host (the host decides what else riding into a bridge's side does)
-        if (a != null) a.slabAt(p.x, p.z, p.y)?.let { d ->
-            if (d.covers(ppx, ppz)) {
-                if (py < d.bottom) { p.y = d.bottom - io.github.lionblaze55.holotrace.core.data.Arena.CLEAR; if (p.vy > 0) p.vy = 0.0 }
-            } else {
-                val s = a.bankSlope(p.x, p.z, p.y, p.h)
-                if (s > 0.3) bankLaunch(p, d.h, s, null)
-            }
-        }
+        // bridges work as they do for the host, except that the host decides what riding into one's side does
+        if (a != null) bridgeHit(p, a, ppx, ppz, py, null)
         p.ledge = false
         if (tr != null) keepOnRoad(p, tr)
         stopAtWakes(p)

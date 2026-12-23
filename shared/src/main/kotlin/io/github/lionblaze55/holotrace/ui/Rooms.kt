@@ -203,7 +203,7 @@ fun LobbyScreen(app: AppModel) {
                     opt("Room size", (2..8).map { "$it" to "$it" }, L.maxPlayers.toString()) { v -> s.setMaxPlayers(v.toInt()) }
                     // everything else, folded away
                     var adv by remember { mutableStateOf(false) }
-                    Row(Modifier.fillMaxWidth().clickable { adv = !adv }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().press { adv = !adv }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text((if (adv) "▾ " else "▸ ") + "ADVANCED", style = Holo.label)
                         Spacer(Modifier.weight(1f))
                         if (!adv) Text(

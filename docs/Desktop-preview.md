@@ -25,8 +25,8 @@ Each argument is one picture, written to `desktop/out/`:
 | `glance:<degrees>:<speed>` | A rider glancing off a wake at that angle, at that fraction of top speed, just after the hit. |
 | `cine:<angle>:<map>:<seconds>[:<rider>[:<length>]]` | A bot match from a film camera. Angles: `front`, `side`, `tail`, `wheel`, `crane`, `chase`, `wide`. Rider 0 is the first. With a length in seconds it films an `.mp4` at 60 frames a second instead of taking a picture (needs ffmpeg). |
 
-Add `@high` or `@low` to a shot for that graphics quality, like `arena:halo@l:6@high`. Map ids are
-in [Modes and maps](Modes-and-maps.md); variants have a suffix (`basin@s`, `halo@l`).
+Add `@high` or `@low` to a shot for that graphics quality, like `arena:halo:6@high`. Map ids are
+in [Modes and maps](Modes-and-maps.md).
 
 Set `PREVIEW_W` and `PREVIEW_H` to change the picture size (960 × 540 by default).
 

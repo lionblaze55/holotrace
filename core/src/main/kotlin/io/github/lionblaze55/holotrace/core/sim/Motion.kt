@@ -6,6 +6,7 @@
  */
 package io.github.lionblaze55.holotrace.core.sim
 
+import io.github.lionblaze55.holotrace.core.data.Arena
 import io.github.lionblaze55.holotrace.core.data.Stats
 
 import io.github.lionblaze55.holotrace.core.util.clamp
@@ -194,6 +195,23 @@ internal fun bankLaunch(c: Cycle, g: Double, slope: Double, host: MotionHost?, q
     c.vy = maxOf(c.vy, min(c.v * sin(th), Physics.BANK_VY))
     c.v = maxOf(c.v * cos(th), Physics.BANK_KEEP)
     if (!quiet) host?.emit(GameEvent.Jump(c.id))
+}
+
+/**
+ * Bridges, for a cycle that has just moved from ([fromX], [fromZ]) at height [fromY]. Jumping up into
+ * one from underneath, your head meets it and you drop back. Coming up the sloping side of the ramp that
+ * leads onto it, the bank throws you up onto the bridge. Anything else that puts a cycle inside a bridge
+ * is riding or flying into its side, like any raised deck (see ledgeHit): that returns true.
+ */
+internal fun bridgeHit(c: Cycle, arena: Arena, fromX: Double, fromZ: Double, fromY: Double, host: MotionHost?): Boolean {
+    val d = arena.slabAt(c.x, c.z, c.y) ?: return false
+    if (d.covers(fromX, fromZ)) {
+        if (fromY < d.bottom) { c.y = d.bottom - Arena.CLEAR; if (c.vy > 0) c.vy = 0.0 }
+        return false
+    }
+    val s = arena.bankSlope(c.x, c.z, c.y, c.h)
+    if (s > 0.3) { bankLaunch(c, d.h, s, host); return false }
+    return true
 }
 
 /**

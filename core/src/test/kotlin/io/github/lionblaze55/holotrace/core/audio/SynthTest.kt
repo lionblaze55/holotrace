@@ -82,6 +82,19 @@ class SynthTest {
         }
     }
 
+    /** The master volume scales the finished mix and nothing else: half is every sample halved. */
+    @Test fun theMasterVolumeScalesTheWholeMix() {
+        fun mix(master: Float): FloatArray {
+            val s = Synth(48000); s.setVolumes(0.5f, 0.8f, 0.4f, master)
+            s.music("arena"); s.drop(); s.motor(true, 1f, false); s.sfx.pickup()
+            return render(s, 1f)
+        }
+        val full = mix(1f); val half = mix(0.5f); val off = mix(0f)
+        assertTrue("the mix should make sound", full.any { abs(it) > 0.05f })
+        for (i in full.indices) assertEquals(full[i] * 0.5f, half[i], 1e-5f)
+        assertTrue(off.all { it == 0f })
+    }
+
     @Test fun silenceWhenIdle() {
         val s = Synth(48000)
         val x = render(s, 1f)

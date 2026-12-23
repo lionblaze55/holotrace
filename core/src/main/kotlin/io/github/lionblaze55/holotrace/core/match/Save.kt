@@ -24,6 +24,7 @@ import kotlin.random.Random
 /**
  * Player settings.
  * @property control steering: "stick" (joystick), "drag" (touch wheel) or "tilt".
+ * @property volume the master volume, over the music, effects and motor levels.
  * @property quality graphics: "low", "med" or "high".
  * @property camDist chase camera distance multiplier.
  * @property menuScale how big menus and text are, on a computer; 1 is the usual size.
@@ -37,9 +38,8 @@ data class Settings(
     val control: String = "stick", val steerSens: Double = 1.0, val btnScale: Double = 1.0, val mirror: Boolean = false,
     val tiltSens: Double = 1.0, val tiltInvert: Boolean = false, val swipeTurn: Boolean = true, val shakeJump: Boolean = false,
     val campPickups: Boolean = true, val haptics: Boolean = true,
-    val music: Double = 0.5, val sfx: Double = 0.8, val engine: Double = 0.4, val quality: String = "med", val showFps: Boolean = false, val highFps: Boolean = true,
+    val volume: Double = 1.0, val music: Double = 0.5, val sfx: Double = 0.8, val engine: Double = 0.4, val quality: String = "med", val showFps: Boolean = false, val highFps: Boolean = true,
     val camDist: Double = 1.0, val menuScale: Double = 1.0, val nameTags: Boolean = true, val autoUpdate: Boolean = true,
-    val turnUrl: String = "", val turnUser: String = "", val turnPass: String = "",
 )
 
 /** A design kept in the garage's list, under a name. */
@@ -93,9 +93,8 @@ data class SaveData(
             put("control", s.control); put("steerSens", s.steerSens); put("btnScale", s.btnScale); put("mirror", s.mirror)
             put("tiltSens", s.tiltSens); put("tiltFlip", s.tiltInvert); put("swipeTurn", s.swipeTurn)
             put("shakeJump", s.shakeJump); put("campPickups", s.campPickups); put("haptics", s.haptics)
-            put("music", s.music); put("sfx", s.sfx); put("engine", s.engine); put("quality", s.quality); put("showFps", s.showFps); put("highFps", s.highFps)
+            put("volume", s.volume); put("music", s.music); put("sfx", s.sfx); put("engine", s.engine); put("quality", s.quality); put("showFps", s.showFps); put("highFps", s.highFps)
             put("camDist", s.camDist); put("menuScale", s.menuScale); put("nameTags", s.nameTags); put("autoUpdate", s.autoUpdate)
-            put("turnUrl", s.turnUrl); put("turnUser", s.turnUser); put("turnPass", s.turnPass)
         }
 
         private fun settingsFrom(o: JsonObject?): Settings {
@@ -108,12 +107,12 @@ data class SaveData(
                 tiltSens = (o.dbl("tiltSens") ?: d.tiltSens).coerceIn(0.4, 2.5), tiltInvert = o.bool("tiltFlip") ?: d.tiltInvert,
                 swipeTurn = o.bool("swipeTurn") ?: d.swipeTurn, shakeJump = o.bool("shakeJump") ?: d.shakeJump,
                 campPickups = o.bool("campPickups") ?: d.campPickups, haptics = o.bool("haptics") ?: d.haptics,
+                volume = (o.dbl("volume") ?: d.volume).coerceIn(0.0, 1.0),
                 music = (o.dbl("music") ?: d.music).coerceIn(0.0, 1.0), sfx = (o.dbl("sfx") ?: d.sfx).coerceIn(0.0, 1.0), engine = (o.dbl("engine") ?: d.engine).coerceIn(0.0, 1.0),
                 quality = pick("quality", listOf("low", "med", "high"), d.quality), showFps = o.bool("showFps") ?: d.showFps, highFps = o.bool("highFps") ?: d.highFps,
                 camDist = (o.dbl("camDist") ?: d.camDist).coerceIn(0.7, 1.6),
                 menuScale = (o.dbl("menuScale") ?: d.menuScale).coerceIn(0.7, 1.6), nameTags = o.bool("nameTags") ?: d.nameTags,
                 autoUpdate = o.bool("autoUpdate") ?: d.autoUpdate,
-                turnUrl = o.str("turnUrl") ?: "", turnUser = o.str("turnUser") ?: "", turnPass = o.str("turnPass") ?: "",
             )
         }
 

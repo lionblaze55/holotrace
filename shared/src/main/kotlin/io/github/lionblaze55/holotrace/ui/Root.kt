@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -21,7 +22,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.lionblaze55.holotrace.platform.Release
@@ -31,7 +34,10 @@ import kotlinx.coroutines.launch
 @Composable
 fun HolotraceUi(app: AppModel) {
     HoloTheme {
-        Box(Modifier.fillMaxSize()) {
+        // for getting round the menus with keys or a controller (see Focus.kt)
+        val focus = LocalFocusManager.current
+        DisposableEffect(focus) { Nav.manager = focus; onDispose { if (Nav.manager === focus) Nav.manager = null } }
+        Box(Modifier.fillMaxSize().onFocusChanged { Nav.somethingFocused = it.hasFocus }) {
             // menus sit on a darkened version of the game view; play has nothing in front of it
             if (app.screen != Screen.PLAY && app.screen != Screen.GARAGE && app.screen != Screen.MAIN) Box(Modifier.fillMaxSize().background(Color(0x99030814)))
             when (app.screen) {

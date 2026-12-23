@@ -242,9 +242,15 @@ class Synth(val rate: Int) {
     @Volatile private var volMusic = 0.5f
     @Volatile private var volSfx = 0.8f
     @Volatile private var volEngine = 0.4f
+    @Volatile private var volMaster = 1f
 
-    /** Sets the three volumes, 0..1. */
-    fun setVolumes(music: Float, sfx: Float, engine: Float) { volMusic = music; volSfx = sfx; volEngine = engine }
+    /**
+     * Sets the volumes, 0..1. [music], [sfx] and [engine] set the balance going into the mix; [master] turns
+     * the finished mix up or down, after the compressor, so the balance sounds the same at any level.
+     */
+    fun setVolumes(music: Float, sfx: Float, engine: Float, master: Float = 1f) {
+        volMusic = music; volSfx = sfx; volEngine = engine; volMaster = master
+    }
 
     private val echoL = DelayLine((0.6f * r).toInt()); private val echoR = DelayLine((0.6f * r).toInt())
     private val echoDamp = OnePole()
@@ -276,7 +282,7 @@ class Synth(val rate: Int) {
         }
         for (b in bufL) b.fill(0f, 0, frames); for (b in bufR) b.fill(0f, 0, frames)
         echoIn.fill(0f, 0, frames); roomIn.fill(0f, 0, frames)
-        val mv = volMusic * 0.6f; val sv = volSfx; val ev = volEngine
+        val mv = volMusic * 0.6f; val sv = volSfx; val ev = volEngine; val master = volMaster
 
         // every voice adds its part of this block to its bus
         for (k in voices.indices) {
@@ -320,7 +326,7 @@ class Synth(val rate: Int) {
             var l = fxL * sv + musL * mv + eL * 0.5f + roomL.process(rin) * 0.3f
             var rr = fxR * sv + musR * mv + eR * 0.5f + roomR.process(rin) * 0.3f
             val g = comp.gain(max(abs(l), abs(rr))) * 0.95f
-            l = soft(l * g); rr = soft(rr * g)
+            l = soft(l * g) * master; rr = soft(rr * g) * master
             out[2 * i] = l.coerceIn(-1f, 1f); out[2 * i + 1] = rr.coerceIn(-1f, 1f)
         }
         now += frames

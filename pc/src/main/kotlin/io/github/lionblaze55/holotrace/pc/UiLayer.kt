@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.InternalComposeUiApi
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asComposeCanvas
 import androidx.compose.ui.input.key.Key
@@ -26,6 +27,7 @@ import androidx.compose.ui.scene.CanvasLayersComposeScene
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
+import io.github.lionblaze55.holotrace.ui.Nav
 import org.jetbrains.skia.BackendRenderTarget
 import org.jetbrains.skia.ColorSpace
 import org.jetbrains.skia.DirectContext
@@ -85,11 +87,12 @@ class UiLayer(platform: PcPlatform, content: @Composable () -> Unit) {
     private var at = Offset.Zero
     private var pressed = false
 
-    fun mouseMoved(x: Double, y: Double) { at = Offset(x.toFloat(), y.toFloat()); pointer(PointerEventType.Move) }
+    fun mouseMoved(x: Double, y: Double) { Nav.byKeys = false; at = Offset(x.toFloat(), y.toFloat()); pointer(PointerEventType.Move) }
 
     /** A mouse button went down or up. The menus only use the left one. */
     fun mouseButton(button: Int, down: Boolean) {
         if (button != GLFW_MOUSE_BUTTON_LEFT) return
+        Nav.byKeys = false
         pressed = down
         pointer(if (down) PointerEventType.Press else PointerEventType.Release, PointerButton.Primary)
     }
@@ -97,6 +100,12 @@ class UiLayer(platform: PcPlatform, content: @Composable () -> Unit) {
     fun scrolled(x: Double, y: Double) = scene.sendPointerEvent(
         PointerEventType.Scroll, at, Offset(-x.toFloat(), -y.toFloat()), buttons = PointerButtons(isPrimaryPressed = pressed),
     )
+
+    /**
+     * Scrolls by [notches] of a mouse wheel without a mouse (a controller's right stick): whatever is
+     * under a spot left of the middle of the window, where every screen that scrolls has its panel.
+     */
+    fun scrollPanel(notches: Float) = scene.sendPointerEvent(PointerEventType.Scroll, Offset(size.width * 0.3f, size.height * 0.5f), Offset(0f, notches))
 
     private fun pointer(type: PointerEventType, button: PointerButton? = null) =
         scene.sendPointerEvent(type, at, buttons = PointerButtons(isPrimaryPressed = pressed), button = button)
@@ -106,13 +115,22 @@ class UiLayer(platform: PcPlatform, content: @Composable () -> Unit) {
     /** Compose expects Java's own key events inside its own; they have to come from some component. */
     private val nobody = object : java.awt.Component() {}
 
-    /** A key went down (or repeated) or up. Only keys that do something in a menu are passed on; letters come through [typed]. */
+    /**
+     * A key went down (or repeated) or up. Only keys that do something in a menu are passed on; letters
+     * come through [typed]. An arrow key that nothing wanted (a text box or a slider would) moves the
+     * highlight instead. A controller's D-pad and A button arrive here as arrows and Enter.
+     */
     fun key(key: Int, down: Boolean, mods: Int) {
         val code = MENU_KEYS[key] ?: return
+        val way = WAYS[key]
+        if (way != null || key == GLFW_KEY_TAB || key == GLFW_KEY_ENTER) Nav.byKeys = true
         val shift = mods and GLFW_MOD_SHIFT != 0; val ctrl = mods and GLFW_MOD_CONTROL != 0
         val m = (if (shift) AwtKey.SHIFT_DOWN_MASK else 0) or (if (ctrl) AwtKey.CTRL_DOWN_MASK else 0)
         val awt = AwtKey(nobody, if (down) AwtKey.KEY_PRESSED else AwtKey.KEY_RELEASED, System.currentTimeMillis(), m, code, AwtKey.CHAR_UNDEFINED)
-        scene.sendKeyEvent(KeyEvent(Key(code), if (down) KeyEventType.KeyDown else KeyEventType.KeyUp, isShiftPressed = shift, isCtrlPressed = ctrl, nativeEvent = awt))
+        val used = scene.sendKeyEvent(
+            KeyEvent(Key(code), if (down) KeyEventType.KeyDown else KeyEventType.KeyUp, isShiftPressed = shift, isCtrlPressed = ctrl, nativeEvent = awt),
+        )
+        if (!used && down && way != null) Nav.move(way)
     }
 
     /** The character [c] was typed. */
@@ -129,6 +147,10 @@ class UiLayer(platform: PcPlatform, content: @Composable () -> Unit) {
          * about 400, but a monitor fills less of your view, held further away, and has room to spare.
          */
         const val SCREEN_DP = 860f
+        val WAYS = mapOf(
+            GLFW_KEY_LEFT to FocusDirection.Left, GLFW_KEY_RIGHT to FocusDirection.Right,
+            GLFW_KEY_UP to FocusDirection.Up, GLFW_KEY_DOWN to FocusDirection.Down,
+        )
         val MENU_KEYS = mapOf(
             GLFW_KEY_BACKSPACE to AwtKey.VK_BACK_SPACE, GLFW_KEY_DELETE to AwtKey.VK_DELETE, GLFW_KEY_ENTER to AwtKey.VK_ENTER,
             GLFW_KEY_KP_ENTER to AwtKey.VK_ENTER, GLFW_KEY_TAB to AwtKey.VK_TAB, GLFW_KEY_SPACE to AwtKey.VK_SPACE,

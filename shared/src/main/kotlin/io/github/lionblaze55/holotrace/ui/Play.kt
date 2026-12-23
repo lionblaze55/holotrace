@@ -229,7 +229,7 @@ private fun MiniMapView(m: MiniMap) {
 private fun PauseMenu(app: AppModel) {
     val s = app.session ?: return
     Box(Modifier.fillMaxSize().background(Color(0xB301050C)), contentAlignment = Alignment.Center) {
-        Panel(Modifier.width(360.dp)) {
+        Panel(Modifier.width(360.dp).focusArea(dialog = true)) {
             Text(if (s.kind == Kind.OFFLINE) "PAUSED" else "MENU", style = Holo.heading.copy(fontSize = 22.sp))
             if (s.kind != Kind.OFFLINE) Text("The match keeps running.", style = Holo.hint)
             HoloButton("Resume", Modifier.fillMaxWidth(), primary = true) { app.setPause(false) }
@@ -267,7 +267,7 @@ private fun ResultsPanel(app: AppModel) {
             else app.audio.synth.sfx.lose()
     }
     Box(Modifier.fillMaxSize().background(Color(0x9901050C)).windowInsetsPadding(WindowInsets.safeDrawing), contentAlignment = Alignment.Center) {
-        Panel(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(16.dp).verticalScroll(rememberScrollState())) {
+        Panel(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(16.dp).verticalScroll(rememberScrollState()).focusArea(dialog = true, grab = false)) {
             Text(title, style = Holo.heading.copy(fontSize = 40.sp, fontWeight = FontWeight.Black), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
             camp?.let { (e, mode, _) -> Text(goalText(mode, e), style = Holo.hint, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }
             r.teamScores?.let { ts ->

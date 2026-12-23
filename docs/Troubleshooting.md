@@ -17,7 +17,6 @@ networks and strict Wi-Fi.
 
 - Try again on a different network (mobile data instead of Wi-Fi, or the other way round).
 - If you're in the same place, use **LAN** instead.
-- If you run your own TURN server, add it under **Custom TURN relay** in Settings.
 
 ## "Update yours to play together"
 

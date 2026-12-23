@@ -10,7 +10,6 @@
  */
 package io.github.lionblaze55.holotrace.net
 
-import io.github.lionblaze55.holotrace.platform.Turn
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -38,10 +37,10 @@ object Online {
     private val http by lazy { OkHttpClient.Builder().pingInterval(20, TimeUnit.SECONDS).build() }
 
     /** STUN servers to find each player's public address, and TURN relays for networks that block direct connections. */
-    private fun iceServers(turn: Turn) = listOf(
+    private val ice = listOf(
         IceServer(listOf("stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302", "stun:stun.cloudflare.com:3478")),
         IceServer(listOf("turn:eu-0.turn.peerjs.com:3478", "turn:us-0.turn.peerjs.com:3478"), "peerjs", "peerjsp"),
-    ) + if (turn.url.isBlank()) emptyList() else listOf(IceServer(listOf(turn.url), turn.user, turn.pass))
+    )
 
     private fun random(n: Int) = (1..n).map { "abcdefghijklmnopqrstuvwxyz0123456789".random() }.joinToString("")
 
@@ -90,9 +89,8 @@ object Online {
     private fun parse(text: String) = runCatching { Json.parseToJsonElement(text) }.getOrNull() as? JsonObject
 
     /** Hosting a room with code [code]. */
-    class Host(private val rtc: Rtc, private val code: String, turn: Turn, private val ev: HostEvents) : HostTransport {
+    class Host(private val rtc: Rtc, private val code: String, private val ev: HostEvents) : HostTransport {
         override val kind = "online"
-        private val ice = iceServers(turn)
         private val riders = ConcurrentHashMap<String, Rider>()    // by their signalling id
         private val byId = ConcurrentHashMap<String, Rider>()      // by room id ("p1", "p2", ...), once connected
         private val next = AtomicInteger(1)
@@ -140,8 +138,7 @@ object Online {
     }
 
     /** Joining the room with code [code]. */
-    class Client(private val rtc: Rtc, code: String, turn: Turn, private val ev: ClientEvents) : ClientTransport, RtcEvents {
-        private val ice = iceServers(turn)
+    class Client(private val rtc: Rtc, code: String, private val ev: ClientEvents) : ClientTransport, RtcEvents {
         private val hostId = PREFIX + code
         private val cid = "dc_" + random(10)
         @Volatile private var peer: RtcPeer? = null

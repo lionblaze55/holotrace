@@ -48,7 +48,7 @@ enum class MenuItem { MULTIPLAYER, CAMPAIGN, QUICK_PLAY, GARAGE, SETTINGS, HOW_T
 fun MainMenuView(version: String, rider: String, riderColour: Color, cycle: String, modifier: Modifier = Modifier, onPick: (MenuItem) -> Unit) {
     Box(modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 12.dp)) {
         HoloButton("Quit", Modifier.align(Alignment.TopEnd), small = true) { onPick(MenuItem.QUIT) }
-        Column(Modifier.align(Alignment.CenterStart).widthIn(300.dp, 470.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.align(Alignment.CenterStart).widthIn(300.dp, 470.dp).verticalScroll(rememberScrollState()).focusArea(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Logo()
             HoloButton("Multiplayer", Modifier.fillMaxWidth(), primary = true, big = true, sub = "Online room codes and LAN, bots fill empty seats") {
                 onPick(MenuItem.MULTIPLAYER)

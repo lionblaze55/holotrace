@@ -1,9 +1,10 @@
 /*
  * Holotrace on Linux: opens the window and runs the loop.
  *
- * Everything happens on the main thread, once per screen refresh: read the keyboard and mouse, run
- * what was posted to the UI, draw the game, draw the menus and HUD over it, show the result. The
- * match itself steps in fixed 1/60 s ticks inside the engine, so any refresh rate works.
+ * Everything happens on the main thread, once per screen refresh: read the keyboard, mouse and
+ * controller, run what was posted to the UI, draw the game, draw the menus and HUD over it, show
+ * the result. The match itself steps in fixed 1/60 s ticks inside the engine, so any refresh rate
+ * works.
  *
  * The window asks for X11 (through XWayland on Wayland desktops), because that's the only kind of
  * OpenGL ES window the menu toolkit's drawing library accepts.
@@ -55,6 +56,12 @@ fun main() {
     engine.start(LwjglGl())
     val ui = UiLayer(platform) { HolotraceUi(app) }
     connectInput(win, app, keys, ui)
+    val back = { if (!app.back()) app.quitting = true }
+    val pad = Gamepad(
+        keys, menuKey = { key, down -> ui.key(key, down, 0) }, scroll = ui::scrollPanel, onStart = { if (app.screen == Screen.PLAY) app.back() },
+        onBack = back, onPress = { engine.skipIntro() }, say = { app.say(it, 3500) },
+    )
+    pad.watch()
     app.go(Screen.MAIN)
     sound.start()
     app.autoCheckUpdates()
@@ -62,6 +69,7 @@ fun main() {
     val w = IntArray(1); val h = IntArray(1)
     while (!glfwWindowShouldClose(win)) {
         glfwPollEvents()
+        pad.poll()
         platform.runPosted()
         glfwGetFramebufferSize(win, w, h)
         if (w[0] == 0 || h[0] == 0) { glfwWaitEventsTimeout(0.1); continue }   // minimised

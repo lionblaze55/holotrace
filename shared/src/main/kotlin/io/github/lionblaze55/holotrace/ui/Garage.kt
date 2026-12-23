@@ -79,7 +79,7 @@ fun GarageScreen(app: AppModel) {
                                     for (c in Cycles.ALL.filter { it.wheels == wheels }) {
                                         Column(Modifier.width(180.dp).background(Holo.panel2)
                                             .border(if (d.chassis == c.id) 2.dp else 1.dp, if (d.chassis == c.id) Holo.cyan else Holo.line2)
-                                            .clickable { set("chassis", c.id); app.audio.synth.sfx.click() }.padding(12.dp)) {
+                                            .press { set("chassis", c.id); app.audio.synth.sfx.click() }.padding(12.dp)) {
                                             Text(c.name.uppercase(), style = Holo.heading.copy(fontSize = 15.sp))
                                             Text(c.desc, style = Holo.hint)
                                             for (st in Cycles.STATS) { val l = st.name; val v = c[st.id]

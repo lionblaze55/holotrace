@@ -6,9 +6,7 @@
  * their size, so they're as steep on every map; thin walls stay thin.
  *
  * Each arena is built at one size (small, medium or large, see [MapSize] and [Arenas.SIZES]),
- * which is how the lobby's map pools sort them. A couple also come as a variant at another size
- * ([Arenas.VARIANT_SIZES]); a variant's id adds the size's suffix ("basin@s"). [Arenas.byId]
- * finds both.
+ * which is how the lobby's map pools sort them.
  */
 package io.github.lionblaze55.holotrace.core.data
 
@@ -111,12 +109,10 @@ class Deck(
  * @property tint the colour of its grid lines and lights, as 0xRRGGBB.
  */
 class Arena(
-    id: String, val name: String, val desc: String,
+    val id: String, val name: String, val desc: String,
     var boundary: List<P2>, var radius: Double, val tint: Int,
     val obstacles: List<Obstacle> = emptyList(), val pads: List<LaunchPad> = emptyList(), val decks: List<Deck> = emptyList(),
 ) {
-    /** The arena's id: the plain name, or for a variant the name plus its size suffix ("basin@s"). */
-    var id: String = id; internal set
     /** Which size this arena was built at. Set while the list is built. */
     var size: MapSize = MapSize.LARGE; internal set
     /** How far out riders start, round a circle; 0 means half the [radius]. */
@@ -281,11 +277,8 @@ object Arenas {
         "basin" to MapSize.LARGE, "causeway" to MapSize.LARGE, "ziggurat" to MapSize.LARGE, "citadel" to MapSize.LARGE, "spire" to MapSize.LARGE, "undercroft" to MapSize.LARGE,
     )
 
-    /** The few arenas that also come at a second size, and that size. */
-    val VARIANT_SIZES: List<Pair<String, MapSize>> = listOf("basin" to MapSize.SMALL, "halo" to MapSize.LARGE)
-
     /**
-     * Builds every arena at its compact size. Called again for each variant, so it gets objects of its own.
+     * Builds every arena at its compact size.
      *
      * Positions and deck sizes here are compact: the arena's size multiplies them (1.2 small, 1.5
      * medium, 2.3 large). Ramps, kickers and diamonds keep their real size in metres, so they're as
@@ -407,16 +400,6 @@ object Arenas {
     /** Every arena at its own size, the one campaign events use. Glass Basin is the default. */
     val ALL: List<Arena> = build().onEach { a -> a.size = SIZES[a.id] ?: MapSize.MEDIUM; openOut(a, a.size.scale) }
 
-    /** The extra-size variants, such as a small Glass Basin. */
-    val VARIANTS: List<Arena> by lazy {
-        VARIANT_SIZES.mapNotNull { (base, size) ->
-            build().firstOrNull { it.id == base }?.also { a -> a.id = base + size.suffix; a.size = size; openOut(a, size.scale) }
-        }
-    }
-
-    /** The arena id without a variant's size suffix: "basin@s" is "basin". */
-    fun baseId(id: String?): String = id?.substringBefore('@') ?: ""
-
     /**
      * Grows an arena's floor plan by [k]. Positions, deck sizes and the spawn circle grow; pads
      * grow a little; thin walls (under 4 m) keep their thickness. Ramps, kickers and diamonds keep
@@ -443,7 +426,6 @@ object Arenas {
         }
     }
 
-    /** The arena or variant with [id]; an unknown variant falls back to its arena, anything else to Glass Basin. */
-    fun byId(id: String?): Arena =
-        ALL.firstOrNull { it.id == id } ?: VARIANTS.firstOrNull { it.id == id } ?: ALL.firstOrNull { it.id == baseId(id) } ?: ALL[0]
+    /** The arena with [id]; anything unknown is Glass Basin. */
+    fun byId(id: String?): Arena = ALL.firstOrNull { it.id == id } ?: ALL[0]
 }

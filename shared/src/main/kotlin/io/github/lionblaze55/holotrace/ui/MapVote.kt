@@ -101,7 +101,7 @@ fun MapVoteView(
     val canVote = myId in v.voters && !v.over
     val frac = (leftMs / (v.seconds * 1000f)).coerceIn(0f, 1f)
 
-    Box(Modifier.fillMaxSize().background(Color(0xF0030814)).clickable(remember { MutableInteractionSource() }, null) {}) {
+    Box(Modifier.fillMaxSize().background(Color(0xF0030814)).tapped().focusArea(dialog = true)) {
         GridBackdrop()
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 18.dp, vertical = 8.dp)) {
             // header: title, pool and votes in, countdown
@@ -217,6 +217,7 @@ private fun MapCard(
     val enter = remember { Animatable(0f) }
     LaunchedEffect(Unit) { delay(20L * (index % 6)); enter.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessLow)) }
     val landed = stage == VoteStage.LANDED
+    val src = remember { MutableInteractionSource() }
     val scale by animateFloatAsState(
         when { landed && lit -> 1.07f; landed -> 0.93f; lit -> 1.04f; mine && stage == VoteStage.VOTING -> 1.03f; else -> 1f },
         spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMedium), label = "scale",
@@ -248,7 +249,8 @@ private fun MapCard(
             }
             .background(Holo.panel)
             .border(if (frame.alpha > 0.5f) 2.dp else 1.dp, frame)
-            .clickable(remember { MutableInteractionSource() }, null, enabled = enabled) { onClick() }
+            .focusOutline(src)
+            .clickable(src, null, enabled = enabled) { onClick() }
             .padding(7.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {

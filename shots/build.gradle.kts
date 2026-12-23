@@ -19,7 +19,7 @@ kotlin {
     sourceSets["main"].kotlin {
         // the game's UI files that need nothing else, plus this module's own code
         srcDir("../shared/src/main/kotlin")
-        include("**/ui/Theme.kt", "**/ui/Widgets.kt", "**/ui/MapVote.kt", "**/ui/MainMenuView.kt", "**/ui/CycleSheet.kt", "**/shots/**")
+        include("**/ui/Theme.kt", "**/ui/Focus.kt", "**/ui/Widgets.kt", "**/ui/MapVote.kt", "**/ui/MainMenuView.kt", "**/ui/CycleSheet.kt", "**/shots/**")
     }
 }
 

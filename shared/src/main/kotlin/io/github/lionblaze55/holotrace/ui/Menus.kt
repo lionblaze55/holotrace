@@ -55,6 +55,7 @@ import io.github.lionblaze55.holotrace.core.data.Tracks
 import io.github.lionblaze55.holotrace.core.match.SaveData
 import io.github.lionblaze55.holotrace.core.match.Settings
 import kotlin.math.PI
+import kotlin.math.roundToInt
 
 // ------------------------------------------------------------------ main menu
 
@@ -148,6 +149,14 @@ fun HowTo(app: AppModel) {
             } else {
                 P("Riding:", "you go at top speed by yourself. A and D steer, S slows you down (hold it to brake), W or I boosts, Space jumps and K uses the item you're holding.")
                 P("Sharp turns:", "J and L are instant 90° turns to the left and right, and leave a square corner in your wake.")
+                P(
+                    "Controllers:",
+                    "plug one in and ride. The left stick steers, and pulling it back or squeezing the left trigger slows you down. The right trigger boosts, the bumpers are the sharp turns, A or B jumps, X or Y uses your item and Start pauses. In the menus the D-pad or left stick moves the highlight, A presses, B goes back and the right stick scrolls.",
+                )
+                P(
+                    "Menus by keyboard:",
+                    "the arrow keys move a highlight from button to button and Enter presses it. On a slider, left and right change it.",
+                )
                 P("Window:", "F11 fills the screen and Esc pauses.")
             }
             P(
@@ -171,15 +180,18 @@ fun SettingsScreen(app: AppModel) {
             LabeledSwitch("Pickups in campaign events", s.campPickups) { v -> app.setSettings { it.copy(campPickups = v) } }
             LabeledSwitch("Name tags over riders", s.nameTags) { v -> app.setSettings { it.copy(nameTags = v) } }
             LabeledSwitch("Show frame rate", s.showFps) { v -> app.setSettings { it.copy(showFps = v) } }
+            LabeledSlider("Volume", s.volume.toFloat(), 0f..1f, "${(s.volume * 100).roundToInt()}%") { v ->
+                app.setSettings { it.copy(volume = v.toDouble()) }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Box(Modifier.weight(1f)) {
-                    LabeledSlider("Music", s.music.toFloat(), 0f..1f, "${(s.music * 100).toInt()}%") { v ->
+                    LabeledSlider("Music", s.music.toFloat(), 0f..1f, "${(s.music * 100).roundToInt()}%") { v ->
                         app.setSettings { it.copy(music = v.toDouble()) }
                     }
                 }
-                Box(Modifier.weight(1f)) { LabeledSlider("Effects", s.sfx.toFloat(), 0f..1f, "${(s.sfx * 100).toInt()}%") { v -> app.setSettings { it.copy(sfx = v.toDouble()) } } }
+                Box(Modifier.weight(1f)) { LabeledSlider("Effects", s.sfx.toFloat(), 0f..1f, "${(s.sfx * 100).roundToInt()}%") { v -> app.setSettings { it.copy(sfx = v.toDouble()) } } }
                 Box(Modifier.weight(1f)) {
-                    LabeledSlider("Motor", s.engine.toFloat(), 0f..1f, "${(s.engine * 100).toInt()}%") { v ->
+                    LabeledSlider("Motor", s.engine.toFloat(), 0f..1f, "${(s.engine * 100).roundToInt()}%") { v ->
                         app.setSettings { it.copy(engine = v.toDouble()) }
                     }
                 }
@@ -202,16 +214,6 @@ fun SettingsScreen(app: AppModel) {
                     Text("Version ${app.platform.version}" + (if (app.save.updateCheck > 0) " · last checked ${ago(app.save.updateCheck)}" else ""), style = Holo.hint)
                 }
             } else Text("Version ${app.platform.version}", style = Holo.hint)
-            FieldLabel("Custom TURN relay (advanced)")
-            Text(
-                "Online rooms connect players directly, with public relays as a fallback. If two players still can't connect, add your own TURN server here on both devices.",
-                style = Holo.hint,
-            )
-            TextBox(s.turnUrl, "turn:your.server:3478") { v -> app.setSettings { it.copy(turnUrl = v.trim()) } }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(Modifier.weight(1f)) { TextBox(s.turnUser, "username") { v -> app.setSettings { it.copy(turnUser = v.trim()) } } }
-                Box(Modifier.weight(1f)) { TextBox(s.turnPass, "password") { v -> app.setSettings { it.copy(turnPass = v.trim()) } } }
-            }
             if (!confirmReset) HoloButton("Reset all progress", small = true) { confirmReset = true }
             else FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Erase your campaign progress, stats and saved designs?", style = Holo.body.copy(color = Holo.bad), modifier = Modifier.align(Alignment.CenterVertically))
@@ -272,7 +274,7 @@ fun CampaignScreen(app: AppModel) {
                         val map = if (mode == "arena") Arenas.byId(e.map).name else Tracks.byId(e.map).name
                         Column(Modifier.width(200.dp).background(if (done) Color(0xD60E2A2A) else Holo.panel2)
                             .border(1.dp, if (e.rival != null) Holo.orange.copy(alpha = 0.6f) else Holo.line2)
-                            .clickable { app.audio.synth.sfx.click(); open = ti to e }.padding(12.dp)) {
+                            .press { app.audio.synth.sfx.click(); open = ti to e }.padding(12.dp)) {
                             Text(e.title.uppercase() + if (done) "  ✓" else "", style = Holo.heading.copy(fontSize = 14.sp, color = Holo.text))
                             Text("$map · ${e.bots + 1} riders" + if (e.rival != null) " · Rival" else "", style = Holo.hint)
                             Text(goalText(mode, e), style = Holo.hint)
@@ -312,14 +314,8 @@ fun CampaignScreen(app: AppModel) {
 /** A dialog over a dimmed screen. */
 @Composable
 fun Modal(onDismiss: () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
-    Box(Modifier.fillMaxSize().background(Color(0xD601050C))
-        .clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { onDismiss() }, contentAlignment = Alignment.Center) {
-        Panel(
-            Modifier.widthIn(max = 520.dp).padding(16.dp).clickable(
-                remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null,
-            ) {}.verticalScroll(rememberScrollState()),
-            content = content,
-        )
+    Box(Modifier.fillMaxSize().background(Color(0xD601050C)).tapped { onDismiss() }, contentAlignment = Alignment.Center) {
+        Panel(Modifier.widthIn(max = 520.dp).padding(16.dp).tapped().verticalScroll(rememberScrollState()).focusArea(dialog = true), content = content)
     }
 }
 

@@ -18,9 +18,6 @@ fun clockMs(): Long = System.nanoTime() / 1_000_000
 /** A newer version on GitHub. [url] is the download for this kind of device, [size] bytes long. */
 data class Release(val version: String, val notes: String, val url: String, val size: Long)
 
-/** Your own TURN relay for online rooms (Settings), or blanks. */
-data class Turn(val url: String, val user: String, val pass: String)
-
 /** The device: its UI thread, clipboard, network and updates. */
 interface Platform {
     /** Runs coroutines on the UI thread. */

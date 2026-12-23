@@ -7,7 +7,6 @@ package io.github.lionblaze55.holotrace.pc
 import io.github.lionblaze55.holotrace.net.ClientEvents
 import io.github.lionblaze55.holotrace.net.HostEvents
 import io.github.lionblaze55.holotrace.net.Online
-import io.github.lionblaze55.holotrace.platform.Turn
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -50,16 +49,15 @@ class OnlineTest {
 
     /** Everything one side saw, in order, as text. */
     private class Log { val seen = LinkedBlockingQueue<String>(); fun next(): String? = seen.poll(12, SECONDS) }
-    private val noTurn = Turn("", "", "")
     private fun msg(t: String) = JsonObject(mapOf("t" to JsonPrimitive(t)))
-    private fun host(log: Log) = Online.Host(PcRtc, "ABCDE", noTurn, object : HostEvents {
+    private fun host(log: Log) = Online.Host(PcRtc, "ABCDE", object : HostEvents {
         override fun onReady(address: String) { log.seen += "ready $address" }
         override fun onJoin(id: String) { log.seen += "$id joined" }
         override fun onMessage(id: String, o: JsonObject) { log.seen += "$id said $o" }
         override fun onLeave(id: String) { log.seen += "$id left" }
         override fun onError(message: String) { log.seen += message }
     })
-    private fun client(code: String, log: Log) = Online.Client(PcRtc, code, noTurn, object : ClientEvents {
+    private fun client(code: String, log: Log) = Online.Client(PcRtc, code, object : ClientEvents {
         override fun onOpen() { log.seen += "open" }
         override fun onMessage(o: JsonObject) { log.seen += "$o" }
         override fun onClose(reason: String) { log.seen += reason }

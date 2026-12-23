@@ -1,9 +1,8 @@
 /*
  * Every map in one place, with its size, for the lobby's map pools and the map vote.
  *
- * Each arena is built at one size (see Arenas.SIZES), and a couple also come as a variant at
- * another size. Skyways are sorted into sizes by the length of their lap: the shortest third are
- * small, the longest third large.
+ * Each arena is built at one size (see Arenas.SIZES). Skyways are sorted into sizes by the length
+ * of their lap: the shortest third are small, the longest third large.
  *
  * Map pools are what the room leader picks in the lobby: one map, or a pool to vote from.
  * Pool names are the strings in [Maps.POOLS]; an empty pool means "just the one map".
@@ -17,13 +16,12 @@ import kotlin.math.min
 /**
  * How big a map is.
  * @property label what the lobby and the vote cards call it.
- * @property suffix added to the id of an arena variant built at this size ("basin@s").
  * @property scale how far an arena's compact floor plan is opened out at this size (see Arenas.openOut).
  */
-enum class MapSize(val label: String, val suffix: String, val scale: Double) {
-    SMALL("Small", "@s", 1.2),
-    MEDIUM("Medium", "@m", 1.5),
-    LARGE("Large", "@l", 2.3);
+enum class MapSize(val label: String, val scale: Double) {
+    SMALL("Small", 1.2),
+    MEDIUM("Medium", 1.5),
+    LARGE("Large", 2.3);
 
     companion object {
         /** The size named [s] ("small", "medium", "large"), or null. */
@@ -33,7 +31,7 @@ enum class MapSize(val label: String, val suffix: String, val scale: Double) {
 
 /**
  * One map as the lobby and vote screen see it.
- * @property id what goes in the match setup ("halo", "basin@s", "sunfall").
+ * @property id what goes in the match setup ("halo", "sunfall").
  * @property tint the map's light colour as 0xRRGGBB, for its card.
  */
 data class MapInfo(val id: String, val name: String, val desc: String, val size: MapSize, val race: Boolean, val tint: Int)
@@ -72,10 +70,10 @@ object Maps {
         sorted.mapIndexed { i, t -> t.id to when { i < n / 3 -> MapSize.SMALL; i < n - n / 3 -> MapSize.MEDIUM; else -> MapSize.LARGE } }.toMap()
     }
 
-    /** Every map for a mode: the arenas and their variants, or every skyway. Small first. */
+    /** Every map for a mode: the arenas, or the skyways. Small first. */
     fun all(race: Boolean): List<MapInfo> =
         if (race) Tracks.ALL.mapIndexed { i, t -> MapInfo(t.id, t.name, t.desc, trackSize.getValue(t.id), true, TRACK_TINTS[i % TRACK_TINTS.size]) }.sortedBy { it.size.ordinal }
-        else (Arenas.ALL + Arenas.VARIANTS).map { MapInfo(it.id, it.name, it.desc, it.size, false, it.tint) }.sortedBy { it.size.ordinal }
+        else Arenas.ALL.map { MapInfo(it.id, it.name, it.desc, it.size, false, it.tint) }.sortedBy { it.size.ordinal }
 
     /** The map with [id], or null if there isn't one for this mode. */
     fun info(id: String?, race: Boolean): MapInfo? = all(race).firstOrNull { it.id == id }

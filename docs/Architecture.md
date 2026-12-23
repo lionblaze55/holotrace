@@ -77,6 +77,11 @@ the GL thread; on Linux the main loop does:
 
 Compose never touches the game directly. It reads `Engine.hud` once per frame and posts commands.
 
+The menus can be worked without a mouse or a finger: `ui/Focus.kt` draws the highlight, says where it
+starts on each screen and dialog, and keeps it inside a dialog. On Linux, `UiLayer` turns arrow keys
+nothing else wanted into moves of the highlight, and `Gamepad` presses those keys for a controller.
+On Android the system moves it for a D-pad by itself.
+
 On Android, Compose draws in a view of its own above the game. On Linux both draw into one window with
 one OpenGL context, one after the other, and each leaves OpenGL set up its own way. `UiLayer.draw` puts
 that right both ways: it tells Skia (which Compose draws with) to forget what it knew before drawing,

@@ -33,6 +33,7 @@ import io.github.lionblaze55.holotrace.platform.AndroidPlatform
 import io.github.lionblaze55.holotrace.store.SaveStore
 import io.github.lionblaze55.holotrace.ui.AppModel
 import io.github.lionblaze55.holotrace.ui.HolotraceUi
+import io.github.lionblaze55.holotrace.ui.Nav
 import io.github.lionblaze55.holotrace.ui.Screen
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
@@ -157,18 +158,28 @@ class MainActivity : ComponentActivity() {
     }
     override fun onDestroy() { super.onDestroy(); app.endSession(); audio.stop() }
 
-    /** Keyboard and controller buttons go to the controls during play, and to the menus otherwise. */
+    /**
+     * Keyboard and controller buttons go to the controls during a match, and to the menus otherwise.
+     * There, Android moves the highlight with the D-pad and presses with A by itself; this only
+     * says that keys are in use, so the highlight shows (see Focus.kt).
+     */
     override fun dispatchKeyEvent(e: KeyEvent): Boolean {
         if (app.screen == Screen.PLAY && e.keyCode != KeyEvent.KEYCODE_BACK) {
             val used = controls.key(e.keyCode, e.action == KeyEvent.ACTION_DOWN)
             if (used) return true
-        }
+        } else if (e.keyCode != KeyEvent.KEYCODE_BACK) Nav.byKeys = true
         return super.dispatchKeyEvent(e)
     }
 
-    /** A controller's left stick and left trigger (which comes as one of two axes, depending on the controller). */
+    /** A touch puts the highlight away again. */
+    override fun dispatchTouchEvent(e: MotionEvent): Boolean { Nav.byKeys = false; return super.dispatchTouchEvent(e) }
+
+    /**
+     * A controller's left stick and left trigger (which comes as one of two axes, depending on the
+     * controller). In the menus the stick is left to Android, which turns it into D-pad presses.
+     */
     override fun dispatchGenericMotionEvent(e: MotionEvent): Boolean {
-        if (e.source and InputDevice.SOURCE_JOYSTICK == InputDevice.SOURCE_JOYSTICK && e.action == MotionEvent.ACTION_MOVE) {
+        if (app.screen == Screen.PLAY && e.source and InputDevice.SOURCE_JOYSTICK == InputDevice.SOURCE_JOYSTICK && e.action == MotionEvent.ACTION_MOVE) {
             controls.stick(e.getAxisValue(MotionEvent.AXIS_X), e.getAxisValue(MotionEvent.AXIS_Y),
                 maxOf(e.getAxisValue(MotionEvent.AXIS_LTRIGGER), e.getAxisValue(MotionEvent.AXIS_BRAKE)))
             return true

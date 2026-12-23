@@ -29,9 +29,27 @@ desktop includes.
 | Space | Jump |
 | K | Use the item you're holding |
 | Esc | Pause, or go back in the menus; on the main menu, quit |
+| Arrows and Enter | In the menus, move the highlight and press what it's on |
 | F11 | Full screen |
 
 You ride at top speed by yourself, as on the phone. The arrow keys also steer, boost and slow down.
+
+## Controllers
+
+Plug in a controller, or pair one over Bluetooth, and ride. The game says "Controller ready" when it
+sees one. The buttons are the same as [on Android](Controls.md#controllers): the left stick steers
+and slows you down when pulled back, the left trigger slows you by how far you squeeze it, the right
+trigger boosts, the bumpers are the sharp turns, A or B jumps, X or Y uses your item and Start
+pauses.
+
+In the menus the D-pad or the left stick moves an orange highlight from button to button, A presses
+it and B goes back. On a slider, left and right change it. The right stick scrolls. Typing a room
+code or a name still takes the keyboard.
+
+Xbox, PlayStation and Switch Pro controllers are known, along with several hundred others. If the
+game says it doesn't know your controller's layout, start it from a terminal: it prints the
+controller's name and id there, which is what a bug report needs. Running it through Steam also
+works, because Steam tells games the layout itself.
 
 ## Playing with others
 
@@ -51,8 +69,7 @@ smaller.
 
 ## Not there yet
 
-- Changing the keys
-- Controllers
+- Changing the keys or a controller's buttons
 
 ## Your save
 

@@ -43,6 +43,11 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -66,6 +71,7 @@ fun HoloButton(
             .background(if (primary) holoGradient else darkGradient)
             .border(1.dp, if (primary) Color.Transparent else Holo.line)
             .drawBehind { drawRect(if (primary) Color.White else Holo.cyan, size = this.size.copy(width = 3.dp.toPx())) }
+            .focusOutline(src)
             .clickable(src, null, enabled = enabled) { onClick() }
             .padding(horizontal = if (small) 14.dp else 20.dp, vertical = if (small) 8.dp else if (big) 15.dp else 12.dp),
     ) {
@@ -113,7 +119,8 @@ fun ScreenFrame(title: String, onBack: (() -> Unit)?, right: @Composable RowScop
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(Holo.line))
         Spacer(Modifier.height(12.dp))
-        content()
+        // the highlight starts in here, not on Back
+        Column(Modifier.fillMaxWidth().weight(1f).focusArea(), content = content)
     }
 }
 
@@ -134,8 +141,17 @@ fun FieldLabel(text: String) = Text(text.uppercase(), style = Holo.hint.copy(fon
 fun LabeledSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, shown: String, steps: Int = 0, onChange: (Float) -> Unit) {
     Column {
         Row { FieldLabel(label); Spacer(Modifier.weight(1f)); Text(shown, style = Holo.hint) }
+        val src = remember { MutableInteractionSource() }
+        // with the highlight on it, left and right move it: a notch if it has notches, otherwise a twentieth of the way
+        val nudge = (range.endInclusive - range.start) / (if (steps > 0) steps + 1 else 20)
+        fun moved(by: Float): Boolean { onChange((value + by).coerceIn(range)); return true }
         Slider(
-            value, onChange, valueRange = range, steps = steps,
+            value, onChange,
+            Modifier.focusOutline(src).onKeyEvent {
+                if (it.type != KeyEventType.KeyDown) false
+                else when (it.key) { Key.DirectionLeft -> moved(-nudge); Key.DirectionRight -> moved(nudge); else -> false }
+            },
+            valueRange = range, steps = steps, interactionSource = src,
             colors = SliderDefaults.colors(thumbColor = Holo.orange, activeTrackColor = Holo.orange, inactiveTrackColor = Holo.line),
         )
     }
@@ -144,9 +160,10 @@ fun LabeledSlider(label: String, value: Float, range: ClosedFloatingPointRange<F
 /** A labelled on/off switch with an optional hint. */
 @Composable
 fun LabeledSwitch(label: String, on: Boolean, hint: String? = null, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable { onChange(!on) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().press { onChange(!on) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) { Text(label, style = Holo.body.copy(fontWeight = FontWeight.Bold)); if (hint != null) Text(hint, style = Holo.hint) }
-        Switch(on, onChange, colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = Holo.orange, uncheckedTrackColor = Holo.panel2))
+        // the row is the button; the switch only shows the state, so the highlight stops here once
+        Switch(on, null, colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = Holo.orange, uncheckedTrackColor = Holo.panel2))
     }
 }
 
@@ -163,7 +180,7 @@ fun Choice(label: String, options: List<Pair<String, String>>, selected: String,
 @Composable
 fun Swatch(color: Color, selected: Boolean, size: Dp = 40.dp, label: String? = null, onClick: () -> Unit) {
     Box(
-        Modifier.size(size).background(color).border(2.dp, if (selected) Color.White else Color(0x1FFFFFFF)).clickable { onClick() },
+        Modifier.size(size).background(color).border(2.dp, if (selected) Color.White else Color(0x1FFFFFFF)).press { onClick() },
         contentAlignment = Alignment.Center,
     ) {
         if (label != null) Text(label, style = Holo.heading.copy(fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Clip)

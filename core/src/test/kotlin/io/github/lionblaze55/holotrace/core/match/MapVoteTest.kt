@@ -22,20 +22,8 @@ class MapVoteTest {
             assertTrue("${if (race) "race" else "arena"} $size has ${pool.size} maps", pool.size >= 3)
             assertTrue(pool.all { it.size == size })
         }
-        // most arenas are built at one size; variants are the exception
-        assertTrue(Arenas.VARIANTS.size < Arenas.ALL.size / 3)
-        assertEquals(Arenas.ALL.size + Arenas.VARIANTS.size, Maps.all(false).size)
+        assertEquals(Arenas.ALL.size, Maps.all(false).size)
         assertEquals(Tracks.ALL.size, Maps.all(true).size)
-    }
-
-    @Test
-    fun variantsResolveAndDiffer() {
-        for (v in Arenas.VARIANTS) {
-            assertEquals(v, Arenas.byId(v.id))
-            val base = Arenas.byId(Arenas.baseId(v.id))
-            assertTrue(base !== v && base.size != v.size)
-            assertTrue(Math.abs(base.radius - v.radius) > 1)
-        }
     }
 
     @Test
