@@ -5,6 +5,7 @@ package io.github.lionblaze55.holotrace.core.sim
 
 import io.github.lionblaze55.holotrace.core.data.Design
 import io.github.lionblaze55.holotrace.core.data.Stats
+import kotlin.math.abs
 import kotlin.math.hypot
 
 /**
@@ -146,8 +147,11 @@ class Cycle(slot: PlayerSlot, val idx: Int, var stats: Stats) {
         if (!emitting) return segN.toDouble()
         var left = back
         val live = hypot(x - lpx, z - lpz)
-        if (left < live) return segN + 1 - left / live
-        left -= live
+        if (stillOnNewest(x, z)) left += live
+        else {
+            if (left < live) return segN + 1 - left / live
+            left -= live
+        }
         var n = segN; var ex = lpx; var ez = lpz
         for (i in segs.indices.reversed()) {
             val s = segs[i]
@@ -157,6 +161,17 @@ class Cycle(slot: PlayerSlot, val idx: Int, var stats: Stats) {
             left -= len; n = s.n; ex = s.ax; ez = s.az
         }
         return n.toDouble()
+    }
+
+    /**
+     * True if ([x], [z]) hasn't reached the end of the newest wake segment. Segments are laid at the end of a tick, but
+     * the cycle is drawn between ticks, so for a frame or two it's drawn a little way back along the one just laid.
+     */
+    private fun stillOnNewest(x: Double, z: Double): Boolean {
+        val s = segs.lastOrNull() ?: return false
+        val dx = s.bx - s.ax; val dz = s.bz - s.az; val rx = x - lpx; val rz = z - lpz
+        val along = rx * dx + rz * dz
+        return along < 0 && abs(rx * dz - rz * dx) < -along * 0.3
     }
 
     /** How high the wake's foot is at [place], as [wakeAt] gives it. */

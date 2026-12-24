@@ -69,6 +69,21 @@ class BumpTest {
         assertTrue("4 m back it's where the cycle was when it was there", a.wakeY(a.wakeAt(4.0, a.x, a.z)) > a.y + 0.2)
     }
 
+    @Test fun theWakeIsDrawnFromTheBackTyreBetweenTicksToo() {
+        val g = match("dart", "dart"); val a = g.cycle("a")!!
+        put(a, -60.0, 0.0, 0.0); put(g.cycle("b")!!, 0.0, 120.0, 0.0)
+        run(g, 20, 40.0, 0.0)
+        repeat(12) {   // long enough to lay a few segments
+            run(g, 1, 40.0, 0.0)
+            for (between in listOf(0.0, 0.3, 0.7, 1.0)) {
+                g.interpolate(between)
+                val at = a.wakeAt(a.stats.half, a.rx, a.rz); val n = at.toInt(); val s = a.segs.firstOrNull { it.n == n }
+                val x = if (s != null) s.ax + (s.bx - s.ax) * (at - n) else a.lpx + (a.rx - a.lpx) * (at - n)
+                assertEquals("metres from its middle to its wake, $between of the way into a tick", a.stats.half, a.rx - x, 0.02)
+            }
+        }
+    }
+
     /**
      * B rides straight across at 40 m/s; A comes in from the side at [angle] degrees and [v] m/s, so that
      * they meet [behind] metres behind B's middle. Stops a moment after they touch.

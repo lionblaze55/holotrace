@@ -66,6 +66,8 @@ object VenueBuilder {
     private val ORANGE = Col.hex(0xff7a1a)
     private val HORIZON = Col.hex(0x2b8cff)
     private val KERB_WHITE = Col.hex(0xeef6ff)
+    /** How far in from the edge of the road its kerbs reach, in metres. */
+    private const val KERB_IN = 2.0
     /** How tall the rails beside a skyway are, and low blockades with them. */
     private const val RAIL_H = 2.2f
     /** How wide a blockade's glowing edges are. */
@@ -209,7 +211,8 @@ object VenueBuilder {
         k.lit().add(g, body, if (d.slab > 0) tint * 0.12f else lit); k.lines.addPositions(edges(g, 20f), tint * 1.5f)
         floor.addAll(upQuad(x - hx, z - hz, x + hx, z + hz) { _, _ -> h + 0.03f })
         // a glowing band round its top edge, and round a bridge's underside too
-        val cs = listOf(x - hx to z - hz, x + hx to z - hz, x + hx to z + hz, x - hx to z + hz)
+        val ox = hx + BAND_OUT; val oz = hz + BAND_OUT
+        val cs = listOf(x - ox to z - oz, x + ox to z - oz, x + ox to z + oz, x - ox to z + oz)
         for (i in 0 until 4) {
             val (ax, az) = cs[i]; val (bx, bz) = cs[(i + 1) % 4]
             band(k, v(ax, h, az), v(bx, h, bz), minOf(0.45f, h - b), tint * EDGE_GLOW)
@@ -293,17 +296,26 @@ object VenueBuilder {
         return Venue(false, k.finish(), k.glows.toArray(), bounds, 0f, t.len.toFloat())
     }
 
-    /** The road itself: u across (0..1), v the distance along it in metres. */
+    /**
+     * The road itself: u across (0..1), v the distance along it in metres. A strip along each edge is
+     * its own piece: where a bend climbs, one flat piece right across would poke up through the kerbs.
+     */
     private fun roadSurface(k: Kit, t: Track) {
         val road = UvBatch()
         for (i in 0 until t.n) {
             if (hole(t, i)) continue
             val a = t.s[i]; val b = t.s[(i + 1) % t.n]
             val va = (i * t.step).toFloat(); val vb = ((i + 1) * t.step).toFloat()
-            road.quad(
-                edge(a, 1), edge(b, 1), edge(b, -1), edge(a, -1),
-                floatArrayOf(1f, va), floatArrayOf(1f, vb), floatArrayOf(0f, vb), floatArrayOf(0f, va),
-            )
+            /** The piece from [right] to [left] metres in from the right-hand edge at a station of half width hw. */
+            fun piece(right: (Station) -> Double, left: (Station) -> Double) {
+                fun u(q: Station, d: Double) = (1 - d / (2 * q.hw)).toFloat()
+                val ar = right(a); val br = right(b); val al = left(a); val bl = left(b)
+                road.quad(
+                    edge(a, 1, ar), edge(b, 1, br), edge(b, 1, bl), edge(a, 1, al),
+                    floatArrayOf(u(a, ar), va), floatArrayOf(u(b, br), vb), floatArrayOf(u(b, bl), vb), floatArrayOf(u(a, al), va),
+                )
+            }
+            piece({ 0.0 }, { KERB_IN }); piece({ KERB_IN }, { 2 * it.hw - KERB_IN }); piece({ 2 * it.hw - KERB_IN }, { 2 * it.hw })
         }
         k.parts += Part(PartKind.ROAD, road.v.toArray(), State.OPAQUE, tint = CYAN)
     }
@@ -349,7 +361,7 @@ object VenueBuilder {
             for (side in intArrayOf(1, -1)) {
                 val q0 = t.s[i]; val q1 = t.s[(i + 1) % t.n]
                 val a = edge(q0, side, 0.5, 0.04); val b = edge(q1, side, 0.5, 0.04)
-                val a2 = edge(q0, side, 2.0, 0.04); val b2 = edge(q1, side, 2.0, 0.04)
+                val a2 = edge(q0, side, KERB_IN, 0.04); val b2 = edge(q1, side, KERB_IN, 0.04)
                 k.flat().addPositions(floatArrayOf(*a, *b, *b2, *a, *b2, *a2), c)
             }
         }
@@ -480,6 +492,8 @@ object VenueBuilder {
 
     /** The colour of the thick outlines along anything you can hit, against the arena's tint: the same as its edge lines. */
     private const val EDGE_GLOW = 1.5f
+    /** How far a thick outline stands off the wall it runs along, in metres, so the wall can't show through it. */
+    private const val BAND_OUT = 0.03f
 
     /** A thick line: a band hanging [hgt] down from the edge a to b (a negative [hgt] stands up from it), along a face you can hit. */
     private fun band(k: Kit, a: FloatArray, b: FloatArray, hgt: Float, c: Col) {
@@ -609,11 +623,13 @@ object VenueBuilder {
         }
     }
 
-    /** A glowing band round the top edge of a round deck of radius [r], [h] high. */
-    private fun rim(k: Kit, cx: Float, cz: Float, r: Float, h: Float, n: Int, c: Col) {
+    /** A glowing band round the top edge of a round deck of radius [r], [h] high, or round the hole in a ring ([inner]). */
+    private fun rim(k: Kit, cx: Float, cz: Float, r: Float, h: Float, n: Int, c: Col, inner: Boolean = false) {
+        // (on the outside, far enough that the middles of its flat pieces clear the wall too)
+        val out = if (inner) r - BAND_OUT else r / cos(PI.toFloat() / n) + BAND_OUT
         for (i in 0 until n) {
             val a0 = i * 2 * PI.toFloat() / n; val a1 = (i + 1) * 2 * PI.toFloat() / n
-            band(k, v(cx + cos(a0) * r, h, cz + sin(a0) * r), v(cx + cos(a1) * r, h, cz + sin(a1) * r), minOf(0.45f, h), c)
+            band(k, v(cx + cos(a0) * out, h, cz + sin(a0) * out), v(cx + cos(a1) * out, h, cz + sin(a1) * out), minOf(0.45f, h), c)
         }
     }
 
@@ -636,7 +652,7 @@ object VenueBuilder {
         k.lit().add(Geo(tris.toArray(), nrm.toArray()), c, e)
         floor.addAll(top.toArray())
         k.lines.addPositions(ln.toArray(), tint * 1.5f)
-        rim(k, cx, cz, r, h, n, tint * EDGE_GLOW); rim(k, cx, cz, ri, h, n, tint * EDGE_GLOW)
+        rim(k, cx, cz, r, h, n, tint * EDGE_GLOW); rim(k, cx, cz, ri, h, n, tint * EDGE_GLOW, inner = true)
     }
 
     /** A jump ramp: a right-triangle profile ([len] long, rising to [h]) extruded [depth] along +z, like three.js ExtrudeGeometry. */

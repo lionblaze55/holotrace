@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.10.2
+
+- **Your wake no longer flashes through your back wheel.** It could show inside the wheel for a frame or two
+  each time a new piece of it was laid.
+- **The thick outlines on decks and bridges show properly.** On square ones they were mostly hidden inside
+  the walls.
+- Kerbs on sloping hairpins no longer look saw-toothed.
+
 ## 2.10.1
 
 - **B boosts on a controller on Android too**, as well as the right trigger, so the buttons are the same as
