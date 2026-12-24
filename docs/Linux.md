@@ -50,7 +50,7 @@ sees one.
 | X or Y | Use item |
 | Start | Pause |
 
-It's the layout [Android has](Controls.md#controllers), except that B jumps there.
+It's the same layout as [on Android](Controls.md#controllers).
 
 In the menus the D-pad or the left stick moves an orange highlight from button to button, A presses
 it and B goes back. On a slider, left and right change it. The right stick scrolls. Typing a room

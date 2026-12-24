@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.10.1
+
+- **B boosts on a controller on Android too**, as well as the right trigger, so the buttons are the same as
+  on Linux. A jumps.
+
 ## 2.10.0
 
 - **Change your keys and controller buttons on Linux**, in Settings under Keys and buttons. Pick one and

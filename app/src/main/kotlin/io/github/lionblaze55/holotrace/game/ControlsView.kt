@@ -219,7 +219,7 @@ class ControlsView(ctx: Context, private val tilt: Tilt, private val haptics: Ha
         val first = down && code !in keys
         if (down) keys += code else keys -= code
         if (first) when (code) {
-            KeyEvent.KEYCODE_SPACE, KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_B -> input.jumps++
+            KeyEvent.KEYCODE_SPACE, KeyEvent.KEYCODE_BUTTON_A -> input.jumps++
             KeyEvent.KEYCODE_F, KeyEvent.KEYCODE_BUTTON_X, KeyEvent.KEYCODE_BUTTON_Y -> input.items++
             KeyEvent.KEYCODE_Q, KeyEvent.KEYCODE_BUTTON_L1 -> input.snapsLeft++
             KeyEvent.KEYCODE_E, KeyEvent.KEYCODE_BUTTON_R1 -> input.snapsRight++
@@ -228,7 +228,7 @@ class ControlsView(ctx: Context, private val tilt: Tilt, private val haptics: Ha
         fun k(vararg c: Int) = c.any { it in keys }
         input.keyLeft = k(KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_A)
         input.keyRight = k(KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_D)
-        input.keyBoost = k(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_W, KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.KEYCODE_BUTTON_R2)
+        input.keyBoost = k(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_W, KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_R2)
         input.keySlow = k(KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_S) || !analogTrigger && k(KeyEvent.KEYCODE_BUTTON_L2)
         return code in KNOWN
     }

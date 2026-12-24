@@ -52,16 +52,16 @@ switches it off.
 
 ## Controllers
 
-Any Bluetooth or USB controller Android recognises works. [On Linux](Linux.md#controllers) B boosts
-instead of jumping, and you can change the buttons.
+Any Bluetooth or USB controller Android recognises works. [On Linux](Linux.md#controllers) you can also
+change the buttons.
 
 | Control | Does |
 |---|---|
 | Left stick or D-pad | Steer; pull back to slow down |
 | L1 / R1 | Sharp turn left / right |
-| R2 | Boost |
+| B or R2 | Boost |
 | L2 | Slow down; all the way brakes |
-| A or B | Jump |
+| A | Jump |
 | X or Y | Use item |
 | Start | Pause |
 
