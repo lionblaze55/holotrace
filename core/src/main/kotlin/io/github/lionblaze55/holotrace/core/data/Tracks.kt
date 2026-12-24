@@ -112,8 +112,8 @@ object Tracks {
     private fun lattice(): TrackDef {
         val a = Math.toRadians(18.0); val r = 30.0; val x = 60.0; val d = (2 * r * kotlin.math.cos(a) + x) / (2 * kotlin.math.sin(a))
         val c = Course(-d * kotlin.math.cos(a), -d * kotlin.math.sin(a), 0.0, a).straight(2 * d).mark("x1")
-            .right(108.0, r, 5.0).straight(x, 2.0).right(108.0, r, 5.0).mark("xb").straight(2 * d).mark("x2")
-            .left(108.0, r, -5.0).straight(x, -2.0).left(108.0, r, -5.0).close(40.0)
+            .right(108.0, r, 5.0).straight(x, 2.0).right(108.0, r, 5.0).mark("xb").straight(d).straight(d, -3.0).mark("x2")
+            .left(108.0, r, -4.5).straight(x, -4.5).left(108.0, r).close(40.0)
         return TrackDef("lattice", "Lattice Eight", "A figure of eight. The bridge crosses right over the road you were just on.", 23.0, 3, c.pts,
             listOf(TrackPad(c.at("xb", 40.0), 0.0, "boost")),
             w(c.at("x1", -10.0) to 1.0, c.at("x1", 20.0) to 0.85, c.at("xb", -10.0) to 0.85, c.at("xb", 20.0) to 1.0,
@@ -126,7 +126,7 @@ object Tracks {
     private fun updraft(): TrackDef {
         val c = Course(-60.0, -230.0).straight(160.0).mark("up").left(720.0, 46.0, 30.0).mark("top").straight(220.0, -2.0).right(90.0, 30.0, -3.0)
             .straight(130.0, -4.0).mark("d1").right(180.0, 14.0, -4.0).straight(100.0, -3.0).mark("d2").left(180.0, 14.0, -4.0).straight(140.0, -5.0)
-            .right(90.0, 30.0, -3.0).mark("low").straight(160.0, -5.0).close(34.0)
+            .right(90.0, 30.0, -3.0).mark("low").straight(160.0, -2.0).close(34.0)
         return TrackDef("updraft", "Updraft", "Two tight turns up the helix, a bridge out over it, then hairpins all the way down.", 22.0, 2, c.pts,
             listOf(TrackPad(c.at("up", -100.0), 0.0, "boost"), TrackPad(c.at("top", 160.0), 0.0, "boost")),
             w(c.at("d1", -30.0) to 1.0, c.at("d1") to 0.62, c.at("d2", 160.0) to 0.62, c.at("d2", 200.0) to 1.0),
@@ -149,8 +149,8 @@ object Tracks {
     private fun meridian(): TrackDef {
         val c = Course(-150.0, -250.0).straight(240.0).mark("a").left(90.0, 40.0, 6.0).straight(120.0, 6.0).mark("sw").left(180.0, 14.0, 4.0).straight(80.0, 2.0)
             .right(180.0, 14.0, 4.0).mark("swx").straight(200.0).mark("g1").left(90.0, 30.0).straight(60.0).right(45.0, 26.0).left(45.0, 26.0).straight(100.0)
-            .mark("hp").left(90.0, 30.0, -6.0).straight(60.0, -6.0).left(180.0, 14.0, -6.0).straight(60.0, -4.0).right(180.0, 14.0, -4.0).mark("hpx")
-            .straight(120.0, -6.0).close(40.0)
+            .mark("hp").left(90.0, 30.0, -4.0).straight(60.0, -4.0).left(180.0, 14.0, -4.0).straight(60.0, -3.0).right(180.0, 14.0, -3.0).mark("hpx")
+            .straight(120.0, -4.0).close(40.0)
         return TrackDef("meridian", "Meridian", "The championship skyway. Everything at once.", 23.0, 3, c.pts,
             listOf(TrackPad(c.at("a", -100.0), 0.0, "boost"), TrackPad(c.at("swx", 40.0), -5.0, "boost")),
             w(c.at("sw", -30.0) to 1.0, c.at("sw") to 0.62, c.at("swx", 20.0) to 0.62, c.at("swx", 70.0) to 1.0,
@@ -159,12 +159,12 @@ object Tracks {
             blocks = gate(c.at("a", -60.0)) + gate(c.at("hp", -50.0), 0.28) + chicane(c.at("hpx", 30.0), n = 2, gapM = 44.0, tall = true, first = -1))
     }
 
-    /** Four rows joined by tight switchbacks: left, right, left, right, all the way down. */
+    /** Four rows joined by tight switchbacks: three on the way down, and the last climbs back up to the line. */
     private fun serpent(): TrackDef {
         val c = Course(-150.0, -230.0).straight(260.0).mark("r1").left(180.0, 14.0, -3.0).straight(240.0, -2.0).mark("r2").right(180.0, 14.0, -3.0)
-            .straight(240.0, -2.0).mark("r3").left(180.0, 14.0, -3.0).straight(240.0, -2.0).mark("r4").straight(20.0).mark("back")
+            .straight(240.0, -2.0).mark("r3").left(180.0, 14.0, -3.0).straight(240.0, 13.0).mark("r4").straight(20.0).mark("back")
             .left(90.0, 24.0).straight(36.0).left(90.0, 24.0).close(24.0)
-        return TrackDef("serpent", "Serpentine", "Four rows joined by tight switchbacks. Left, right, left, right, all the way down.", 23.0, 2, c.pts,
+        return TrackDef("serpent", "Serpentine", "Four rows joined by tight switchbacks. Three on the way down, then the last climbs back up.", 23.0, 2, c.pts,
             listOf(TrackPad(c.at("r1", -225.0), 0.0, "boost"), TrackPad(c.at("r2", -40.0), 0.0, "boost")),
             w(c.at("r1", -30.0) to 1.0, c.at("r1") to 0.68, c.at("back") to 0.68, c.at("back", 40.0) to 1.0),
             tunnels = listOf(TrackTunnel(c.at("r3", -230.0), 80.0)),
@@ -175,7 +175,9 @@ object Tracks {
     /** Three fast lobes, each cut by a hairpin the other way. */
     private fun trefoil(): TrackDef {
         val c = Course(0.0, -260.0)
-        for (k in 0 until 3) c.straight(150.0).mark("s$k").left(100.0, 40.0, if (k == 1) 8.0 else 4.0).mark("h$k").right(160.0, 14.0).left(180.0, 34.0, if (k == 2) -14.0 else -2.0)
+        // two lobes climb, the third comes back down and is level by the line
+        for (k in 0 until 2) c.straight(150.0).mark("s$k").left(100.0, 40.0, if (k == 1) 8.0 else 4.0).mark("h$k").right(160.0, 14.0).left(180.0, 34.0, -2.0)
+        c.straight(150.0).mark("s2").left(100.0, 40.0, -2.0).mark("h2").right(160.0, 14.0, -2.0).left(110.0, 34.0, -4.0).left(70.0, 34.0)
         val b = c.close(34.0)
         return TrackDef("trefoil", "Trefoil", "Three fast lobes, each cut by a hairpin the other way.", 23.0, 3, b.pts,
             listOf(TrackPad(b.at("s0", -140.0), 0.0, "boost"), TrackPad(b.at("s2", -140.0), 0.0, "boost")),

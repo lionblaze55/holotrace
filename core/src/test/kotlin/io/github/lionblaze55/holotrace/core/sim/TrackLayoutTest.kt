@@ -1,7 +1,8 @@
 /*
  * Checks every track's layout: the road never runs into another stretch of itself at the same
- * height, corners are never so tight that the road folds over on its inside, and every blockade
- * leaves a way past. With -Pholotrace.trackdump=<folder> it also writes each track out as JSON
+ * height, corners are never so tight that the road folds over on its inside, slopes are never
+ * steep enough to look like a wall, the start line is on level road, and every blockade leaves a
+ * way past. With -Pholotrace.trackdump=<folder> it also writes each track out as JSON
  * for plotting.
  */
 package io.github.lionblaze55.holotrace.core.sim
@@ -33,6 +34,27 @@ class TrackLayoutTest {
         for (d in Tracks.ALL) {
             val t = Track(d)
             for (q in t.s) assertTrue("${d.id}: at ${q.d} m the corner (radius ${"%.0f".format(1 / abs(q.curv))} m) is tighter than the road is wide", abs(q.curv) * (q.hw + 2) < 1)
+        }
+    }
+
+    @Test fun slopesNeverLookLikeAWall() {
+        for (d in Tracks.ALL) {
+            val t = Track(d); val n = t.n
+            for (i in 0 until n) {
+                val slope = (t.s[(i + 1) % n].y - t.s[(i - 1 + n) % n].y) / (2 * t.step)
+                assertTrue("${d.id}: the road is ${"%.0f".format(slope * 100)}% steep at ${i * t.step} m", abs(slope) < 0.21)
+            }
+        }
+    }
+
+    /** The grid, the line and the road just past it are level, so you can see where you're going at the start and the finish. */
+    @Test fun theStartLineIsLevel() {
+        for (d in Tracks.ALL) {
+            val t = Track(d); val n = t.n
+            for (m in -40..20 step 2) {
+                val up = t.s[((m / 2) + n) % n].y - t.s[0].y
+                assertTrue("${d.id}: the road is ${"%.1f".format(up)} m off the line's height at $m m from it", abs(up) < 0.4)
+            }
         }
     }
 

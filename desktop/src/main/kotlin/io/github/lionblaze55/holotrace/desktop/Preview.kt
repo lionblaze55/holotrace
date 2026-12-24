@@ -58,8 +58,8 @@ fun main(args: Array<String>) {
                     r, parts[1], parts.getOrElse(2) { "35" }.toDouble(), parts.getOrElse(3) { "35" }.toDouble(),
                     parts.getOrElse(4) { "1.1" }.toDouble(), parts.getOrElse(5) { "6" }.toDouble(), w, h,
                 )
-                // road:<track>:<block number>:<metres back>:<height> looks down the road at one of its blocks
-                "road" -> road(r, parts[1], parts.getOrElse(2) { "0" }.toInt(), parts.getOrElse(3) { "45" }.toDouble(), parts.getOrElse(4) { "6" }.toDouble(), w, h)
+                // road:<track>:<block number, or start>:<metres back>:<height> looks down the road at one of its blocks or the start line
+                "road" -> road(r, parts[1], parts.getOrElse(2) { "0" }.toIntOrNull(), parts.getOrElse(3) { "45" }.toDouble(), parts.getOrElse(4) { "6" }.toDouble(), w, h)
                 "cine" -> { cine(r, hl, parts, shot.replace(':', '_').replace('@', '_'), w, h); if (parts.size > 5) continue }
                 "slip" -> slip(r, parts.getOrElse(1) { "sunfall" }, parts.getOrElse(2) { "0" }.toInt(), w, h)
                 else -> error("unknown shot $shot")
@@ -181,12 +181,12 @@ private fun smoke(gl: Gl) {
     gl.useProgram(p); gl.drawArrays(Gl.TRIANGLES, 0, 3)
 }
 
-/** The road on [map] seen from [back] metres before its block number [bi], [up] metres up, after a few seconds of racing. */
-private fun road(r: Renderer, map: String, bi: Int, back: Double, up: Double, w: Int, h: Int) {
+/** The road on [map] seen from [back] metres before its block number [bi] (the start line if null), [up] metres up, after a few seconds of racing. */
+private fun road(r: Renderer, map: String, bi: Int?, back: Double, up: Double, w: Int, h: Int) {
     val g = Game(MatchConfig(Mode.RACE, map, riders(6), introSeconds = 0.0))
     r.setVenue(g)
-    val t = g.track!!; val b = t.blocks[bi]; val n = t.n
-    val e = t.s[((b.i - (back / t.step).toInt()) % n + n) % n]; val f = t.s[(b.i + 4) % n]
+    val t = g.track!!; val at = bi?.let { t.blocks[it].i } ?: 0; val n = t.n
+    val e = t.s[((at - (back / t.step).toInt()) % n + n) % n]; val f = t.s[(at + 4) % n]
     r.fixedCamera = floatArrayOf(e.x.toFloat(), (e.y + up).toFloat(), e.z.toFloat(), f.x.toFloat(), f.y.toFloat(), f.z.toFloat())
     for (i in 0 until 240) { g.step(); for (ev in g.drainEvents()) r.onEvent(ev, g); if (i % 6 == 0 || i > 236) { g.interpolate(1.0); r.frame(g, "b0", 1 / 60f, w, h) } }
     r.fixedCamera = null

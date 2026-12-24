@@ -21,6 +21,7 @@ Each argument is one picture, written to `desktop/out/`:
 | `cycle:<id>:<heading>:<steer>[:<wheels>]` | One cycle held still on the garage stand: heading in degrees (0 is side-on, 90 head-on), steer from -1 to 1 (positive turns right), and optionally a wheel style. |
 | `arena:<map>:<seconds>` | Six bots in a deathmatch on that deck, after that many seconds. |
 | `race:<skyway>:<seconds>` | Six bots racing on that skyway. |
+| `road:<skyway>:<block>:<metres back>:<height>` | Looks down the road at one of its blockades (numbered from 0), or at the start line if the block is `start`. |
 | `intro:<map>:<seconds>` | The opening flyover at that moment (the rez-in starts at 8.2 s). |
 | `glance:<degrees>:<speed>` | A rider glancing off a wake at that angle, at that fraction of top speed, just after the hit. |
 | `cine:<angle>:<map>:<seconds>[:<rider>[:<length>]]` | A bot match from a film camera. Angles: `front`, `side`, `tail`, `wheel`, `crane`, `chase`, `wide`. Rider 0 is the first. With a length in seconds it films an `.mp4` at 60 frames a second instead of taking a picture (needs ffmpeg). |

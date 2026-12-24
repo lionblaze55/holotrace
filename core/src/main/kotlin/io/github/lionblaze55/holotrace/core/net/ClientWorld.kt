@@ -219,24 +219,16 @@ class ClientWorld(val cfg: MatchConfig, val localId: String) : SceneState {
             // the rest is eased in over the next few frames (see predict), so it never shows as a jump
             else { fix[0] = dx; fix[1] = dz; fix[2] = dh }
             shiftPrediction(p, 0.0, 0.0, 0.0, (c.v - rec[4]) * 0.3)
-            p.boost += (c.boost - p.boost) * 0.3
-            p.shield = c.shield; p.phaseT = c.phaseT; p.invulnT = c.invulnT; p.item = c.item; p.surgeT = c.surgeT
-            if (!p.air && c.air) { p.air = true; p.vy = c.vy; p.y = hp[2] }
-            p.kx = c.kx; p.kz = c.kz
-            hostGlanced = false
-            return
+        } else {
+            // nothing to compare with yet (the first moments, or after a long stall): follow the host's
+            // position, carried on by half the round trip
+            val lat = min(0.4, rtt / 2)
+            val ax = hp[0] + cos(hp[3]) * c.v * lat; val az = hp[1] + sin(hp[3]) * c.v * lat
+            if (hostGlanced || hypot(ax - p.x, az - p.z) > 9) { p.x = ax; p.z = az; p.h = hp[3]; ppx = Double.NaN }
+            else { p.x += (ax - p.x) * 0.12; p.z += (az - p.z) * 0.12; p.h += wrapAng(hp[3] + c.steer * c.stats.turn * lat - p.h) * 0.1 }
+            p.v += (c.v - p.v) * 0.25
         }
-        // no echo from the host (an older version): guess, carrying its position on by half the round trip
-        val lat = min(0.4, rtt / 2)
-        val ax = hp[0] + cos(hp[3]) * c.v * lat; val az = hp[1] + sin(hp[3]) * c.v * lat
-        val err = hypot(ax - p.x, az - p.z)
-        if (err > 9) { p.x = ax; p.z = az; p.h = hp[3]; ppx = Double.NaN }
-        else if (hostGlanced) {
-            // a bounce changes your line sharply: follow the host's heading now, and close most of the gap
-            p.h = hp[3]; p.x += (ax - p.x) * 0.6; p.z += (az - p.z) * 0.6
-        }
-        else { p.x += (ax - p.x) * 0.12; p.z += (az - p.z) * 0.12; p.h += wrapAng(hp[3] + c.steer * c.stats.turn * lat - p.h) * 0.1 }
-        p.v += (c.v - p.v) * 0.25; p.boost += (c.boost - p.boost) * 0.3
+        p.boost += (c.boost - p.boost) * 0.3
         p.shield = c.shield; p.phaseT = c.phaseT; p.invulnT = c.invulnT; p.item = c.item; p.surgeT = c.surgeT
         if (!p.air && c.air) { p.air = true; p.vy = c.vy; p.y = hp[2] }
         p.kx = c.kx; p.kz = c.kz

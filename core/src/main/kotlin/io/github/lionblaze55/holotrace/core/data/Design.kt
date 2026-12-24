@@ -182,10 +182,8 @@ class Design private constructor(private val v: Map<String, Any?>) {
             if (Paints.isHex(trail)) out["trail"] = Paints.brighten(trail)
             if (Paints.byId(out["body"] as String).special != null) out["body"] = "graphite"
             for (g in DesignSchema.BODY_PARTS + DesignSchema.RIDER_PARTS) out[g.key] = pick(src[g.key], g.options.map { it.id }, g.default)
-            // old saves had a "build" of slim/standard/broad instead of the bulk slider
-            val legacyBulk = when (src["build"]) { "slim" -> 0.9; "broad" -> 1.14; else -> 1.0 }
             for (s in DesignSchema.BODY_SLIDERS + DesignSchema.RIDER_SLIDERS) {
-                val raw = (src[s.key] as? Number)?.toDouble()?.takeIf { it.isFinite() } ?: if (s.key == "bulk") legacyBulk else 1.0
+                val raw = (src[s.key] as? Number)?.toDouble()?.takeIf { it.isFinite() } ?: 1.0
                 out[s.key] = (raw.coerceIn(s.min, s.max) * 100).roundToLong() / 100.0
             }
             return Design(out)

@@ -57,7 +57,8 @@ class Course(private var x: Double = 0.0, private var z: Double = 0.0, private v
     /**
      * Closes the loop: the shortest of turn, straight, turn (each turn on a [radius] metre arc,
      * either way) from here back to the start, arriving facing the start's way. The road returns
-     * to the start's height along it.
+     * to the start's height along it. That can be a very short way, so bring the road back to about
+     * that height first: whatever is left over is climbed or dropped here, right at the start line.
      */
     fun close(radius: Double): Built {
         val best = dubins(radius) ?: error("can't close this course with radius $radius")

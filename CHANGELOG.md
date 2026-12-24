@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.9.9
+
+- **The start line is on level road on every skyway.** On Serpentine the road arrived 15 m below the line
+  and jumped up to it, which looked like riding into a wall. Trefoil had a smaller step, Lattice Eight was
+  still dropping at the line and Meridian was climbing up to it. All four now level out well before it.
+- **Serpentine** goes down for three rows and climbs back up along the last one.
+- Very old designs that used "slim" or "broad" instead of the bulk slider now load at normal bulk.
+
 ## 2.9.8
 
 - **Controllers work on Linux.** Plug in an Xbox, PlayStation or Switch Pro controller (or one of

@@ -22,8 +22,4 @@ class DesignTest {
         val back = Design.fromJson(Json.parseToJsonElement(d.toJson().toString()))
         assertEquals(d, back)
     }
-
-    @Test fun oldBuildBecomesBulk() {
-        assertEquals(0.9, Design.normalize(mapOf("build" to "slim")).slider("bulk"), 1e-9)
-    }
 }

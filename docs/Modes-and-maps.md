@@ -163,7 +163,7 @@ Skyways are sorted by the length of their lap.
 | Lattice Eight | Small | A figure of eight that bridges over itself. |
 | Cirrus Switchback | Medium | Three hairpins stacked up a hill, then a hole in the road on the way down. |
 | Breaker | Medium | Flat out with three holes in the road, each landing you into a corner. |
-| Serpentine | Medium | Four rows joined by tight switchbacks. |
+| Serpentine | Medium | Four rows joined by tight switchbacks: three down, then the last climbs back up. |
 | Sunfall Loop | Medium | Broad sweepers, an S-bend and one pair of hairpins. Learn it here. |
 | Meridian | Large | The championship skyway. Everything at once. |
 | Glasswater Run | Large | Long straights and two flying gaps, cut up by chicanes and hairpins. |
