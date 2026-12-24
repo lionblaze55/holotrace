@@ -111,10 +111,15 @@ private fun saveFolder(): File {
 
 /** Sends the window's keyboard and mouse to the match while riding, and to the menus otherwise. */
 private fun connectInput(win: Long, app: AppModel, keys: Keyboard, ui: UiLayer) {
+    var picked = GLFW_KEY_UNKNOWN   // a key just chosen for something: the menus don't hear it until it's let go
     glfwSetKeyCallback(win) { _, key, _, action, mods ->
         val down = action != GLFW_RELEASE
         when {
             key == GLFW_KEY_F11 -> if (action == GLFW_PRESS) toggleFullscreen(win)
+            // choosing a new key on the Keys and buttons screen: Esc backs out, and the press does nothing else
+            key == GLFW_KEY_ESCAPE && action == GLFW_PRESS && (Keys.listening || Buttons.listening) -> { Keys.hear(null); Buttons.hear(null) }
+            Keys.listening && action == GLFW_PRESS && key != GLFW_KEY_UNKNOWN -> { picked = key; Keys.hear(key) }
+            key == picked -> if (!down) picked = GLFW_KEY_UNKNOWN
             key == GLFW_KEY_ESCAPE -> if (action == GLFW_PRESS && !app.back()) app.quitting = true
             // a key let go always reaches the match, so none can stick when a menu opens
             keys.active && action != GLFW_REPEAT || !down && keys.holds(key) -> { keys.key(key, down); if (down) app.engine.skipIntro() }

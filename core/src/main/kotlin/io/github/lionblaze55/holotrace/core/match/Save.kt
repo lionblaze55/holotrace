@@ -10,6 +10,7 @@ package io.github.lionblaze55.holotrace.core.match
 import io.github.lionblaze55.holotrace.core.data.Design
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -33,6 +34,8 @@ import kotlin.random.Random
  * @property highFps run at the screen's highest refresh rate (90, 120, 144 Hz...) instead of 60.
  * @property tiltInvert swaps tilt steering's direction. Saved as "tiltFlip": the old "tiltInvert"
  *   was set by players working round tilt being backwards (fixed in 2.8.3), so it's left behind.
+ * @property binds changed keys and buttons: device, then action, then codes (see core/input/Binds.kt).
+ *   A device that isn't in it uses its defaults.
  */
 data class Settings(
     val control: String = "stick", val steerSens: Double = 1.0, val btnScale: Double = 1.0, val mirror: Boolean = false,
@@ -40,6 +43,7 @@ data class Settings(
     val campPickups: Boolean = true, val haptics: Boolean = true,
     val volume: Double = 1.0, val music: Double = 0.5, val sfx: Double = 0.8, val engine: Double = 0.4, val quality: String = "med", val showFps: Boolean = false, val highFps: Boolean = true,
     val camDist: Double = 1.0, val menuScale: Double = 1.0, val nameTags: Boolean = true, val autoUpdate: Boolean = true,
+    val binds: Map<String, Map<String, List<Int>>> = emptyMap(),
 )
 
 /** A design kept in the garage's list, under a name. */
@@ -95,6 +99,7 @@ data class SaveData(
             put("shakeJump", s.shakeJump); put("campPickups", s.campPickups); put("haptics", s.haptics)
             put("volume", s.volume); put("music", s.music); put("sfx", s.sfx); put("engine", s.engine); put("quality", s.quality); put("showFps", s.showFps); put("highFps", s.highFps)
             put("camDist", s.camDist); put("menuScale", s.menuScale); put("nameTags", s.nameTags); put("autoUpdate", s.autoUpdate)
+            put("binds", JsonObject(s.binds.mapValues { (_, acts) -> JsonObject(acts.mapValues { (_, codes) -> JsonArray(codes.map { JsonPrimitive(it) }) }) }))
         }
 
         private fun settingsFrom(o: JsonObject?): Settings {
@@ -113,7 +118,12 @@ data class SaveData(
                 camDist = (o.dbl("camDist") ?: d.camDist).coerceIn(0.7, 1.6),
                 menuScale = (o.dbl("menuScale") ?: d.menuScale).coerceIn(0.7, 1.6), nameTags = o.bool("nameTags") ?: d.nameTags,
                 autoUpdate = o.bool("autoUpdate") ?: d.autoUpdate,
+                binds = bindsFrom(o["binds"]),
             )
+        }
+
+        private fun bindsFrom(e: JsonElement?): Map<String, Map<String, List<Int>>> = (e as? JsonObject).orEmpty().mapValues { (_, acts) ->
+            (acts as? JsonObject).orEmpty().mapValues { (_, codes) -> (codes as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.intOrNull } }
         }
 
         /** Reads a save written by [toJson] (or anything close to it; older saves' credits and unlocks are ignored). Never throws. */

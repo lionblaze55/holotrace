@@ -26,7 +26,8 @@ the device (the clipboard, a delay, vibration), it asks through the interfaces i
 ```
 core/src/main/kotlin/io/github/lionblaze55/holotrace/core/
   data/      cycles, paints, designs, arenas, skyways, map sizes, campaign events, the story
-  input/     Controls: sticks, keys, triggers and buttons in, what the game rides by out
+  input/     Controls: sticks, keys, triggers and buttons in, what the game rides by out;
+             Binds: which key does what, and changing it
   sim/       Game (rounds, the tick, movement, respawns, pickups), Walls (hits, glancing, rams),
              Bots (bot steering), Cycle, Motion (physics constants and one cycle's movement),
              Track (skyway geometry), Geometry (wake segments and the grid), events
@@ -81,6 +82,9 @@ The menus can be worked without a mouse or a finger: `ui/Focus.kt` draws the hig
 starts on each screen and dialog, and keeps it inside a dialog. On Linux, `UiLayer` turns arrow keys
 nothing else wanted into moves of the highlight, and `Gamepad` presses those keys for a controller.
 On Android the system moves it for a D-pad by itself.
+
+Changing keys (Linux only) goes through `PlayerControls.rebindable`: each device names its keys and hands
+over the next press, `ui/Keys.kt` shows them, and `Settings.binds` keeps what was changed.
 
 On Android, Compose draws in a view of its own above the game. On Linux both draw into one window with
 one OpenGL context, one after the other, and each leaves OpenGL set up its own way. `UiLayer.draw` puts

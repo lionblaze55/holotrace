@@ -7,6 +7,7 @@
 package io.github.lionblaze55.holotrace.platform
 
 import io.github.lionblaze55.holotrace.core.audio.Synth
+import io.github.lionblaze55.holotrace.core.input.Binds
 import io.github.lionblaze55.holotrace.core.match.Settings
 import io.github.lionblaze55.holotrace.core.sim.Input
 import io.github.lionblaze55.holotrace.net.Rtc
@@ -66,9 +67,25 @@ interface Buzzer {
     fun buzz(ms: Int, strength: Float = -1f)
 }
 
+/** A keyboard or controller whose keys the player can change. */
+interface Rebindable {
+    /** What its keys are saved under in Settings.binds. */
+    val id: String
+    val label: String
+    val defaults: Binds
+    /** What's written on the key with this [code]. */
+    fun name(code: Int): String
+    /** Waits for the next press and gives [heard] its code, or null if the player backed out. Nothing else reacts to that press. */
+    fun listen(heard: (Int?) -> Unit)
+    /** Stops waiting. */
+    fun stopListening()
+}
+
 /** Where the player's controls come from, and what they show. */
 interface PlayerControls {
     var settings: Settings
+    /** Devices whose keys can be changed. None on phones, where they're fixed. */
+    val rebindable: List<Rebindable> get() = emptyList()
     /** Takes a new reading. Called once per frame by the game. */
     fun poll(dt: Double): Input
     /** A match is being played, so the controls are live (and shown, if they're on screen). */

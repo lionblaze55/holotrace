@@ -33,14 +33,24 @@ desktop includes.
 | F11 | Full screen |
 
 You ride at top speed by yourself, as on the phone. The arrow keys also steer, boost and slow down.
+These are the keys you start with; see [Changing keys and buttons](#changing-keys-and-buttons).
 
 ## Controllers
 
 Plug in a controller, or pair one over Bluetooth, and ride. The game says "Controller ready" when it
-sees one. The buttons are the same as [on Android](Controls.md#controllers): the left stick steers
-and slows you down when pulled back, the left trigger slows you by how far you squeeze it, the right
-trigger boosts, the bumpers are the sharp turns, A or B jumps, X or Y uses your item and Start
-pauses.
+sees one.
+
+| Control | Does |
+|---|---|
+| Left stick or D-pad | Steer; pull back to slow down |
+| Left trigger | Slow down, by how far you squeeze it |
+| B or right trigger | Boost |
+| Left / right bumper | Sharp turn left / right |
+| A | Jump |
+| X or Y | Use item |
+| Start | Pause |
+
+It's the layout [Android has](Controls.md#controllers), except that B jumps there.
 
 In the menus the D-pad or the left stick moves an orange highlight from button to button, A presses
 it and B goes back. On a slider, left and right change it. The right stick scrolls. Typing a room
@@ -50,6 +60,17 @@ Xbox, PlayStation and Switch Pro controllers are known, along with several hundr
 game says it doesn't know your controller's layout, start it from a terminal: it prints the
 controller's name and id there, which is what a bug report needs. Running it through Steam also
 works, because Steam tells games the layout itself.
+
+## Changing keys and buttons
+
+**Settings**, then **Keys and buttons**, lists everything you do while riding with its keys and
+controller buttons. Pick one and press what you want there instead. If that already does something
+else, the two swap, so nothing ends up without a key. Esc or Start backs out, and **Put the defaults
+back** undoes everything.
+
+A few things stay put: the left stick, Start and Esc, F11, and the keys and buttons that work the
+menus. A trigger set to slow you down does it by how far you squeeze it; set to anything else it
+works like a button.
 
 ## Playing with others
 
@@ -66,10 +87,6 @@ look at if the game feels jumpy.
 
 **Menu and text size** in Settings makes the menus and everything on screen in a match bigger or
 smaller.
-
-## Not there yet
-
-- Changing the keys or a controller's buttons
 
 ## Your save
 

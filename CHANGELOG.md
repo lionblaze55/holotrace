@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.10.0
+
+- **Change your keys and controller buttons on Linux**, in Settings under Keys and buttons. Pick one and
+  press what you want instead. If that's already in use, the two swap.
+- **B boosts on a controller** on Linux, as well as the right trigger. It used to jump, the same as A.
+
 ## 2.9.9
 
 - **The start line is on level road on every skyway.** On Serpentine the road arrived 15 m below the line

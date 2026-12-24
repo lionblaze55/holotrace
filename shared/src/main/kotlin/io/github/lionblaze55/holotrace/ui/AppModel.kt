@@ -28,7 +28,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 /** The screens. */
-enum class Screen { MAIN, GARAGE, CAMPAIGN, MULTI, LOBBY, SETTINGS, HOWTO, PLAY }
+enum class Screen { MAIN, GARAGE, CAMPAIGN, MULTI, LOBBY, SETTINGS, KEYS, HOWTO, PLAY }
 
 class AppModel(val platform: Platform, val store: SaveStore, val engine: Engine, val audio: Sound, val haptics: Buzzer, val controls: PlayerControls) {
     val scope = CoroutineScope(SupervisorJob() + platform.ui)
@@ -139,6 +139,7 @@ class AppModel(val platform: Platform, val store: SaveStore, val engine: Engine,
             Screen.PLAY -> { if (session?.results == null) setPause(!paused); return true }
             Screen.LOBBY -> { val k = session?.kind; endSession(); go(if (k == Kind.OFFLINE) Screen.MAIN else Screen.MULTI) }
             Screen.GARAGE -> go(if (session != null) Screen.LOBBY else Screen.MAIN)
+            Screen.KEYS -> go(Screen.SETTINGS)
             else -> go(Screen.MAIN)
         }
         return true

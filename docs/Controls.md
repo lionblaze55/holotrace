@@ -52,8 +52,8 @@ switches it off.
 
 ## Controllers
 
-Any Bluetooth or USB controller Android recognises works, and so do controllers on
-[Linux](Linux.md#controllers):
+Any Bluetooth or USB controller Android recognises works. [On Linux](Linux.md#controllers) B boosts
+instead of jumping, and you can change the buttons.
 
 | Control | Does |
 |---|---|

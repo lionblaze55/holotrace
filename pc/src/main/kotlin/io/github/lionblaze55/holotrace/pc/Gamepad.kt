@@ -1,22 +1,53 @@
 /*
  * Game controllers on Linux. GLFW knows the layout of most of them (Xbox, PlayStation, Switch Pro
  * and many more), so a button here is named for where it sits on an Xbox controller, whatever is
- * printed on it. The layout is the Android one (docs/Controls.md).
+ * printed on it. The player can change what they do (core/input/Binds.kt).
  *
  * GLFW ships with layouts for the common controllers. More come from gamecontrollerdb.txt, packed
  * with the game, and from SDL_GAMECONTROLLERCONFIG if it's set (Steam sets it), in the same format.
  *
  * In a match the controller rides. In the menus its D-pad or left stick moves the highlight, A
  * presses what's highlighted and B goes back, by standing in for the arrow keys, Enter and Esc. The
- * right stick scrolls.
+ * right stick scrolls. The menus' buttons, the left stick and Start stay as they are.
  */
 package io.github.lionblaze55.holotrace.pc
 
+import io.github.lionblaze55.holotrace.core.input.Act
+import io.github.lionblaze55.holotrace.core.input.Binds
 import org.lwjgl.glfw.GLFW.*
 import org.lwjgl.glfw.GLFWGamepadState
 import org.lwjgl.system.MemoryUtil
 import kotlin.math.abs
 import kotlin.math.max
+
+/** A controller's buttons. Codes are GLFW's, with the two triggers after them. */
+object Buttons : Listener() {
+    const val LEFT_TRIGGER = GLFW_GAMEPAD_BUTTON_LAST + 1
+    const val RIGHT_TRIGGER = GLFW_GAMEPAD_BUTTON_LAST + 2
+    const val COUNT = GLFW_GAMEPAD_BUTTON_LAST + 3
+
+    override val id = "pad"
+    override val label = "Controller"
+    override val defaults = Binds(mapOf(
+        Act.LEFT to listOf(GLFW_GAMEPAD_BUTTON_DPAD_LEFT), Act.RIGHT to listOf(GLFW_GAMEPAD_BUTTON_DPAD_RIGHT),
+        Act.SLOW to listOf(LEFT_TRIGGER, GLFW_GAMEPAD_BUTTON_DPAD_DOWN),
+        Act.BOOST to listOf(GLFW_GAMEPAD_BUTTON_B, RIGHT_TRIGGER, GLFW_GAMEPAD_BUTTON_DPAD_UP),
+        Act.SHARP_LEFT to listOf(GLFW_GAMEPAD_BUTTON_LEFT_BUMPER), Act.SHARP_RIGHT to listOf(GLFW_GAMEPAD_BUTTON_RIGHT_BUMPER),
+        Act.JUMP to listOf(GLFW_GAMEPAD_BUTTON_A), Act.ITEM to listOf(GLFW_GAMEPAD_BUTTON_X, GLFW_GAMEPAD_BUTTON_Y),
+    ))
+
+    private val NAMES = mapOf(
+        GLFW_GAMEPAD_BUTTON_A to "A", GLFW_GAMEPAD_BUTTON_B to "B", GLFW_GAMEPAD_BUTTON_X to "X", GLFW_GAMEPAD_BUTTON_Y to "Y",
+        GLFW_GAMEPAD_BUTTON_LEFT_BUMPER to "Left bumper", GLFW_GAMEPAD_BUTTON_RIGHT_BUMPER to "Right bumper",
+        LEFT_TRIGGER to "Left trigger", RIGHT_TRIGGER to "Right trigger", GLFW_GAMEPAD_BUTTON_BACK to "View",
+        GLFW_GAMEPAD_BUTTON_LEFT_THUMB to "Left stick click", GLFW_GAMEPAD_BUTTON_RIGHT_THUMB to "Right stick click",
+        GLFW_GAMEPAD_BUTTON_DPAD_LEFT to "D-pad left", GLFW_GAMEPAD_BUTTON_DPAD_RIGHT to "D-pad right",
+        GLFW_GAMEPAD_BUTTON_DPAD_UP to "D-pad up", GLFW_GAMEPAD_BUTTON_DPAD_DOWN to "D-pad down",
+    )
+    override fun name(code: Int) = NAMES[code] ?: "Button $code"
+    /** Start pauses and the middle button belongs to the desktop, so neither can be picked. */
+    fun allowed(code: Int) = code in NAMES
+}
 
 /**
  * @param keys where riding goes: a controller counts along with the keyboard.
@@ -34,7 +65,11 @@ class Gamepad(
     private val state = GLFWGamepadState.create()
     private val buttons = BooleanArray(GLFW_GAMEPAD_BUTTON_LAST + 1)
     private val axes = FloatArray(GLFW_GAMEPAD_AXIS_LAST + 1)
-    private val was = BooleanArray(buttons.size)
+    /** Every button that's down, the triggers included, now and the last time. */
+    private val on = BooleanArray(Buttons.COUNT)
+    private val was = BooleanArray(Buttons.COUNT)
+    /** A button was just picked for something on the Keys and buttons screen: the menus wait until it's let go. */
+    private var picked = false
     private val holding = HashSet<Act>()
     private var hadOne = false
     /** The arrow key the D-pad or stick is holding in a menu (0 for none), and when it next repeats. */
@@ -90,42 +125,62 @@ class Gamepad(
      * numbers a gamepad's; a trigger's axis runs from -1 let go to 1 squeezed).
      */
     internal fun feed(buttons: BooleanArray, axes: FloatArray, now: Double) {
-        fun pressed(b: Int) = buttons[b] && !was[b]
-        if (pressed(GLFW_GAMEPAD_BUTTON_START)) onStart()
-        if (!keys.active) menus(buttons, axes, now)
-        else {
-            hold(0, now)
-            if (buttons.indices.any { pressed(it) }) onPress()
-            if (pressed(GLFW_GAMEPAD_BUTTON_A) || pressed(GLFW_GAMEPAD_BUTTON_B)) keys.press(Act.JUMP)
-            if (pressed(GLFW_GAMEPAD_BUTTON_X) || pressed(GLFW_GAMEPAD_BUTTON_Y)) keys.press(Act.ITEM)
-            if (pressed(GLFW_GAMEPAD_BUTTON_LEFT_BUMPER)) keys.press(Act.SHARP_LEFT)
-            if (pressed(GLFW_GAMEPAD_BUTTON_RIGHT_BUMPER)) keys.press(Act.SHARP_RIGHT)
-            holding.clear()
-            if (buttons[GLFW_GAMEPAD_BUTTON_DPAD_LEFT]) holding += Act.LEFT
-            if (buttons[GLFW_GAMEPAD_BUTTON_DPAD_RIGHT]) holding += Act.RIGHT
-            if (buttons[GLFW_GAMEPAD_BUTTON_DPAD_DOWN]) holding += Act.SLOW
-            if (buttons[GLFW_GAMEPAD_BUTTON_DPAD_UP] || squeeze(axes[GLFW_GAMEPAD_AXIS_RIGHT_TRIGGER]) > BOOST_AT) holding += Act.BOOST
-            keys.pad(holding, axes[GLFW_GAMEPAD_AXIS_LEFT_X], axes[GLFW_GAMEPAD_AXIS_LEFT_Y], squeeze(axes[GLFW_GAMEPAD_AXIS_LEFT_TRIGGER]))
+        buttons.copyInto(on)
+        val left = squeeze(axes[GLFW_GAMEPAD_AXIS_LEFT_TRIGGER]); val right = squeeze(axes[GLFW_GAMEPAD_AXIS_RIGHT_TRIGGER])
+        on[Buttons.LEFT_TRIGGER] = pulled(left, was[Buttons.LEFT_TRIGGER]); on[Buttons.RIGHT_TRIGGER] = pulled(right, was[Buttons.RIGHT_TRIGGER])
+        when {
+            Buttons.listening || Keys.listening -> pick(now)
+            picked -> picked = on.any { it }
+            else -> {
+                if (pressed(GLFW_GAMEPAD_BUTTON_START)) onStart()
+                if (keys.active) ride(axes, left, right, now) else menus(axes, now)
+            }
         }
-        buttons.copyInto(was)
+        on.copyInto(was)
         last = now
     }
 
+    private fun pressed(b: Int) = on[b] && !was[b]
+
+    /** The player is choosing a new key or button (ui/Keys.kt). Start backs out of either. */
+    private fun pick(now: Double) {
+        hold(0, now)
+        if (pressed(GLFW_GAMEPAD_BUTTON_START)) { Buttons.hear(null); Keys.hear(null); picked = true }
+        else if (Buttons.listening) on.indices.firstOrNull { pressed(it) && Buttons.allowed(it) }?.let { Buttons.hear(it); picked = true }
+    }
+
+    /** In a match: each button does what it's set to. [left] and [right] are how far the triggers are squeezed. */
+    private fun ride(axes: FloatArray, left: Float, right: Float, now: Double) {
+        hold(0, now)
+        val binds = keys.padBinds
+        if (on.indices.any { pressed(it) }) onPress()
+        holding.clear()
+        var slow = 0f
+        for (b in on.indices) {
+            val act = binds.act(b) ?: continue
+            // a trigger that slows you down does it by how far it's squeezed; everything else is on or off
+            if (act == Act.SLOW && b == Buttons.LEFT_TRIGGER) slow = max(slow, left)
+            else if (act == Act.SLOW && b == Buttons.RIGHT_TRIGGER) slow = max(slow, right)
+            else { if (pressed(b)) keys.press(act); if (on[b]) holding += act }
+        }
+        keys.pad(holding, axes[GLFW_GAMEPAD_AXIS_LEFT_X], axes[GLFW_GAMEPAD_AXIS_LEFT_Y], slow)
+    }
+
     /** In a menu: the D-pad or stick is the arrow keys, A is Enter and B is back. */
-    private fun menus(buttons: BooleanArray, axes: FloatArray, now: Double) {
+    private fun menus(axes: FloatArray, now: Double) {
         val x = axes[GLFW_GAMEPAD_AXIS_LEFT_X]; val y = axes[GLFW_GAMEPAD_AXIS_LEFT_Y]
         hold(when {
-            buttons[GLFW_GAMEPAD_BUTTON_DPAD_LEFT] -> GLFW_KEY_LEFT
-            buttons[GLFW_GAMEPAD_BUTTON_DPAD_RIGHT] -> GLFW_KEY_RIGHT
-            buttons[GLFW_GAMEPAD_BUTTON_DPAD_UP] -> GLFW_KEY_UP
-            buttons[GLFW_GAMEPAD_BUTTON_DPAD_DOWN] -> GLFW_KEY_DOWN
+            on[GLFW_GAMEPAD_BUTTON_DPAD_LEFT] -> GLFW_KEY_LEFT
+            on[GLFW_GAMEPAD_BUTTON_DPAD_RIGHT] -> GLFW_KEY_RIGHT
+            on[GLFW_GAMEPAD_BUTTON_DPAD_UP] -> GLFW_KEY_UP
+            on[GLFW_GAMEPAD_BUTTON_DPAD_DOWN] -> GLFW_KEY_DOWN
             // the stick: whichever way it's pushed furthest, once it's pushed well over
             max(abs(x), abs(y)) < STICK_AT -> 0
             abs(x) > abs(y) -> if (x < 0) GLFW_KEY_LEFT else GLFW_KEY_RIGHT
             else -> if (y < 0) GLFW_KEY_UP else GLFW_KEY_DOWN
         }, now)
-        if (buttons[GLFW_GAMEPAD_BUTTON_A] != was[GLFW_GAMEPAD_BUTTON_A]) menuKey(GLFW_KEY_ENTER, buttons[GLFW_GAMEPAD_BUTTON_A])
-        if (buttons[GLFW_GAMEPAD_BUTTON_B] && !was[GLFW_GAMEPAD_BUTTON_B]) onBack()
+        if (on[GLFW_GAMEPAD_BUTTON_A] != was[GLFW_GAMEPAD_BUTTON_A]) menuKey(GLFW_KEY_ENTER, on[GLFW_GAMEPAD_BUTTON_A])
+        if (pressed(GLFW_GAMEPAD_BUTTON_B)) onBack()
         val ry = axes[GLFW_GAMEPAD_AXIS_RIGHT_Y]
         if (abs(ry) > SCROLL_AT) scroll(ry * SCROLL_SPEED * (now - last).coerceIn(0.0, 0.1).toFloat())
     }
@@ -142,9 +197,12 @@ class Gamepad(
     /** A trigger's axis as 0 (let go) to 1 (squeezed). */
     private fun squeeze(axis: Float) = max(0f, (axis + 1) / 2)
 
+    /** Whether a trigger squeezed by [by] counts as pressed. It lets go a little later than it comes on, so it can't flicker. */
+    private fun pulled(by: Float, already: Boolean) = by > if (already) PULL_AT - 0.1f else PULL_AT
+
     private companion object {
-        /** How far the right trigger is squeezed before boost comes on. */
-        const val BOOST_AT = 0.3f
+        /** How far a trigger is squeezed before it counts as pressed. */
+        const val PULL_AT = 0.3f
         /** How far the stick is pushed before it moves the highlight in a menu. */
         const val STICK_AT = 0.6f
         /** A held direction moves the highlight again after this long, and then this often (seconds). */

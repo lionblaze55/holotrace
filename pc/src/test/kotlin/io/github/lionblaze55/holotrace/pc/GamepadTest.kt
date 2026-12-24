@@ -3,7 +3,9 @@
  */
 package io.github.lionblaze55.holotrace.pc
 
+import io.github.lionblaze55.holotrace.core.input.Act
 import org.lwjgl.glfw.GLFW.*
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -48,7 +50,8 @@ class GamepadTest {
     @Test fun buttonsCountOncePerPress() {
         val before = frame().let { listOf(it.jump, it.jump, it.item, it.item, it.snapL, it.snapR) }
         var jumps = 0; var items = 0
-        for (b in listOf(GLFW_GAMEPAD_BUTTON_A, GLFW_GAMEPAD_BUTTON_B)) { tap(b); jumps++ }
+        tap(GLFW_GAMEPAD_BUTTON_A); jumps++
+        tap(GLFW_GAMEPAD_BUTTON_B)   // boost, not a jump
         for (b in listOf(GLFW_GAMEPAD_BUTTON_X, GLFW_GAMEPAD_BUTTON_Y)) { tap(b); items++ }
         tap(GLFW_GAMEPAD_BUTTON_LEFT_BUMPER); tap(GLFW_GAMEPAD_BUTTON_RIGHT_BUMPER)
         // held for many frames, a button is still one press
@@ -131,5 +134,60 @@ class GamepadTest {
         buttons.fill(false); letGo(axes); frame()
         kb.active = false; buttons[GLFW_GAMEPAD_BUTTON_DPAD_UP] = true; frame(); kb.active = true; frame()
         assertEquals(listOf("+$GLFW_KEY_UP", "-$GLFW_KEY_UP"), sent)
+    }
+
+    @Test fun bBoostsWhileItIsHeld() {
+        buttons[GLFW_GAMEPAD_BUTTON_B] = true; assertTrue(frame().boost); assertTrue(frame().boost)
+        buttons[GLFW_GAMEPAD_BUTTON_B] = false; assertFalse(frame().boost)
+    }
+
+    // ------------------------------------------------------------------ changing the buttons
+
+    @AfterTest fun nobodyIsStillListening() { Keys.stopListening(); Buttons.stopListening() }
+
+    private fun set(act: Act, slot: Int, code: Int) {
+        kb.settings = kb.settings.copy(binds = mapOf(Buttons.id to kb.padBinds.change(act, slot, code).saved()))
+    }
+
+    @Test fun changedButtonsWork() {
+        set(Act.JUMP, 0, GLFW_GAMEPAD_BUTTON_B)   // A and B swap
+        val before = frame().jump
+        tap(GLFW_GAMEPAD_BUTTON_B); assertEquals(before + 1, frame().jump)
+        buttons[GLFW_GAMEPAD_BUTTON_A] = true; assertTrue(frame().boost); assertEquals(before + 1, frame().jump)
+    }
+
+    @Test fun triggersCanDoAnything() {
+        // jump on the right trigger: one jump a squeeze, however unsteady the finger
+        set(Act.JUMP, 0, Buttons.RIGHT_TRIGGER)
+        val before = frame().jump
+        for (v in listOf(0f, -0.35f, -0.45f, -0.35f, 1f)) { axes[GLFW_GAMEPAD_AXIS_RIGHT_TRIGGER] = v; frame() }
+        assertEquals(before + 1, frame().jump); assertFalse(frame().boost)
+        // and slowing down moved to it goes by how far it's squeezed, like the left one did
+        axes[GLFW_GAMEPAD_AXIS_RIGHT_TRIGGER] = -1f; frame()
+        set(Act.SLOW, 0, Buttons.RIGHT_TRIGGER)
+        axes[GLFW_GAMEPAD_AXIS_RIGHT_TRIGGER] = 0f; val half = frame(); assertTrue(half.thr < 1 && !half.brake)
+        axes[GLFW_GAMEPAD_AXIS_RIGHT_TRIGGER] = 1f; assertTrue(frame().brake)
+    }
+
+    @Test fun pickingAButtonDoesNothingElse() {
+        kb.active = false
+        // A is still down from choosing what to change: only a new press counts
+        buttons[GLFW_GAMEPAD_BUTTON_A] = true; frame(); sent.clear()
+        val heard = ArrayList<Int?>(); Buttons.listen { heard += it }
+        frame(); assertTrue(heard.isEmpty())
+        buttons[GLFW_GAMEPAD_BUTTON_A] = false; frame()
+        buttons[GLFW_GAMEPAD_BUTTON_B] = true; frame(); frame(); buttons[GLFW_GAMEPAD_BUTTON_B] = false; frame()
+        assertEquals(listOf<Int?>(GLFW_GAMEPAD_BUTTON_B), heard); assertEquals(0, backs, "B didn't go back"); assertTrue(sent.isEmpty())
+        // and then the menus work again
+        tap(GLFW_GAMEPAD_BUTTON_B); assertEquals(1, backs)
+    }
+
+    @Test fun aTriggerCanBePickedAndStartBacksOut() {
+        kb.active = false
+        val heard = ArrayList<Int?>()
+        Buttons.listen { heard += it }; axes[GLFW_GAMEPAD_AXIS_LEFT_TRIGGER] = 1f; frame(); letGo(axes); frame()
+        Buttons.listen { heard += it }; tap(GLFW_GAMEPAD_BUTTON_START)
+        Keys.listen { heard += it }; tap(GLFW_GAMEPAD_BUTTON_START)
+        assertEquals(listOf(Buttons.LEFT_TRIGGER, null, null), heard); assertEquals(0, starts)
     }
 }

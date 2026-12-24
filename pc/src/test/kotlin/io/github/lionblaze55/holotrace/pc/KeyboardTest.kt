@@ -3,6 +3,7 @@
  */
 package io.github.lionblaze55.holotrace.pc
 
+import io.github.lionblaze55.holotrace.core.input.Act
 import org.lwjgl.glfw.GLFW.*
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -42,7 +43,19 @@ class KeyboardTest {
     }
 
     @Test fun noKeyDoesTwoThings() {
-        val all = Act.entries.flatMap { it.keys.toList() }
-        assertEquals(all.size, all.toSet().size)
+        for (d in kb.rebindable) { val all = d.defaults.codes.values.flatten(); assertEquals(all.size, all.toSet().size, d.label); assertEquals(Act.entries.toSet(), d.defaults.codes.keys) }
+    }
+
+    @Test fun changedKeysWork() {
+        // Space and W swap, and F takes over from K
+        val binds = Keys.defaults.change(Act.BOOST, 0, GLFW_KEY_SPACE).change(Act.ITEM, 0, GLFW_KEY_F)
+        kb.settings = kb.settings.copy(binds = mapOf(Keys.id to binds.saved()))
+        val before = kb.poll(1 / 60.0).let { it.jump to it.item }
+        assertTrue(hold(GLFW_KEY_SPACE).boost); kb.key(GLFW_KEY_SPACE, false)
+        assertFalse(hold(GLFW_KEY_W).boost); kb.key(GLFW_KEY_W, false)
+        for (k in listOf(GLFW_KEY_F, GLFW_KEY_K)) { kb.key(k, true); kb.key(k, false) }
+        assertEquals(before.first + 1 to before.second + 1, kb.poll(1 / 60.0).let { it.jump to it.item })
+        kb.settings = kb.settings.copy(binds = emptyMap())
+        assertTrue(hold(GLFW_KEY_W).boost)
     }
 }

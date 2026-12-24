@@ -47,6 +47,7 @@ fun HolotraceUi(app: AppModel) {
                 Screen.MULTI -> MultiScreen(app)
                 Screen.LOBBY -> LobbyScreen(app)
                 Screen.SETTINGS -> SettingsScreen(app)
+                Screen.KEYS -> KeysScreen(app)
                 Screen.HOWTO -> HowTo(app)
                 Screen.PLAY -> PlayScreen(app)
             }

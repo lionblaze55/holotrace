@@ -70,7 +70,7 @@ fun main(args: Array<String>) {
     val arenas = listOf("narrows", "lens", "terrace", "causeway")
     // longest skyway names, to check they fit
     val tracks = listOf("switchback", "glasswater", "lattice", "trefoil")
-    if (on("menu")) shoot("menu") { MainMenuView("2.9.9", "◆ Rider", Holo.cyan, "Bastion") {} }
+    if (on("menu")) shoot("menu") { MainMenuView("2.10.0", "◆ Rider", Holo.cyan, "Bastion") {} }
     // the driving numbers for each cycle, as on the garage's Cycle tab
     if (on("cycles")) shoot("cycles") {
         androidx.compose.foundation.layout.Row(Modifier.fillMaxSize().background(Holo.bg).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

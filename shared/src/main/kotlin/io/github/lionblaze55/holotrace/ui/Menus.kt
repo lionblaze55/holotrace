@@ -151,12 +151,13 @@ fun HowTo(app: AppModel) {
                 P("Sharp turns:", "J and L are instant 90° turns to the left and right, and leave a square corner in your wake.")
                 P(
                     "Controllers:",
-                    "plug one in and ride. The left stick steers, and pulling it back or squeezing the left trigger slows you down. The right trigger boosts, the bumpers are the sharp turns, A or B jumps, X or Y uses your item and Start pauses. In the menus the D-pad or left stick moves the highlight, A presses, B goes back and the right stick scrolls.",
+                    "plug one in and ride. The left stick steers, and pulling it back or squeezing the left trigger slows you down. B or the right trigger boosts, the bumpers are the sharp turns, A jumps, X or Y uses your item and Start pauses. In the menus the D-pad or left stick moves the highlight, A presses, B goes back and the right stick scrolls.",
                 )
                 P(
                     "Menus by keyboard:",
                     "the arrow keys move a highlight from button to button and Enter presses it. On a slider, left and right change it.",
                 )
+                P("Changing them:", "these are the keys and buttons you start with. Settings, then Keys and buttons, changes any of them.")
                 P("Window:", "F11 fills the screen and Esc pauses.")
             }
             P(
@@ -177,6 +178,7 @@ fun SettingsScreen(app: AppModel) {
     ScreenFrame("Settings", { app.go(Screen.MAIN) }) {
         Panel(Modifier.widthIn(max = 720.dp).verticalScroll(rememberScrollState())) {
             if (app.platform.touch) TouchSettings(app, s)
+            if (app.controls.rebindable.isNotEmpty()) HoloButton("Keys and buttons", small = true) { app.go(Screen.KEYS) }
             LabeledSwitch("Pickups in campaign events", s.campPickups) { v -> app.setSettings { it.copy(campPickups = v) } }
             LabeledSwitch("Name tags over riders", s.nameTags) { v -> app.setSettings { it.copy(nameTags = v) } }
             LabeledSwitch("Show frame rate", s.showFps) { v -> app.setSettings { it.copy(showFps = v) } }
