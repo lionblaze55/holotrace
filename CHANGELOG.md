@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.10.5
+
+- **Wakes no longer show through the wakes in front of them.** A wake further away was sometimes drawn over
+  a nearer one. Sparks and glows behind someone else's wake are hidden by it too.
+
 ## 2.10.4
 
 - Nothing new to play in this one. The code has been tidied so it's easier to look after, and matches, maps,

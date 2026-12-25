@@ -15,6 +15,8 @@ data class State(val blend: Blend = Blend.NONE, val depthTest: Boolean = true, v
         val OPAQUE = State()
         val OPAQUE_BACK = State(cull = Cull.BACK)
         val ALPHA = State(Blend.ALPHA, depthWrite = false)
+        /** See-through, but hides whatever is drawn behind it afterwards. For wakes: see Trails.kt. */
+        val ALPHA_COVERING = State(Blend.ALPHA)
         val ADD = State(Blend.ADD, depthWrite = false)
     }
 }

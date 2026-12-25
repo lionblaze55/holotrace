@@ -7,6 +7,11 @@
  * keeps the same width on screen at any distance, so a wall seen end on (your own, from the chase
  * camera) still shows as a thin bright line.
  *
+ * Walls are slightly see-through, and are drawn in no particular order. So that a far wall is never
+ * painted over a near one, each wall hides what is drawn behind it afterwards (State.ALPHA_COVERING):
+ * you see the deck, cycles and scenery through a wall, but not always another wall. Your own wall
+ * is the exception. It fades out beside the camera, so it is drawn last and hides nothing.
+ *
  * Ported from makeTrailMesh, trailMaterial and updateTrail in the web version's render.js.
  */
 package io.github.lionblaze55.holotrace.core.gfx
@@ -109,6 +114,7 @@ void main() {
   }
   // the rider's own wall thins out right beside the camera, so it frames the view without covering it
   if (uOwn > 0.5 && cap < 0.5) a *= 0.24 + 0.76 * smoothstep(2.0, 9.0, distance(vW, uCam));
+  if (a < 0.02) discard;   // gaps hide nothing behind them
   fragColor = vec4(outc, a);
 }"""
     }
@@ -248,7 +254,7 @@ class TrailGpu(private val gl: Gl, private val kit: TrailKit, val color: Col, va
      * reflections).
      */
     fun draw(f: FrameCtx, sc: StateCache, alive: Boolean, alpha: Float = 1f, mirror: Boolean = false) {
-        sc.apply(State.ALPHA, mirror)
+        sc.apply(if (own || mirror) State.ALPHA else State.ALPHA_COVERING, mirror)
         val p = kit.prog
         p.use()
         p.m4("uViewProj", if (mirror) f.mirrorViewProj else f.viewProj)

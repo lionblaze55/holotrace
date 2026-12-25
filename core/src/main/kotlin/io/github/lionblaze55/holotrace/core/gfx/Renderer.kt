@@ -520,7 +520,12 @@ class Renderer(private val gl: Gl, var quality: Quality) {
         v?.draw(f, sc, live, transparent = true)
         drawShadows(views.values)
         for (vw in views.values) if (vw.visible) kit.drawCycle(f, sc, vw.gpu, vw.pose, vw.look.palette, CyclePass.SEE_THROUGH, vw.ghost, 0.4f + 0.2f * sin(time * 20), false)
-        if (s != null) for ((id, vw) in views) { val c = s.cycles.firstOrNull { it.id == id } ?: continue; vw.trail.draw(f, sc, c.alive) }
+        // wakes: your own last, because it hides nothing behind it (see Trails.kt)
+        if (s != null) for (own in listOf(false, true)) for ((id, vw) in views) {
+            if (vw.trail.own != own) continue
+            val c = s.cycles.firstOrNull { it.id == id } ?: continue
+            vw.trail.draw(f, sc, c.alive)
+        }
         drawFlamesAndShields()
         fx.drawTransparent(f, sc)
         v?.let { glows.addAll(it.venue.glows) }
