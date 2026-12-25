@@ -30,7 +30,12 @@ class Input {
     var snapR = 0
 
     /** Copies every field from [o]. */
-    fun set(o: Input) { steer = o.steer; boost = o.boost; brake = o.brake; thr = o.thr; jump = o.jump; item = o.item; snapL = o.snapL; snapR = o.snapR }
+    fun set(o: Input) {
+        steer = o.steer; thr = o.thr
+        boost = o.boost; brake = o.brake
+        jump = o.jump; item = o.item
+        snapL = o.snapL; snapR = o.snapR
+    }
 }
 
 /**
@@ -117,10 +122,12 @@ class Cycle(slot: PlayerSlot, val idx: Int, var stats: Stats) {
     /** Set by the motion step when the cycle ran into a step too tall to climb or fell too far. */
     var ledge = false
     /** Position at the start of this tick (collision checks sweep from here). */
-    var px = 0.0; var pz = 0.0; var py = 0.0; var ph = 0.0
+    var px = 0.0; var pz = 0.0
+    var py = 0.0; var ph = 0.0
 
     // ---- position for drawing, blended between ticks (filled in by the game loop)
-    var rx = 0.0; var ry = 0.0; var rz = 0.0; var rh = 0.0
+    var rx = 0.0; var rz = 0.0
+    var ry = 0.0; var rh = 0.0
 
     // ---- life and wake
     var alive = true
@@ -158,7 +165,8 @@ class Cycle(slot: PlayerSlot, val idx: Int, var stats: Stats) {
             if (hypot(s.bx - ex, s.bz - ez) > 0.5) break   // an older wake, from before a respawn
             val len = hypot(s.bx - s.ax, s.bz - s.az)
             if (left < len) return s.n + 1 - left / len
-            left -= len; n = s.n; ex = s.ax; ez = s.az
+            left -= len; n = s.n
+            ex = s.ax; ez = s.az
         }
         return n.toDouble()
     }
@@ -169,7 +177,8 @@ class Cycle(slot: PlayerSlot, val idx: Int, var stats: Stats) {
      */
     private fun stillOnNewest(x: Double, z: Double): Boolean {
         val s = segs.lastOrNull() ?: return false
-        val dx = s.bx - s.ax; val dz = s.bz - s.az; val rx = x - lpx; val rz = z - lpz
+        val dx = s.bx - s.ax; val dz = s.bz - s.az
+        val rx = x - lpx; val rz = z - lpz
         val along = rx * dx + rz * dz
         return along < 0 && abs(rx * dz - rz * dx) < -along * 0.3
     }
@@ -245,6 +254,62 @@ class Cycle(slot: PlayerSlot, val idx: Int, var stats: Stats) {
     // ---- controls
     val input = Input()
     /** Counter values already acted on (see [Input]). */
-    var lastJump = 0; var lastItem = 0; var lastSnapL = 0; var lastSnapR = 0
+    var lastJump = 0; var lastItem = 0
+    var lastSnapL = 0; var lastSnapR = 0
     val ai = BotState(0.0)
+
+    // ------------------------------------------------------------------ small moves the rules are made of
+
+    /** Notes where the cycle is as a tick begins, before it moves. */
+    fun startTick() {
+        px = x; pz = z; py = y; ph = h
+    }
+
+    /** Puts the cycle back where it was when the tick began (its height is left to the caller). */
+    fun undoMove() { x = px; z = pz }
+
+    /** Starts its wake afresh from here, so none stretches back to where it last was. */
+    fun startWakeHere() { lpx = x; lpz = z; lpy = y }
+
+    /** Sets where it's drawn. */
+    fun drawAt(x: Double, z: Double, y: Double, h: Double) {
+        rx = x; rz = z; ry = y; rh = h
+    }
+
+    /** On the ground at [speed], with nothing left of any jump or knock. */
+    fun settle(speed: Double) {
+        v = speed
+        kx = 0.0; kz = 0.0
+        air = false; vy = 0.0; jumpT = 0.0
+    }
+
+    /** Leaves the ground, going up at [up] m/s. */
+    fun takeOff(up: Double) { vy = up; air = true; airT = 0.0 }
+
+    /**
+     * Starts turning to heading [to] along an arc of radius [r], off a wall with normal ([nx], [nz])
+     * belonging to [by]. [kind] and [into] are as for [arc] and [arcInto].
+     */
+    fun startArc(kind: Int, to: Double, nx: Double, nz: Double, by: String, into: Double, r: Double) {
+        arc = kind; arcTo = to; arcR = r
+        arcNx = nx; arcNz = nz; arcBy = by
+        arcInto = into; arcT = 0.0
+    }
+
+    /** Forgets any glance or knock in progress. */
+    fun stopArc() { arc = 0; pushX = 0.0; pushZ = 0.0 }
+
+    /** Counts every press so far as dealt with, so a button pressed before now does nothing. */
+    fun ignorePresses() {
+        lastJump = input.jump; lastItem = input.item
+        lastSnapL = input.snapL; lastSnapR = input.snapR
+    }
+
+    /** Takes the oldest segment off its wake, and returns its length. */
+    fun dropOldest(): Double {
+        val s = segs.removeFirst()
+        s.dead = true
+        trailTotal -= s.len
+        return s.len
+    }
 }

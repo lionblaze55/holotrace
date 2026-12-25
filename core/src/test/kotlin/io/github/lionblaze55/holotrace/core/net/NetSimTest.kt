@@ -172,7 +172,10 @@ class NetSimTest {
     /** Results of one simulated match. */
     class Report(val mode: String, val profile: Profile) {
         val lines = ArrayList<String>()
-        var ownP95 = 0.0; var ownSnapsPerMin = 0.0; var otherP95 = 0.0; var otherJumpsPerMin = 0.0
+        var ownP95 = 0.0
+        var ownSnapsPerMin = 0.0
+        var otherP95 = 0.0
+        var otherJumpsPerMin = 0.0
         var remoteCrashesPerMin = 0.0; var hostCrashesPerMin = 0.0
         var eventsOk = true; var resultsOk = true; var kbps = 0.0
         /** Riders killed by a wake their own screen wasn't showing yet, per minute. */

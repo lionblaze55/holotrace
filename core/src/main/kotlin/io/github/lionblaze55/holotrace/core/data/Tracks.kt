@@ -110,7 +110,9 @@ object Tracks {
 
     /** A figure of eight: the second diagonal bridges over the first, and each end is a tight stadium turn. */
     private fun lattice(): TrackDef {
-        val a = Math.toRadians(18.0); val r = 30.0; val x = 60.0; val d = (2 * r * kotlin.math.cos(a) + x) / (2 * kotlin.math.sin(a))
+        val a = Math.toRadians(18.0)
+        val r = 30.0; val x = 60.0
+        val d = (2 * r * kotlin.math.cos(a) + x) / (2 * kotlin.math.sin(a))
         val c = Course(-d * kotlin.math.cos(a), -d * kotlin.math.sin(a), 0.0, a).straight(2 * d).mark("x1")
             .right(108.0, r, 5.0).straight(x, 2.0).right(108.0, r, 5.0).mark("xb").straight(d).straight(d, -3.0).mark("x2")
             .left(108.0, r, -4.5).straight(x, -4.5).left(108.0, r).close(40.0)

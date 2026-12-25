@@ -240,7 +240,10 @@ class Session(val kind: Kind, private val platform: Platform, private val store:
     }
 
     private fun launch(cfg: MatchConfig) {
-        lastCfg = cfg; results = null; reward = null; playing = true
+        lastCfg = cfg
+        results = null
+        reward = null
+        playing = true
         val g = Game(cfg)
         val link = host?.let { h -> HostLink { h.broadcast(it) } }
         val ch = champ
@@ -299,12 +302,20 @@ class Session(val kind: Kind, private val platform: Platform, private val store:
         status = "Opening the room…"
         lobby = Setup.withBots(Lobby(players = listOf(me())), 3)
         host = make(object : HostEvents {
-            override fun onReady(address: String) = ui { this@Session.address = address; status = null; connected = true; broadcastLobby() }
+            override fun onReady(address: String) = ui {
+                this@Session.address = address
+                status = null
+                connected = true
+                broadcastLobby()
+            }
             override fun onError(message: String) = ui { status = message; ended = message }
             override fun onJoin(id: String) = ui { /* they say hello next */ }
             override fun onLeave(id: String) = ui {
                 val p = lobby.players.firstOrNull { it.id == id } ?: return@ui
-                lobby = lobby.copy(players = lobby.players.filter { it.id != id }); note("${p.name} left"); broadcastLobby(); voterLeft(id)
+                lobby = lobby.copy(players = lobby.players.filter { it.id != id })
+                note("${p.name} left")
+                broadcastLobby()
+                voterLeft(id)
             }
             override fun onMessage(id: String, o: JsonObject) {
                 when (o.s("t")) {
@@ -426,7 +437,10 @@ class Session(val kind: Kind, private val platform: Platform, private val store:
                 val cfg = Codec.config(o["init"] as? JsonObject ?: return)
                 if (cfg.players.none { it.id == myId }) { note("A match is on: you'll ride in the next one"); return }
                 champ = if (o["cn"] != null) Championship(List(o.i("cn")) { io.github.lionblaze55.holotrace.core.match.LobbyMode.ARENA to "" }, o.i("ci")) else null
-                results = null; reward = null; playing = true; lastCfg = cfg
+                results = null
+                reward = null
+                playing = true
+                lastCfg = cfg
                 val w = ClientWorld(cfg, myId)
                 val c = client
                 engine.post { startRemote(w, ClientLink { c?.send(it) }) }

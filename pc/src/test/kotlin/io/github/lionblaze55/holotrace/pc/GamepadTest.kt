@@ -28,7 +28,12 @@ class GamepadTest {
     private fun letGo(a: FloatArray) { a.fill(0f); a[GLFW_GAMEPAD_AXIS_LEFT_TRIGGER] = -1f; a[GLFW_GAMEPAD_AXIS_RIGHT_TRIGGER] = -1f }
     /** One frame of the controller as it is now, and what the match gets from it. */
     private fun frame(): io.github.lionblaze55.holotrace.core.sim.Input { now += 1 / 60.0; pad.feed(buttons, axes, now); return kb.poll(1 / 60.0) }
-    private fun tap(b: Int) { buttons[b] = true; frame(); buttons[b] = false; frame() }
+    private fun tap(b: Int) {
+        buttons[b] = true
+        frame()
+        buttons[b] = false
+        frame()
+    }
 
     @Test fun theStickSteersAndSlows() {
         assertEquals(0.0, frame().steer, 0.0)
@@ -55,7 +60,10 @@ class GamepadTest {
         for (b in listOf(GLFW_GAMEPAD_BUTTON_X, GLFW_GAMEPAD_BUTTON_Y)) { tap(b); items++ }
         tap(GLFW_GAMEPAD_BUTTON_LEFT_BUMPER); tap(GLFW_GAMEPAD_BUTTON_RIGHT_BUMPER)
         // held for many frames, a button is still one press
-        buttons[GLFW_GAMEPAD_BUTTON_A] = true; repeat(30) { frame() }; buttons[GLFW_GAMEPAD_BUTTON_A] = false; jumps++
+        buttons[GLFW_GAMEPAD_BUTTON_A] = true
+        repeat(30) { frame() }
+        buttons[GLFW_GAMEPAD_BUTTON_A] = false
+        jumps++
         val after = frame()
         assertEquals(before[0] + jumps, after.jump); assertEquals(before[2] + items, after.item)
         assertEquals(before[4] + 1, after.snapL); assertEquals(before[5] + 1, after.snapR)
@@ -80,7 +88,10 @@ class GamepadTest {
         assertEquals(0.0, gone.steer, 0.0); assertFalse(gone.boost)
         // paused with the stick held over: riding again starts from what's held now
         axes[GLFW_GAMEPAD_AXIS_LEFT_X] = 1f; frame()
-        kb.active = false; letGo(axes); frame(); kb.active = true
+        kb.active = false
+        letGo(axes)
+        frame()
+        kb.active = true
         assertEquals(0.0, frame().steer, 0.0)
     }
 
@@ -92,7 +103,10 @@ class GamepadTest {
 
     @Test fun inMenusTheDpadAndStickAreArrowKeys() {
         kb.active = false
-        buttons[GLFW_GAMEPAD_BUTTON_DPAD_DOWN] = true; frame(); buttons[GLFW_GAMEPAD_BUTTON_DPAD_DOWN] = false; frame()
+        buttons[GLFW_GAMEPAD_BUTTON_DPAD_DOWN] = true
+        frame()
+        buttons[GLFW_GAMEPAD_BUTTON_DPAD_DOWN] = false
+        frame()
         assertEquals(listOf("+$GLFW_KEY_DOWN", "-$GLFW_KEY_DOWN"), sent); sent.clear()
         // a small push of the stick does nothing; a full one is one press, and a change of mind is another
         axes[GLFW_GAMEPAD_AXIS_LEFT_X] = 0.3f; frame(); assertTrue(sent.isEmpty())
@@ -113,7 +127,10 @@ class GamepadTest {
     @Test fun inMenusAPressesAndBGoesBack() {
         kb.active = false
         val before = frame().jump
-        buttons[GLFW_GAMEPAD_BUTTON_A] = true; frame(); frame(); buttons[GLFW_GAMEPAD_BUTTON_A] = false; frame()
+        buttons[GLFW_GAMEPAD_BUTTON_A] = true
+        frame(); frame()
+        buttons[GLFW_GAMEPAD_BUTTON_A] = false
+        frame()
         assertEquals(listOf("+$GLFW_KEY_ENTER", "-$GLFW_KEY_ENTER"), sent)
         tap(GLFW_GAMEPAD_BUTTON_B); assertEquals(1, backs)
         assertEquals(before, frame().jump, "and nobody jumped")
@@ -123,7 +140,10 @@ class GamepadTest {
         kb.active = false
         axes[GLFW_GAMEPAD_AXIS_RIGHT_Y] = 1f; repeat(60) { frame() }
         assertTrue(scrolled in 10f..18f, "about a dozen notches down in a second: $scrolled")
-        letGo(axes); val at = scrolled; repeat(10) { frame() }; assertEquals(at, scrolled)
+        letGo(axes)
+        val at = scrolled
+        repeat(10) { frame() }
+        assertEquals(at, scrolled)
     }
 
     @Test fun ridingSendsNothingToTheMenus() {
@@ -132,7 +152,11 @@ class GamepadTest {
         assertTrue(sent.isEmpty()); assertEquals(0, backs)
         // and a direction held when the match starts is let go of in the menus
         buttons.fill(false); letGo(axes); frame()
-        kb.active = false; buttons[GLFW_GAMEPAD_BUTTON_DPAD_UP] = true; frame(); kb.active = true; frame()
+        kb.active = false
+        buttons[GLFW_GAMEPAD_BUTTON_DPAD_UP] = true
+        frame()
+        kb.active = true
+        frame()
         assertEquals(listOf("+$GLFW_KEY_UP", "-$GLFW_KEY_UP"), sent)
     }
 
@@ -176,7 +200,10 @@ class GamepadTest {
         val heard = ArrayList<Int?>(); Buttons.listen { heard += it }
         frame(); assertTrue(heard.isEmpty())
         buttons[GLFW_GAMEPAD_BUTTON_A] = false; frame()
-        buttons[GLFW_GAMEPAD_BUTTON_B] = true; frame(); frame(); buttons[GLFW_GAMEPAD_BUTTON_B] = false; frame()
+        buttons[GLFW_GAMEPAD_BUTTON_B] = true
+        frame(); frame()
+        buttons[GLFW_GAMEPAD_BUTTON_B] = false
+        frame()
         assertEquals(listOf<Int?>(GLFW_GAMEPAD_BUTTON_B), heard); assertEquals(0, backs, "B didn't go back"); assertTrue(sent.isEmpty())
         // and then the menus work again
         tap(GLFW_GAMEPAD_BUTTON_B); assertEquals(1, backs)
@@ -185,7 +212,11 @@ class GamepadTest {
     @Test fun aTriggerCanBePickedAndStartBacksOut() {
         kb.active = false
         val heard = ArrayList<Int?>()
-        Buttons.listen { heard += it }; axes[GLFW_GAMEPAD_AXIS_LEFT_TRIGGER] = 1f; frame(); letGo(axes); frame()
+        Buttons.listen { heard += it }
+        axes[GLFW_GAMEPAD_AXIS_LEFT_TRIGGER] = 1f
+        frame()
+        letGo(axes)
+        frame()
         Buttons.listen { heard += it }; tap(GLFW_GAMEPAD_BUTTON_START)
         Keys.listen { heard += it }; tap(GLFW_GAMEPAD_BUTTON_START)
         assertEquals(listOf(Buttons.LEFT_TRIGGER, null, null), heard); assertEquals(0, starts)

@@ -32,7 +32,10 @@ class GlanceTest {
         var i = 0
         while (g.phase != Phase.PLAY && i++ < 600) g.step()
         // a third rider keeps the round going, parked out of the way
-        g.cycle("o")!!.let { it.x = 0.0; it.z = 150.0; it.h = 0.0; it.lpx = it.x; it.lpz = it.z }
+        g.cycle("o")!!.let {
+            it.x = 0.0; it.z = 150.0; it.h = 0.0
+            it.lpx = it.x; it.lpz = it.z
+        }
         // a wall of light along z = 0 from x = -90 to 90, owned by a rider who's out of the way
         val w = g.cycle("w")!!
         w.alive = false; w.emitting = false; w.dissolve = false
@@ -41,8 +44,13 @@ class GlanceTest {
         while (x < 90) { x += 1.6; g.pushSeg(w, x, 0.0, 0.0) }
         // the rider, heading +x and into it from the -z side
         val r = g.cycle("r")!!; val a = Math.toRadians(deg)
-        r.h = a; r.shield = false; r.invulnT = 0.0; r.phaseT = 0.0
-        r.z = -start; r.x = -60.0; r.px = r.x; r.pz = r.z; r.lpx = r.x; r.lpz = r.z
+        r.h = a
+        r.shield = false
+        r.invulnT = 0.0
+        r.phaseT = 0.0
+        r.z = -start; r.x = -60.0
+        r.px = r.x; r.pz = r.z
+        r.lpx = r.x; r.lpz = r.z
         r.emitting = false
         var bounced = -1
         for (k in 0 until 180) {
@@ -111,7 +119,10 @@ class GlanceTest {
             ))
             var i = 0
             while (g.phase != Phase.PLAY && i++ < 600) g.step()
-            g.cycle("o")!!.let { it.x = 0.0; it.z = -150.0; it.lpx = it.x; it.lpz = it.z }
+            g.cycle("o")!!.let {
+                it.x = 0.0; it.z = -150.0
+                it.lpx = it.x; it.lpz = it.z
+            }
             // the L: along z = 0 from x = -70 to 0, then along x = 0 from z = 0 to 70 (a snap-turn corner)
             val w = g.cycle("w")!!
             w.alive = false; w.emitting = false; w.dissolve = false
@@ -123,7 +134,9 @@ class GlanceTest {
             val r = g.cycle("r")!!
             r.x = -5.0 - rnd.nextDouble() * 25; r.z = 5.0 + rnd.nextDouble() * 25
             val aim = Math.atan2(-r.z + (rnd.nextDouble() - 0.5) * 12, -r.x + (rnd.nextDouble() - 0.5) * 12)
-            r.h = aim; r.px = r.x; r.pz = r.z; r.lpx = r.x; r.lpz = r.z
+            r.h = aim
+            r.px = r.x; r.pz = r.z
+            r.lpx = r.x; r.lpz = r.z
             r.shield = false; r.invulnT = 0.0; r.phaseT = 0.0
             val frac = 0.2 + rnd.nextDouble() * 1.0
             for (k in 0 until 150) {
@@ -164,10 +177,17 @@ class GlanceTest {
         ))
         var i = 0
         while (g.phase != Phase.PLAY && i++ < 600) g.step()
-        g.cycle("o")!!.let { it.x = 0.0; it.z = -150.0; it.lpx = it.x; it.lpz = it.z }
+        g.cycle("o")!!.let {
+            it.x = 0.0; it.z = -150.0
+            it.lpx = it.x; it.lpz = it.z
+        }
         val a = g.cycle("a")!!; val b = g.cycle("b")!!
         for ((c, x, h) in listOf(Triple(a, -6.0, 0.0), Triple(b, 6.0, Math.PI))) {
-            c.x = x; c.z = 0.0; c.h = h; c.px = x; c.pz = 0.0; c.lpx = x; c.lpz = 0.0; c.invulnT = 0.0; c.emitting = false
+            c.x = x; c.z = 0.0; c.h = h
+            c.px = x; c.pz = 0.0
+            c.lpx = x; c.lpz = 0.0
+            c.invulnT = 0.0
+            c.emitting = false
         }
         repeat(20) { a.v = if (a.alive) va else 0.0; b.v = if (b.alive) vb else 0.0; g.step() }
         return a.alive to b.alive

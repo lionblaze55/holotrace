@@ -120,7 +120,12 @@ object TieSpin {
         // start where walking n-1 hops round the cards ends exactly on the winner
         val start = ((winner - (n - 1)) % count + count) % count
         var d = FIRST_MS
-        return List(n) { i -> val lit = (start + i) % count; val ms = d.toLong(); d *= GROWTH; lit to ms }
+        return List(n) { i ->
+            val lit = (start + i) % count
+            val ms = d.toLong()
+            d *= GROWTH
+            lit to ms
+        }
     }
 
     /** How long the whole spin takes, in milliseconds. */

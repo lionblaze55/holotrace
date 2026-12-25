@@ -47,13 +47,23 @@ class Curve(start: Float) {
 
     /** The value for this sample, then moves on one sample. */
     fun next(): Float {
-        if (left > 0) { value = value * mul + add; left--; n++; return value }
+        if (left > 0) {
+            value = value * mul + add
+            left--
+            n++
+            return value
+        }
         while (i < segs.size && segs[i].at <= n) { val s = segs[i]; value = s.to; i++ }
         if (i < segs.size) {
             val s = segs[i]; val len = s.at - n
             when (s.kind) {
                 0 -> { left = len; mul = 1f; add = 0f }
-                1 -> { val v0 = if (abs(value) < 1e-6f) 1e-6f else value; mul = (s.to / v0).toDouble().pow(1.0 / len).toFloat(); add = 0f; left = len }
+                1 -> {
+                    val v0 = if (abs(value) < 1e-6f) 1e-6f else value
+                    mul = (s.to / v0).toDouble().pow(1.0 / len).toFloat()
+                    add = 0f
+                    left = len
+                }
                 else -> { mul = 1f; add = (s.to - value) / len; left = len }
             }
             if (s.kind == 0) left = len
@@ -121,7 +131,8 @@ enum class FilterType { LOWPASS, HIGHPASS, BANDPASS }
  * every 16 samples while the frequency moves.
  */
 class Biquad(val type: FilterType, val q: Float, val freq: Curve) {
-    private var b0 = 1f; private var b1 = 0f; private var b2 = 0f; private var a1 = 0f; private var a2 = 0f
+    private var b0 = 1f; private var b1 = 0f; private var b2 = 0f
+    private var a1 = 0f; private var a2 = 0f
     private var x1 = 0f; private var x2 = 0f; private var y1 = 0f; private var y2 = 0f
     private var k = 0
     private var lastF = -1f
@@ -142,12 +153,22 @@ class Biquad(val type: FilterType, val q: Float, val freq: Curve) {
         val alpha = sw / (2 * qq)
         val a0: Double
         when (type) {
-            FilterType.LOWPASS -> { b0 = ((1 - cw) / 2).toFloat(); b1 = (1 - cw).toFloat(); b2 = b0; a0 = 1 + alpha; a1 = (-2 * cw).toFloat(); a2 = (1 - alpha).toFloat() }
-            FilterType.HIGHPASS -> { b0 = ((1 + cw) / 2).toFloat(); b1 = (-(1 + cw)).toFloat(); b2 = b0; a0 = 1 + alpha; a1 = (-2 * cw).toFloat(); a2 = (1 - alpha).toFloat() }
-            FilterType.BANDPASS -> { b0 = alpha.toFloat(); b1 = 0f; b2 = (-alpha).toFloat(); a0 = 1 + alpha; a1 = (-2 * cw).toFloat(); a2 = (1 - alpha).toFloat() }
+            FilterType.LOWPASS -> {
+                b0 = ((1 - cw) / 2).toFloat(); b1 = (1 - cw).toFloat(); b2 = b0
+                a0 = 1 + alpha; a1 = (-2 * cw).toFloat(); a2 = (1 - alpha).toFloat()
+            }
+            FilterType.HIGHPASS -> {
+                b0 = ((1 + cw) / 2).toFloat(); b1 = (-(1 + cw)).toFloat(); b2 = b0
+                a0 = 1 + alpha; a1 = (-2 * cw).toFloat(); a2 = (1 - alpha).toFloat()
+            }
+            FilterType.BANDPASS -> {
+                b0 = alpha.toFloat(); b1 = 0f; b2 = (-alpha).toFloat()
+                a0 = 1 + alpha; a1 = (-2 * cw).toFloat(); a2 = (1 - alpha).toFloat()
+            }
         }
         val inv = (1 / a0).toFloat()
-        b0 *= inv; b1 *= inv; b2 *= inv; a1 *= inv; a2 *= inv
+        b0 *= inv; b1 *= inv; b2 *= inv
+        a1 *= inv; a2 *= inv
     }
 }
 
@@ -158,14 +179,19 @@ class Biquad(val type: FilterType, val q: Float, val freq: Curve) {
  */
 class Svf {
     private var ic1 = 0f; private var ic2 = 0f
-    private var k = 1f; private var a1 = 0f; private var a2 = 0f; private var a3 = 0f
+    private var k = 1f
+    private var a1 = 0f; private var a2 = 0f; private var a3 = 0f
     /** Sets the cutoff to [fc] Hz with resonance [q] (0.7 is flat, higher rings). */
     fun set(fc: Float, q: Float, rate: Float) {
         val g = tan(PI * (fc.coerceIn(15f, rate * 0.45f) / rate)).toFloat()
-        k = 1f / q; a1 = 1f / (1f + g * (g + k)); a2 = g * a1; a3 = g * a2
+        k = 1f / q
+        a1 = 1f / (1f + g * (g + k)); a2 = g * a1; a3 = g * a2
     }
     /** Copies [o]'s settings (for the second channel of a stereo pair). */
-    fun like(o: Svf) { k = o.k; a1 = o.a1; a2 = o.a2; a3 = o.a3 }
+    fun like(o: Svf) {
+        k = o.k
+        a1 = o.a1; a2 = o.a2; a3 = o.a3
+    }
     private var hp = 0f; private var bp = 0f
     /** The low-passed sample. */
     fun low(x: Float): Float {
@@ -213,7 +239,11 @@ class Room(rate: Int, spread: Int = 0) {
             combs[i].write(x * 0.25f + damp[i] * fb)
             out += y
         }
-        for (i in 0 until 2) { val b = aps[i].read(apLen[i]); val v = out + b * 0.5f; aps[i].write(v); out = b - v * 0.5f }
+        for (i in 0 until 2) {
+            val b = aps[i].read(apLen[i]); val v = out + b * 0.5f
+            aps[i].write(v)
+            out = b - v * 0.5f
+        }
         return out
     }
 }

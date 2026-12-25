@@ -69,8 +69,16 @@ class Controls {
 
     /** Lets go of everything (between matches). The press counts stay, as the game compares them with the last ones it saw. */
     fun reset() {
-        keyLeft = false; keyRight = false; keySlow = false; keyBoost = false
-        steer = null; touchPull = 0.0; padPull = 0.0; triggerPull = 0.0; brake = false; boostOn = false
+        keyLeft = false
+        keyRight = false
+        keySlow = false
+        keyBoost = false
+        steer = null
+        touchPull = 0.0
+        padPull = 0.0
+        triggerPull = 0.0
+        brake = false
+        boostOn = false
     }
 
     /**
@@ -93,7 +101,9 @@ class Controls {
             it.brake = braking
             // easing off pauses the boost; letting go resumes it
             it.boost = (keyBoost || boostOn) && pull < BOOST_PAUSE
-            it.jump = jumps; it.item = items; it.snapL = snapsLeft; it.snapR = snapsRight
+            it.jump = jumps
+            it.item = items
+            it.snapL = snapsLeft; it.snapR = snapsRight
         }
     }
 

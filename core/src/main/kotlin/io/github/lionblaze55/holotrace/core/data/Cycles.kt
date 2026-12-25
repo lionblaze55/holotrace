@@ -18,7 +18,13 @@ data class Chassis(
 ) {
     /** The bar for stat [id] (see [Cycles.STATS]). */
     operator fun get(id: String): Int = when (id) {
-        "top" -> top; "accel" -> accel; "handling" -> handling; "armor" -> armor; "boost" -> boost; "recharge" -> recharge; else -> 0
+        "top" -> top
+        "accel" -> accel
+        "handling" -> handling
+        "armor" -> armor
+        "boost" -> boost
+        "recharge" -> recharge
+        else -> 0
     }
 }
 

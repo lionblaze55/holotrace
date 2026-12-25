@@ -28,21 +28,7 @@ import java.awt.Toolkit
 import java.io.File
 
 fun main() {
-    GLFWErrorCallback.createPrint(System.err).set()
-    if (glfwPlatformSupported(GLFW_PLATFORM_X11)) glfwInitHint(GLFW_PLATFORM, GLFW_PLATFORM_X11)
-    check(glfwInit()) { "Couldn't open the display" }
-    glfwWindowHint(GLFW_CLIENT_API, GLFW_OPENGL_ES_API)
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3)
-    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 0)
-    glfwWindowHint(GLFW_STENCIL_BITS, 8)   // the menus clip with it
-    glfwWindowHint(GLFW_DEPTH_BITS, 0)     // the game brings its own (see GameTarget)
-    val win = glfwCreateWindow(1280, 720, "Holotrace", NULL, NULL)
-    check(win != NULL) { "Couldn't make an OpenGL ES 3.0 window. Updating your graphics driver may help." }
-    glfwSetWindowSizeLimits(win, 640, 360, GLFW_DONT_CARE, GLFW_DONT_CARE)
-    glfwMakeContextCurrent(win)
-    GLES.createCapabilities()
-    glfwSwapInterval(1)
-
+    val win = openWindow()
     val platform = PcPlatform(win)
     keepOnThisThread(platform)
     val store = SaveStore(saveFolder())
@@ -89,6 +75,25 @@ fun main() {
     ui.close()
     glfwDestroyWindow(win)
     glfwTerminate()
+}
+
+/** Opens the game's window, with OpenGL ES 3.0 ready to use in it. */
+private fun openWindow(): Long {
+    GLFWErrorCallback.createPrint(System.err).set()
+    if (glfwPlatformSupported(GLFW_PLATFORM_X11)) glfwInitHint(GLFW_PLATFORM, GLFW_PLATFORM_X11)
+    check(glfwInit()) { "Couldn't open the display" }
+    glfwWindowHint(GLFW_CLIENT_API, GLFW_OPENGL_ES_API)
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3)
+    glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 0)
+    glfwWindowHint(GLFW_STENCIL_BITS, 8)   // the menus clip with it
+    glfwWindowHint(GLFW_DEPTH_BITS, 0)     // the game brings its own (see GameTarget)
+    val win = glfwCreateWindow(1280, 720, "Holotrace", NULL, NULL)
+    check(win != NULL) { "Couldn't make an OpenGL ES 3.0 window. Updating your graphics driver may help." }
+    glfwSetWindowSizeLimits(win, 640, 360, GLFW_DONT_CARE, GLFW_DONT_CARE)
+    glfwMakeContextCurrent(win)
+    GLES.createCapabilities()
+    glfwSwapInterval(1)
+    return win
 }
 
 /**

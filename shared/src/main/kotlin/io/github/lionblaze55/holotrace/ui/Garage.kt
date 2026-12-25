@@ -35,20 +35,21 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.lionblaze55.holotrace.core.data.Chassis
 import io.github.lionblaze55.holotrace.core.data.Cycles
 import io.github.lionblaze55.holotrace.core.data.Design
 import io.github.lionblaze55.holotrace.core.data.DesignSchema
 import io.github.lionblaze55.holotrace.core.data.Paints
 import io.github.lionblaze55.holotrace.core.match.SaveData
 import io.github.lionblaze55.holotrace.core.match.SavedDesign
+import kotlin.math.roundToInt
+import kotlin.random.Random
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import kotlin.math.roundToInt
-import kotlin.random.Random
 
 private var garageTab = "cycle"
 
@@ -72,86 +73,10 @@ fun GarageScreen(app: AppModel) {
                 }
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     when (tab) {
-                        "cycle" -> {
-                            for (wheels in listOf(2, 3)) {
-                                Text(if (wheels == 2) "TWO-WHEEL" else "THREE-WHEEL", style = Holo.label)
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    for (c in Cycles.ALL.filter { it.wheels == wheels }) {
-                                        Column(Modifier.width(180.dp).background(Holo.panel2)
-                                            .border(if (d.chassis == c.id) 2.dp else 1.dp, if (d.chassis == c.id) Holo.cyan else Holo.line2)
-                                            .press { set("chassis", c.id); app.audio.synth.sfx.click() }.padding(12.dp)) {
-                                            Text(c.name.uppercase(), style = Holo.heading.copy(fontSize = 15.sp))
-                                            Text(c.desc, style = Holo.hint)
-                                            for (st in Cycles.STATS) { val l = st.name; val v = c[st.id]
-                                                Row { Text(l, style = Holo.hint, modifier = Modifier.weight(1f)); Text("$v", style = Holo.hint.copy(color = Holo.text)) }
-                                                Box(Modifier.fillMaxWidth().height(4.dp).background(Color(0x14FFFFFF))) {
-                                                    Box(Modifier.fillMaxWidth(v / 10f).height(4.dp).background(holoGradient))
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            CycleSheet(Cycles.byId(d.chassis))
-                            Text(
-                                "Every cycle is yours to ride, and none is simply better: each is best at one thing and worst at another. Handling sets how tight you turn. Armor adds weight in a ram and lets you glance off walls at steeper angles and higher speeds; nothing survives hitting one head-on. Boost is how much the boost bar holds, and Recharge how fast it fills.",
-                                style = Holo.hint,
-                            )
-                        }
-                        "body" -> {
-                            Text("Body parts are cosmetic and free. They fit every cycle.", style = Holo.hint)
-                            for (g in DesignSchema.BODY_PARTS) Choice(g.label, g.options.map { it.id to it.name }, d.part(g.key)) { v ->
-                                set(g.key, v); app.audio.synth.sfx.click()
-                            }
-                            Text("PROPORTIONS", style = Holo.label)
-                            for (sl in DesignSchema.BODY_SLIDERS) LabeledSlider(
-                                sl.label, d.slider(sl.key).toFloat(), sl.min.toFloat()..sl.max.toFloat(), "%.2f".format(d.slider(sl.key)),
-                            ) { v -> set(sl.key, v.toDouble()) }
-                            HoloButton("Reset body to stock", small = true) {
-                                app.designChanged(d.with((DesignSchema.BODY_PARTS.map { it.key } + DesignSchema.BODY_SLIDERS.map { it.key }).associateWith { null }))
-                            }
-                        }
-                        "paint" -> {
-                            Text(
-                                "These colours are worn by the cycle and the rider together: the rider's armor and helmet take the primary colour, the plates on top take the secondary colour, and the suit lights and visor take the light colour.",
-                                style = Holo.hint,
-                            )
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                HoloButton("Shuffle colours", small = true) {
-                                    shuffleUndo += SHUFFLE_KEYS.associateWith { d[it] }; if (shuffleUndo.size > 30) shuffleUndo.removeAt(0)
-                                    app.designChanged(d.with(randomColours())); app.audio.synth.sfx.click()
-                                }
-                                HoloButton("Undo", small = true, enabled = shuffleUndo.isNotEmpty()) { shuffleUndo.removeLastOrNull()?.let { app.designChanged(d.with(it)) } }
-                            }
-                            for ((key, label) in DesignSchema.COLOURS) PaintRow(app, d, key, label, { k, v -> set(k, v) }) { picking = key }
-                            Text("WAKE STYLE", style = Holo.label)
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                for (st in DesignSchema.TRAIL_STYLES) {
-                                    HoloButton(st.name, small = true, primary = d.trailStyle == st.id) { set("trailStyle", st.id) }
-                                }
-                            }
-                        }
-                        "rider" -> {
-                            FieldLabel("Rider name")
-                            TextBox(save.name, "Rider name", max = 14) { v -> app.store.update { it.copy(name = v.trim().ifBlank { "Rider" }) }; app.session?.myDesignChanged() }
-                            Text("HELMET", style = Holo.label)
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                for (h in DesignSchema.HELMETS) {
-                                    HoloButton(h.name, small = true, primary = d.helmet == h.id) { set("helmet", h.id) }
-                                }
-                            }
-                            for (g in DesignSchema.RIDER_PARTS) Choice(g.label, g.options.map { it.id to it.name }, d.part(g.key)) { v ->
-                                set(g.key, v); app.audio.synth.sfx.click()
-                            }
-                            Text("BUILD", style = Holo.label)
-                            for (sl in DesignSchema.RIDER_SLIDERS) LabeledSlider(
-                                sl.label, d.slider(sl.key).toFloat(), sl.min.toFloat()..sl.max.toFloat(), "%.2f".format(d.slider(sl.key)),
-                            ) { v -> set(sl.key, v.toDouble()) }
-                            Text("EMBLEM", style = Holo.label)
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                for (e in DesignSchema.EMBLEMS) HoloButton(e, small = true, primary = d.emblem == e) { set("emblem", e) }
-                            }
-                        }
+                        "cycle" -> CycleTab(app, d, ::set)
+                        "body" -> BodyTab(app, d, ::set)
+                        "paint" -> PaintTab(app, d, ::set) { picking = it }
+                        "rider" -> RiderTab(app, d, ::set)
                         else -> Designs(app, d, save)
                     }
                 }
@@ -159,6 +84,109 @@ fun GarageScreen(app: AppModel) {
         }
     }
     picking?.let { key -> ColourPicker(d[key] as? String) { hex -> picking = null; if (hex != null) app.designChanged(d.with(key, hex)) } }
+}
+
+/** The cycles to choose from, and the one you ride in detail. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CycleTab(app: AppModel, d: Design, set: (String, Any?) -> Unit) {
+    for (wheels in listOf(2, 3)) {
+        Text(if (wheels == 2) "TWO-WHEEL" else "THREE-WHEEL", style = Holo.label)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (c in Cycles.ALL.filter { it.wheels == wheels }) CycleCard(c, picked = d.chassis == c.id) { set("chassis", c.id); app.audio.synth.sfx.click() }
+        }
+    }
+    CycleSheet(Cycles.byId(d.chassis))
+    Text(
+        "Every cycle is yours to ride, and none is simply better: each is best at one thing and worst at another. Handling sets how tight you turn. Armor adds weight in a ram and lets you glance off walls at steeper angles and higher speeds; nothing survives hitting one head-on. Boost is how much the boost bar holds, and Recharge how fast it fills.",
+        style = Holo.hint,
+    )
+}
+
+/** One cycle to choose: its name, what it's like and its stat bars. */
+@Composable
+private fun CycleCard(c: Chassis, picked: Boolean, onPick: () -> Unit) = Column(
+    Modifier.width(180.dp).background(Holo.panel2)
+        .border(if (picked) 2.dp else 1.dp, if (picked) Holo.cyan else Holo.line2)
+        .press { onPick() }.padding(12.dp),
+) {
+    Text(c.name.uppercase(), style = Holo.heading.copy(fontSize = 15.sp))
+    Text(c.desc, style = Holo.hint)
+    for (stat in Cycles.STATS) {
+        val value = c[stat.id]
+        Row {
+            Text(stat.name, style = Holo.hint, modifier = Modifier.weight(1f))
+            Text("$value", style = Holo.hint.copy(color = Holo.text))
+        }
+        Box(Modifier.fillMaxWidth().height(4.dp).background(Color(0x14FFFFFF))) {
+            Box(Modifier.fillMaxWidth(value / 10f).height(4.dp).background(holoGradient))
+        }
+    }
+}
+
+@Composable
+private fun BodyTab(app: AppModel, d: Design, set: (String, Any?) -> Unit) {
+    Text("Body parts are cosmetic and free. They fit every cycle.", style = Holo.hint)
+    for (g in DesignSchema.BODY_PARTS) Choice(g.label, g.options.map { it.id to it.name }, d.part(g.key)) { v ->
+        set(g.key, v); app.audio.synth.sfx.click()
+    }
+    Text("PROPORTIONS", style = Holo.label)
+    for (sl in DesignSchema.BODY_SLIDERS) LabeledSlider(
+        sl.label, d.slider(sl.key).toFloat(), sl.min.toFloat()..sl.max.toFloat(), "%.2f".format(d.slider(sl.key)),
+    ) { v -> set(sl.key, v.toDouble()) }
+    HoloButton("Reset body to stock", small = true) {
+        app.designChanged(d.with((DesignSchema.BODY_PARTS.map { it.key } + DesignSchema.BODY_SLIDERS.map { it.key }).associateWith { null }))
+    }
+}
+
+/** Colours and the wake's style. [pick] opens the colour picker for one of them. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PaintTab(app: AppModel, d: Design, set: (String, Any?) -> Unit, pick: (String) -> Unit) {
+    Text(
+        "These colours are worn by the cycle and the rider together: the rider's armor and helmet take the primary colour, the plates on top take the secondary colour, and the suit lights and visor take the light colour.",
+        style = Holo.hint,
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        HoloButton("Shuffle colours", small = true) {
+            shuffleUndo += SHUFFLE_KEYS.associateWith { d[it] }
+            if (shuffleUndo.size > 30) shuffleUndo.removeAt(0)
+            app.designChanged(d.with(randomColours()))
+            app.audio.synth.sfx.click()
+        }
+        HoloButton("Undo", small = true, enabled = shuffleUndo.isNotEmpty()) { shuffleUndo.removeLastOrNull()?.let { app.designChanged(d.with(it)) } }
+    }
+    for ((key, label) in DesignSchema.COLOURS) PaintRow(app, d, key, label, set) { pick(key) }
+    Text("WAKE STYLE", style = Holo.label)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (st in DesignSchema.TRAIL_STYLES) {
+            HoloButton(st.name, small = true, primary = d.trailStyle == st.id) { set("trailStyle", st.id) }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun RiderTab(app: AppModel, d: Design, set: (String, Any?) -> Unit) {
+    FieldLabel("Rider name")
+    TextBox(app.save.name, "Rider name", max = 14) { v -> app.store.update { it.copy(name = v.trim().ifBlank { "Rider" }) }; app.session?.myDesignChanged() }
+    Text("HELMET", style = Holo.label)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (h in DesignSchema.HELMETS) {
+            HoloButton(h.name, small = true, primary = d.helmet == h.id) { set("helmet", h.id) }
+        }
+    }
+    for (g in DesignSchema.RIDER_PARTS) Choice(g.label, g.options.map { it.id to it.name }, d.part(g.key)) { v ->
+        set(g.key, v); app.audio.synth.sfx.click()
+    }
+    Text("BUILD", style = Holo.label)
+    for (sl in DesignSchema.RIDER_SLIDERS) LabeledSlider(
+        sl.label, d.slider(sl.key).toFloat(), sl.min.toFloat()..sl.max.toFloat(), "%.2f".format(d.slider(sl.key)),
+    ) { v -> set(sl.key, v.toDouble()) }
+    Text("EMBLEM", style = Holo.label)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (e in DesignSchema.EMBLEMS) HoloButton(e, small = true, primary = d.emblem == e) { set("emblem", e) }
+    }
 }
 
 private val SHUFFLE_KEYS = listOf("body", "body2", "trail")
@@ -187,7 +215,8 @@ private fun randomColours(): Map<String, Any?> {
     val r = Random
     fun rnd(a: Double, b: Double) = a + r.nextDouble() * (b - a)
     fun hex(h0: Double, s0: Double, l0: Double): String {
-        val h = ((h0 % 360) + 360) % 360; val sat = s0 / 100; val l = l0 / 100
+        val h = ((h0 % 360) + 360) % 360
+        val sat = s0 / 100; val l = l0 / 100
         fun k(n: Int) = (n + h / 30) % 12
         val a = sat * minOf(l, 1 - l)
         fun f(n: Int) = (255 * (l - a * maxOf(-1.0, minOf(k(n) - 3, 9 - k(n), 1.0)))).roundToInt().coerceIn(0, 255)
@@ -196,11 +225,15 @@ private fun randomColours(): Map<String, Any?> {
     val dark = { h: Double -> hex(h, rnd(10.0, 45.0), rnd(6.0, 15.0)) }
     val light = { h: Double -> hex(h, rnd(5.0, 30.0), rnd(82.0, 94.0)) }
     val vivid = { h: Double -> hex(h, rnd(65.0, 95.0), rnd(38.0, 56.0)) }
-    val h1 = rnd(0.0, 360.0); val x = r.nextDouble(); val kind = if (x < 0.45) 0 else if (x < 0.65) 1 else 2; val q = r.nextDouble()
+    val h1 = rnd(0.0, 360.0)
+    val x = r.nextDouble()
+    val kind = if (x < 0.45) 0 else if (x < 0.65) 1 else 2
+    val q = r.nextDouble()
     val h2 = h1 + listOf(0, 30, 150, 180, 210)[r.nextInt(5)]
     val body = listOf(dark, light, vivid)[kind](h1)
     val body2 = when (kind) {
-        0 -> if (q < 0.5) light(h2) else vivid(h2); 1 -> if (q < 0.5) dark(h2) else vivid(h2)
+        0 -> if (q < 0.5) light(h2) else vivid(h2)
+        1 -> if (q < 0.5) dark(h2) else vivid(h2)
         else -> if (q < 0.4) dark(h1) else if (q < 0.8) light(h1) else vivid(h1 + 180)
     }
     val trail = hex(if (r.nextBoolean()) h2 else rnd(0.0, 360.0), rnd(88.0, 100.0), rnd(55.0, 64.0))
@@ -236,7 +269,10 @@ private fun toHsv(rgb: Int): FloatArray {
 /** A design as JSON for sharing. */
 private fun designJson(name: String, d: Design) = Json { prettyPrint = true }.encodeToString(
     JsonObject.serializer(),
-    buildJsonObject { put("app", "holotrace"); put("kind", "design"); put("v", 1); put("name", name); put("design", d.toJson()) },
+    buildJsonObject {
+        put("app", "holotrace"); put("kind", "design"); put("v", 1); put("name", name)
+        put("design", d.toJson())
+    },
 )
 
 /** Reads pasted JSON: one design, or a list of them. */

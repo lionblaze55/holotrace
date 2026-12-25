@@ -159,7 +159,10 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
     override fun emit(e: GameEvent) { events += e }
 
     /** Everything that happened since the last call. */
-    fun drainEvents(): List<GameEvent> { if (events.isEmpty()) return emptyList(); val e = ArrayList(events); events.clear(); return e }
+    fun drainEvents(): List<GameEvent> {
+        if (events.isEmpty()) return emptyList()
+        return ArrayList(events).also { events.clear() }
+    }
 
     /**
      * Sets every cycle's drawn position between its last two ticks. [alpha] is how far the clock is
@@ -185,43 +188,68 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
 
     /** Resets every cycle to its start position for a new round (or the start of a race). */
     private fun startRound() {
-        round++; phase = Phase.COUNTDOWN; phaseT = 3.0; roundT = 0.0; shrink = 1.0
-        grid.clear(); pickups.clear(); pickupT = 4.0
-        val n = cycles.size
+        round++
+        phase = Phase.COUNTDOWN; phaseT = 3.0
+        roundT = 0.0; shrink = 1.0
+        grid.clear()
+        pickups.clear(); pickupT = 4.0
         cycles.forEachIndexed { i, c ->
-            c.segs.clear(); c.trailTotal = 0.0; c.dissolve = false; c.alive = true; c.emitting = true
-            c.v = 0.0; c.kx = 0.0; c.kz = 0.0; c.steer = 0.0; c.boost = c.stats.boostCap * 0.6; c.jumpT = 0.0; c.y = 0.0; c.air = false; c.vy = 0.0
-            c.shield = false; c.phaseT = 0.0; c.surgeT = 0.0; c.longT = 0.0; c.invulnT = 0.0; c.item = null; c.respawnT = 0.0
-            c.lastJump = c.input.jump; c.lastItem = c.input.item; c.lastSnapL = c.input.snapL; c.lastSnapR = c.input.snapR
-            if (!race) {
-                // spread round a circle facing along it, pulled in if that lands outside the deck or on an obstacle
-                val a = arena!!
-                var ang = i.toDouble() / n * TAU + 0.3; val r = if (a.spawnR > 0) a.spawnR else a.radius * 0.5
-                var x = cos(ang) * r; var z = sin(ang) * r
-                // not on or right beside a raised deck (you'd ride straight into its side), not in a pad
-                fun clear(x: Double, z: Double) = (-1..1).all { u -> (-1..1).all { w -> a.groundAt(x + u * 8.0, z + w * 8.0) == 0.0 } } &&
-                    a.pads.none { (it.x - x) * (it.x - x) + (it.z - z) * (it.z - z) < (it.r + 4) * (it.r + 4) }
-                var k = 0
-                while (k < 40 && (!pointInPoly(x, z, a.boundary, 0.9) || a.obstacles.any { it.contains(x, z, 6.0) } || !clear(x, z))) {
-                    // try a little further round the circle, then further in or out
-                    ang += 0.07; val rr = r * (if (k < 20) 1.0 else 1.0 + (k - 20) * 0.03)
-                    x = cos(ang) * rr; z = sin(ang) * rr; k++
-                }
-                c.x = x; c.z = z; c.h = ang + PI / 2; c.y = a.groundAt(x, z); c.gy = c.y; c.gvy = 0.0
-            } else {
-                // a two-wide grid behind the start line
-                val tr = track!!; val row = i / 2; val col = i % 2
-                val si = (tr.n - 4 - row * 5) % tr.n; val s = tr.s[si]
-                val lat = (if (col == 1) -1 else 1) * s.hw * 0.4 + (if (row % 2 == 1) 1.5 else -1.5)
-                c.x = s.x + s.nx * lat; c.z = s.z + s.nz * lat; c.h = s.h; c.si = si; c.y = tr.groundAt(si, 0.0, lat); c.groundY = c.y
-                c.lap = -1; c.dist = s.d; c.half = true; c.finished = false; c.place = 0
-            }
-            c.lpx = c.x; c.lpz = c.z; c.lpy = c.y; c.px = c.x; c.pz = c.z; c.py = c.y; c.ph = c.h
-            c.rx = c.x; c.ry = c.y; c.rz = c.z; c.rh = c.h
+            resetForRound(c)
+            if (race) lineUp(c, i) else spreadOut(c, i)
+            c.startWakeHere()
+            c.startTick()
+            c.drawAt(c.x, c.z, c.y, c.h)
         }
         finishOrder.clear(); firstFinishT = 0.0
         if (race && cfg.pickups) spawnRacePickups()
         emit(GameEvent.Round(round))
+    }
+
+    private fun resetForRound(c: Cycle) {
+        c.alive = true; c.emitting = true
+        c.segs.clear(); c.trailTotal = 0.0; c.dissolve = false
+        c.settle(0.0)
+        c.steer = 0.0; c.y = 0.0
+        c.boost = c.stats.boostCap * 0.6
+        c.item = null; c.shield = false
+        c.phaseT = 0.0; c.surgeT = 0.0; c.longT = 0.0
+        c.invulnT = 0.0; c.respawnT = 0.0
+        c.ignorePresses()
+    }
+
+    /** Arenas: puts cycle number [i] on a circle round the middle, facing along it, clear of the edge, decks and pads. */
+    private fun spreadOut(c: Cycle, i: Int) {
+        val a = arena!!
+        val r = if (a.spawnR > 0) a.spawnR else a.radius * 0.5
+        var ang = i.toDouble() / cycles.size * TAU + 0.3
+        var x = cos(ang) * r; var z = sin(ang) * r
+        // not on or right beside a raised deck (you'd ride straight into its side), not in a pad
+        fun clear(x: Double, z: Double) = (-1..1).all { u -> (-1..1).all { w -> a.groundAt(x + u * 8.0, z + w * 8.0) == 0.0 } } &&
+            a.pads.none { (it.x - x) * (it.x - x) + (it.z - z) * (it.z - z) < (it.r + 4) * (it.r + 4) }
+        var tries = 0
+        while (tries < 40 && (!pointInPoly(x, z, a.boundary, 0.9) || a.obstacles.any { it.contains(x, z, 6.0) } || !clear(x, z))) {
+            // try a little further round the circle, then further out as well
+            ang += 0.07
+            val further = r * (if (tries < 20) 1.0 else 1.0 + (tries - 20) * 0.03)
+            x = cos(ang) * further; z = sin(ang) * further
+            tries++
+        }
+        c.x = x; c.z = z; c.h = ang + PI / 2
+        c.y = a.groundAt(x, z); c.gy = c.y; c.gvy = 0.0
+    }
+
+    /** Races: puts cycle number [i] on a two-wide grid behind the start line. */
+    private fun lineUp(c: Cycle, i: Int) {
+        val tr = track!!
+        val row = i / 2; val col = i % 2
+        val si = (tr.n - 4 - row * 5) % tr.n
+        val s = tr.s[si]
+        val lat = (if (col == 1) -1 else 1) * s.hw * 0.4 + (if (row % 2 == 1) 1.5 else -1.5)
+        c.x = s.x + s.nx * lat; c.z = s.z + s.nz * lat; c.h = s.h
+        c.y = tr.groundAt(si, 0.0, lat); c.groundY = c.y
+        c.si = si; c.dist = s.d
+        c.lap = -1; c.half = true
+        c.finished = false; c.place = 0
     }
 
     // ------------------------------------------------------------------ the tick
@@ -287,7 +315,7 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
     /** During the intro and countdown, inputs are noted but not acted on, and bots sit still. */
     private fun holdInputs(dt: Double) {
         for (c in cycles) {
-            c.lastJump = c.input.jump; c.lastItem = c.input.item; c.lastSnapL = c.input.snapL; c.lastSnapR = c.input.snapR
+            c.ignorePresses()
             if (c.isBot) { c.input.steer = 0.0; c.input.boost = false; c.input.brake = false }
         }
     }
@@ -351,64 +379,102 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
     /** How quickly cycles roll to a stop between rounds and after the match, m/s per second. */
     private val COAST_DECEL = 14.0
 
+    /**
+     * Moves everyone on by [dt], settles every hit, then lays the wakes. With [coast] (between rounds and
+     * after the match) cycles roll to a stop and nothing shatters.
+     */
     private fun moveAll(dt: Double, coast: Boolean) {
         if (race) slipstreams()
-        for (c in cycles) {
-            if (!c.alive) {
-                if (c.dissolve) dissolveStep(c, dt)
-                if ((race || dm) && c.respawnT > 0) { c.respawnT -= dt; if (c.respawnT <= 0) { if (dm) respawnArena(c) else respawn(c) } }
-                continue
-            }
-            c.px = c.x; c.pz = c.z; c.py = c.y; c.ph = c.h
-            if (coast) { c.input.steer *= 0.3; c.input.boost = false; c.input.brake = false }
-            val v0 = c.v
-            stepMotion(c, dt, race, this, bank, ground)
-            // between rounds and after the match, everyone rolls to a stop rather than riding on at cruising speed
-            if (coast) c.v = min(c.v, max(0.0, v0 - COAST_DECEL * dt))
-            if (!race && bridgeHit(c, arena!!, c.px, c.pz, c.py, this)) c.ledge = true
-            if (c.glanceT > 0) c.glanceT -= dt
-            if (c.pushX != 0.0 || c.pushZ != 0.0) {
-                val f = 1 - exp(-dt / 0.1)
-                c.kx += c.pushX * f; c.kz += c.pushZ * f; c.pushX *= 1 - f; c.pushZ *= 1 - f
-                if (abs(c.pushX) + abs(c.pushZ) < 0.05) { c.pushX = 0.0; c.pushZ = 0.0 }
-            }
-            if (c.arc == 0) seeWallComing(c) else steerArc(c, dt)
-            if (c.ledge) {
-                c.ledge = false
-                val hit = ledgeHit(c)
-                if (hit != null && glance(c, hit)) { /* bounced off the side of a raised deck */ }
-                else if (c.invulnT <= 0) { onHit(c, "wall", ledge = true); if (!c.alive) continue }
-                else { c.x = c.px; c.z = c.pz; c.h += PI }
-            }
-            if (race) trackConstrain(c)
-            else if (!c.air && c.v > 15) for (p in arena!!.pads) {
-                if ((c.x - p.x) * (c.x - p.x) + (c.z - p.z) * (c.z - p.z) < p.r * p.r && abs(c.y - p.y) < 1) {
-                    c.vy = Physics.PAD_V; c.air = true; c.airT = 0.0; c.jumpT = 1.0; emit(GameEvent.Launch(c.id)); break
-                }
-            }
-        }
-        if (coast && !race) {
-            // nothing shatters now, but walls and wakes still stop you: a coasting cycle that
-            // reaches one halts against it instead of rolling through the edge into the void
-            for (c in cycles) if (c.alive && checkHit(c) != null) { c.x = c.px; c.z = c.pz; c.y = c.py; c.v = 0.0 }
-        }
-        if (!coast) {
-            for (i in cycles.indices) for (j in i + 1 until cycles.size) contact(cycles[i], cycles[j])
-            for (c in cycles) {
-                if (!c.alive) continue
-                val hit = checkHit(c) ?: continue
-                if (!glance(c, hit)) onHit(c, hit.by, ledge = false, at = hit)
-            }
-        }
+        for (c in cycles) if (c.alive) move(c, dt, coast) else waitToRespawn(c, dt)
+        if (coast) haltAtWalls() else settleHits()
         // wakes are laid last, once every hit is settled: a cycle that glanced has been put back on
         // its own side, and its wake must follow it there rather than poke through the wall it hit
-        for (c in cycles) if (c.alive) { emitTrail(c); c.wakeStart = c.wakeAt(c.stats.half, c.x, c.z) }
+        for (c in cycles) if (c.alive) {
+            emitTrail(c)
+            c.wakeStart = c.wakeAt(c.stats.half, c.x, c.z)
+        }
+    }
+
+    private fun waitToRespawn(c: Cycle, dt: Double) {
+        if (c.dissolve) dissolveStep(c, dt)
+        if ((!race && !dm) || c.respawnT <= 0) return
+        c.respawnT -= dt
+        if (c.respawnT <= 0) { if (dm) respawnArena(c) else respawn(c) }
+    }
+
+    /** Moves [c] on by [dt] and deals with the ground under it: raised decks, the road's edges and launch pads. */
+    private fun move(c: Cycle, dt: Double, coast: Boolean) {
+        c.startTick()
+        if (coast) { c.input.steer *= 0.3; c.input.boost = false; c.input.brake = false }
+        val v0 = c.v
+        stepMotion(c, dt, race, this, bank, ground)
+        // between rounds and after the match, everyone rolls to a stop rather than riding on at cruising speed
+        if (coast) c.v = min(c.v, max(0.0, v0 - COAST_DECEL * dt))
+        if (!race && bridgeHit(c, arena!!, c.px, c.pz, c.py, this)) c.ledge = true
+        if (c.glanceT > 0) c.glanceT -= dt
+        feedKnock(c, dt)
+        if (c.arc == 0) seeWallComing(c) else steerArc(c, dt)
+        if (c.ledge) {
+            c.ledge = false
+            hitDeckSide(c)
+            if (!c.alive) return
+        }
+        if (race) trackConstrain(c) else launchFromPads(c)
+    }
+
+    /** Feeds a glance's knock in over about a tenth of a second (see [Cycle.pushX]). */
+    private fun feedKnock(c: Cycle, dt: Double) {
+        if (c.pushX == 0.0 && c.pushZ == 0.0) return
+        val f = 1 - exp(-dt / 0.1)
+        c.kx += c.pushX * f; c.kz += c.pushZ * f
+        c.pushX *= 1 - f; c.pushZ *= 1 - f
+        if (abs(c.pushX) + abs(c.pushZ) < 0.05) { c.pushX = 0.0; c.pushZ = 0.0 }
+    }
+
+    /** [c] rode into the side of a raised deck: it bounces off, shatters, or turns back if it's protected. */
+    private fun hitDeckSide(c: Cycle) {
+        val hit = ledgeHit(c)
+        if (hit != null && glance(c, hit)) return
+        if (c.invulnT <= 0) onHit(c, "wall", ledge = true)
+        else { c.undoMove(); c.h += PI }
+    }
+
+    private fun launchFromPads(c: Cycle) {
+        if (c.air || c.v <= 15) return
+        val on = arena!!.pads.any { p -> (c.x - p.x) * (c.x - p.x) + (c.z - p.z) * (c.z - p.z) < p.r * p.r && abs(c.y - p.y) < 1 }
+        if (on) launch(c, Physics.PAD_V)
+    }
+
+    /** Throws [c] off a launch pad or a ramp on the road, up at [up] m/s. */
+    private fun launch(c: Cycle, up: Double) {
+        c.takeOff(up)
+        c.jumpT = 1.0
+        emit(GameEvent.Launch(c.id))
+    }
+
+    /**
+     * Nothing shatters while coasting, but walls and wakes still stop you: a cycle that reaches one
+     * halts against it instead of rolling through the edge into the void.
+     */
+    private fun haltAtWalls() {
+        if (race) return
+        for (c in cycles) if (c.alive && checkHit(c) != null) { c.undoMove(); c.y = c.py; c.v = 0.0 }
+    }
+
+    /** Settles every touch between two cycles, then every wall and wake anyone reached. */
+    private fun settleHits() {
+        for (i in cycles.indices) for (j in i + 1 until cycles.size) contact(cycles[i], cycles[j])
+        for (c in cycles) {
+            if (!c.alive) continue
+            val hit = checkHit(c) ?: continue
+            if (!glance(c, hit)) onHit(c, hit.by, ledge = false, at = hit)
+        }
     }
 
     /** Lays a new wake segment whenever the cycle has moved [Physics.SEG_LEN] since the last one. */
     private fun emitTrail(c: Cycle) {
         // no wakes for the first 4 s of a race, while the grid is bunched up
-        if (race && roundT < 4) { c.lpx = c.x; c.lpz = c.z; c.lpy = c.y; return }
+        if (race && roundT < 4) { c.startWakeHere(); return }
         val dx = c.x - c.lpx; val dz = c.z - c.lpz
         if (dx * dx + dz * dz >= Physics.SEG_LEN * Physics.SEG_LEN) pushSeg(c, c.x, c.z, c.y)
     }
@@ -420,19 +486,21 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
         c.lpx = x; c.lpz = z; c.lpy = y
         // the renderer keeps 1024 segments per wake, so no wake is longer than 1500 m
         val max = min(1500.0, trailLen * (if (c.longT > 0) 2 else 1))
-        while (c.trailTotal > max && c.segs.isNotEmpty()) { val o = c.segs.removeFirst(); o.dead = true; c.trailTotal -= o.len }
+        while (c.trailTotal > max && c.segs.isNotEmpty()) c.dropOldest()
     }
 
     /** A shattered rider's wake fades from its oldest end at 260 m a second. */
     private fun dissolveStep(c: Cycle, dt: Double) {
         var rem = 260 * dt
-        while (rem > 0 && c.segs.isNotEmpty()) { val o = c.segs.removeFirst(); o.dead = true; c.trailTotal -= o.len; rem -= o.len }
+        while (rem > 0 && c.segs.isNotEmpty()) rem -= c.dropOldest()
         if (c.segs.isEmpty()) c.dissolve = false
     }
 
     /** Cycle [c] derezzes. The rider whose wake or ram did it ([by]) scores a shatter. */
     fun shatter(c: Cycle, by: String?) {
-        c.alive = false; c.dissolve = true; c.deaths++; c.emitting = false
+        c.alive = false; c.emitting = false
+        c.dissolve = true
+        c.deaths++
         var byName: String? = null
         if (by != null && by != "wall" && by != "gate" && by != "rail" && by != c.id) cycle(by)?.let { it.kills++; byName = it.name }
         emit(GameEvent.Shatter(c.id, by, byName, c.x, c.z, c.y, c.h, c.v))
@@ -442,9 +510,13 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
 
     /** Deathmatch respawn: the open spot farthest from every other rider, facing the middle. */
     private fun respawnArena(c: Cycle) {
-        val a = arena!!; var bx = 0.0; var bz = 0.0; var best = -1.0
+        val a = arena!!
+        var bx = 0.0; var bz = 0.0
+        var best = -1.0
         for (k in 0 until 40) {
-            val ang = rng.next() * TAU; val r = sqrt(rng.next()) * a.radius * 0.8; val x = cos(ang) * r; val z = sin(ang) * r
+            val ang = rng.next() * TAU
+            val r = sqrt(rng.next()) * a.radius * 0.8
+            val x = cos(ang) * r; val z = sin(ang) * r
             if (!pointInPoly(x, z, a.boundary, 0.85) || a.obstacles.any { it.contains(x, z, 7.0) } || a.onSlope(x, z)) continue
             if (grid.query(x - 9, z - 9, x + 9, z + 9) { true }) continue
             var d = 1e9
@@ -452,11 +524,23 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
             if (d > best) { best = d; bx = x; bz = z }
             if (d > 45 * 45) break
         }
-        c.alive = true; c.x = bx; c.z = bz; c.h = atan2(-bz, -bx) + (rng.next() - 0.5) * 0.8; c.v = c.stats.vmax * 0.5; c.kx = 0.0; c.kz = 0.0; c.steer = 0.0
-        c.y = a.groundAt(bx, bz); c.gy = c.y; c.air = false; c.vy = 0.0; c.gvy = 0.0
-        c.jumpT = 0.0; c.emitting = true; c.lpx = c.x; c.lpz = c.z; c.lpy = c.y; c.invulnT = 2.0
-        c.px = c.x; c.pz = c.z; c.py = c.y; c.ph = c.h; c.boost = c.stats.boostCap * 0.6; c.item = null; c.shield = false; c.arc = 0; c.pushX = 0.0; c.pushZ = 0.0
+        c.x = bx; c.z = bz; c.h = atan2(-bz, -bx) + (rng.next() - 0.5) * 0.8
+        c.y = a.groundAt(bx, bz); c.gy = c.y; c.gvy = 0.0
+        c.steer = 0.0
+        c.boost = c.stats.boostCap * 0.6
+        c.item = null; c.shield = false
+        rideOn(c, c.stats.vmax * 0.5, safeFor = 2.0)
         emit(GameEvent.Respawn(c.id, c.x, c.z))
+    }
+
+    /** Brings [c] back to life where it's just been put, at [speed] and unhurt by anything for [safeFor] seconds. */
+    private fun rideOn(c: Cycle, speed: Double, safeFor: Double) {
+        c.alive = true; c.emitting = true
+        c.settle(speed)
+        c.stopArc()
+        c.startWakeHere()
+        c.startTick()
+        c.invulnT = safeFor
     }
 
     /** Race respawn: back on the road a little behind where you fell, never on a gap or its ramp. */
@@ -465,11 +549,10 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
         var si = (c.si - 6 + tr.n) % tr.n
         while (tr.s[si].gap || tr.s[si].noSpawn) si = (si - 1 + tr.n) % tr.n
         val s = tr.s[si]
-        c.alive = true; c.x = s.x; c.z = s.z; c.y = s.y; c.h = s.h; c.si = si; c.v = c.stats.vmax * 0.55; c.kx = 0.0; c.kz = 0.0
-        c.jumpT = 0.0; c.air = false; c.vy = 0.0; c.groundY = c.y; c.emitting = true; c.lpx = c.x; c.lpz = c.z; c.lpy = c.y
-        c.invulnT = 2.2; c.arc = 0; c.pushX = 0.0; c.pushZ = 0.0
-        c.py = c.y; c.ph = c.h; c.px = c.x; c.pz = c.z
-        c.dist = s.d
+        c.x = s.x; c.z = s.z; c.h = s.h
+        c.y = s.y; c.groundY = c.y
+        c.si = si; c.dist = s.d
+        rideOn(c, c.stats.vmax * 0.55, safeFor = 2.2)
         emit(GameEvent.Respawn(c.id, c.x, c.z))
     }
 
@@ -519,7 +602,7 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
             if (di in -1..2 && abs(lat - p.off) < (if (p.kind == "jump") s.hw else 4.5)) {
                 if (p.kind == "boost") {
                     if (c.surgeT < 0.9) { c.surgeT = 1.3; c.boost = min(c.stats.boostCap, c.boost + 25); emit(GameEvent.BoostPad(c.id)) }
-                } else if (c.v > 18) { c.vy = Physics.RAMP_V; c.air = true; c.airT = 0.0; c.jumpT = 1.0; emit(GameEvent.Launch(c.id)) }
+                } else if (c.v > 18) launch(c, Physics.RAMP_V)
             }
         }
     }

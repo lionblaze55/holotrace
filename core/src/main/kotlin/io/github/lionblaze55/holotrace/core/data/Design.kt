@@ -149,7 +149,13 @@ class Design private constructor(private val v: Map<String, Any?>) {
 
     /** The design as a flat JSON object (see the file comment for the format). */
     fun toJson(): JsonObject = JsonObject(v.mapValues { (_, x) ->
-        when (x) { null -> JsonNull; is String -> JsonPrimitive(x); is Double -> JsonPrimitive(x); is Boolean -> JsonPrimitive(x); else -> JsonPrimitive(x.toString()) }
+        when (x) {
+            null -> JsonNull
+            is String -> JsonPrimitive(x)
+            is Double -> JsonPrimitive(x)
+            is Boolean -> JsonPrimitive(x)
+            else -> JsonPrimitive(x.toString())
+        }
     })
 
     override fun equals(other: Any?): Boolean = other is Design && other.v == v

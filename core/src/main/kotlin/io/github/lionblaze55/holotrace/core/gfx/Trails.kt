@@ -170,7 +170,10 @@ class TrailGpu(private val gl: Gl, private val kit: TrailKit, val color: Col, va
     /** Writes the wall from (ax, ay, az) to (bx, by, bz) into [slot]; [la] is the distance along at its start. */
     private fun quad(slot: Int, ax: Float, ay: Float, az: Float, bx: Float, by: Float, bz: Float, la: Float) {
         val o = slot * TrailKit.QUAD; val lb = la + 1.6f; val h = TrailKit.WALL_H
-        fun p(i: Int, x: Float, y: Float, z: Float, l: Float) { val q = o + i * 4; d[q] = x; d[q + 1] = y; d[q + 2] = z; d[q + 3] = l }
+        fun p(i: Int, x: Float, y: Float, z: Float, l: Float) {
+            val q = o + i * 4
+            d[q] = x; d[q + 1] = y; d[q + 2] = z; d[q + 3] = l
+        }
         p(0, ax, ay, az, la); p(1, bx, by, bz, lb); p(2, bx, by + h, bz, lb)
         p(3, ax, ay, az, la); p(4, bx, by + h, bz, lb); p(5, ax, ay + h, az, la)
         val ya = ay + h + 0.012f; val yb = by + h + 0.012f
@@ -201,7 +204,10 @@ class TrailGpu(private val gl: Gl, private val kit: TrailKit, val color: Col, va
         }
         val rebuild = epoch != epochNow || last + 1 < head || first < tail || last - head >= M
         if (rebuild) {
-            d.fill(0f); hi = 1; epoch = epochNow; full = true
+            d.fill(0f)
+            hi = 1
+            epoch = epochNow
+            full = true
             for (i in maxOf(0, segs.size - M) until segs.size) put(i)
         } else {
             // slots whose segment has expired (unless a newer segment already took the slot)

@@ -30,15 +30,26 @@ class LevelsTest {
         var i = 0
         while (g.phase != Phase.PLAY && i++ < 600) g.step()
         val far = g.arena!!.radius * 0.6
-        g.cycle("a")!!.let { it.x = -far; it.z = far * 0.9; it.h = 0.0; it.lpx = it.x; it.lpz = it.z }
-        g.cycle("b")!!.let { it.x = far; it.z = far * 0.9; it.h = Math.PI; it.lpx = it.x; it.lpz = it.z }
+        g.cycle("a")!!.let {
+            it.x = -far; it.z = far * 0.9; it.h = 0.0
+            it.lpx = it.x; it.lpz = it.z
+        }
+        g.cycle("b")!!.let {
+            it.x = far; it.z = far * 0.9; it.h = Math.PI
+            it.lpx = it.x; it.lpz = it.z
+        }
         val r = g.cycle("r")!!
         r.invulnT = 0.0
         return g to r
     }
 
     private fun place(r: Cycle, x: Double, z: Double, h: Double, y: Double) {
-        r.x = x; r.z = z; r.h = h; r.y = y; r.px = x; r.pz = z; r.py = y; r.lpx = x; r.lpz = z; r.lpy = y; r.air = false; r.vy = 0.0; r.gvy = 0.0
+        r.x = x; r.z = z; r.h = h; r.y = y
+        r.px = x; r.pz = z; r.py = y
+        r.lpx = x; r.lpz = z; r.lpy = y
+        r.air = false
+        r.vy = 0.0
+        r.gvy = 0.0
     }
 
     @Test fun theOvalsDiamondIsAJump() {
@@ -46,7 +57,12 @@ class LevelsTest {
         val d = g.arena!!.decks.first { it.kind == DeckKind.DIAMOND }
         place(r, d.x, d.z - d.hz - 25, Math.PI / 2, 0.0)       // heading +z, straight over its narrow way
         var maxY = 0.0; var airborne = 0
-        repeat(150) { r.v = r.stats.vmax; g.step(); if (r.air) airborne++; if (r.y > maxY) maxY = r.y }
+        repeat(150) {
+            r.v = r.stats.vmax
+            g.step()
+            if (r.air) airborne++
+            if (r.y > maxY) maxY = r.y
+        }
         println("over the diamond: top ${"%.2f".format(maxY)} m, ${airborne} ticks in the air; alive ${r.alive}")
         assertTrue(r.alive)
         assertTrue("it should throw you into the air", airborne > 10 && maxY > d.h + 0.3)
@@ -54,7 +70,16 @@ class LevelsTest {
 
     /** Rides [r] straight on at [frac] of top speed for [ticks], with nothing else steering it. */
     private fun ride(g: Game, r: Cycle, frac: Double, ticks: Int, each: () -> Unit = {}) {
-        repeat(ticks) { r.v = r.stats.vmax * frac; r.input.steer = 0.0; r.input.boost = false; r.input.brake = false; g.step(); g.drainEvents(); if (!r.alive) return; each() }
+        repeat(ticks) {
+            r.v = r.stats.vmax * frac
+            r.input.steer = 0.0
+            r.input.boost = false
+            r.input.brake = false
+            g.step()
+            g.drainEvents()
+            if (!r.alive) return
+            each()
+        }
     }
 
     @Test fun everyRampTakesYouUp() {
@@ -181,7 +206,12 @@ class LevelsTest {
         val p = a.pads.first { it.y > 0 }
         place(r, p.x - cos(atan2(-p.z, -p.x)) * 12, p.z - sin(atan2(-p.z, -p.x)) * 12, atan2(-p.z, -p.x), p.y)
         var landedOnTop = false
-        repeat(300) { r.v = r.stats.vmax * 0.6; r.input.steer = 0.0; g.step(); if (!r.air && r.alive && r.y > top.h - 0.1) landedOnTop = true }
+        repeat(300) {
+            r.v = r.stats.vmax * 0.6
+            r.input.steer = 0.0
+            g.step()
+            if (!r.air && r.alive && r.y > top.h - 0.1) landedOnTop = true
+        }
         assertTrue("a pad on the mid tier should throw you up onto the spire top", landedOnTop)
     }
 
@@ -222,7 +252,10 @@ class LevelsTest {
                     for ((i, id) in listOf("a", "b").withIndex()) g.cycle(id)!!.let {
                         place(it, cos(away + i * 0.3) * rad, sin(away + i * 0.3) * rad, away, g.arena!!.groundAt(cos(away + i * 0.3) * rad, sin(away + i * 0.3) * rad, 99.0))
                     }
-                    r.v = v; r.input.steer = 0.0; r.input.boost = false; r.input.brake = false
+                    r.v = v
+                    r.input.steer = 0.0
+                    r.input.boost = false
+                    r.input.brake = false
                     val x0 = r.x; val z0 = r.z; val y0 = r.y
                     g.step(); g.drainEvents()
                     if (!r.alive) {
@@ -249,7 +282,10 @@ class LevelsTest {
             place(r, tier.x - cos(ang) * from, tier.z - sin(ang) * from, ang + Math.toRadians(deg - 45.0), 0.0)
             var top = 0.0
             for (k in 0 until 90) {
-                r.v = v; r.input.steer = 0.0; r.input.boost = false; r.input.brake = false
+                r.v = v
+                r.input.steer = 0.0
+                r.input.boost = false
+                r.input.brake = false
                 g.step(); g.drainEvents(); if (!r.alive) break
                 if (!r.air) top = maxOf(top, r.y)
             }
@@ -289,7 +325,10 @@ class LevelsTest {
                         for ((i, id) in listOf("a", "b").withIndex()) g.cycle(id)!!.let {
                             place(it, cos(away + i * 0.3) * rad, sin(away + i * 0.3) * rad, away, g.arena!!.groundAt(cos(away + i * 0.3) * rad, sin(away + i * 0.3) * rad, 99.0))
                         }
-                        r.v = v; r.input.steer = 0.0; r.input.boost = false; r.input.brake = false
+                        r.v = v
+                        r.input.steer = 0.0
+                        r.input.boost = false
+                        r.input.brake = false
                         g.step(); g.drainEvents(); if (!r.alive) break
                         top = maxOf(top, r.y)
                         past = ((if (d.alongX) r.x - d.x else r.z - d.z) * d.dir) - len

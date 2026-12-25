@@ -44,7 +44,8 @@ import kotlin.math.min
 @SuppressLint("ViewConstructor")
 class ControlsView(ctx: Context, private val tilt: Tilt, private val haptics: Haptics) : View(ctx), PlayerControls {
     private val dp = resources.displayMetrics.density
-    override var settings = Settings(); set(v) { field = v; shake.wanted = v.shakeJump; invalidate() }
+    override var settings = Settings()
+        set(v) { field = v; shake.wanted = v.shakeJump; invalidate() }
     /** Shake to jump (if it's on in Settings): a shake is a press of JUMP. */
     private val shake = Shake(ctx) { post { input.jumps++; tap("jump") } }
     /** Call when the app comes to the front or goes to the back, so the shake sensor only runs while playing is possible. */
@@ -76,10 +77,13 @@ class ControlsView(ctx: Context, private val tilt: Tilt, private val haptics: Ha
     private var item: Pair<String, Int>? = null; set(v) { if (v != field) { field = v; invalidate() } }
     override fun show(charge: Float, jumpReady: Boolean, item: Pair<String, Int>?) { this.charge = charge; this.jumpReady = jumpReady; this.item = item }
     /** Show the controls (hidden in menus and results). */
-    override var active = false; set(v) { field = v; if (!v) reset(); invalidate() }
+    override var active = false
+        set(v) { field = v; if (!v) reset(); invalidate() }
 
     // ---- touch tracking
-    private var steerId = -1; private var sx = 0f; private var sy = 0f; private var cur = 0f
+    private var steerId = -1
+    private var sx = 0f; private var sy = 0f
+    private var cur = 0f
     private val brakeIds = HashSet<Int>(); private val boostIds = HashSet<Int>()
     /** A finger on the turning side that might become a sideways swipe (a sharp turn). [zone] is true if it started in the swipe area. */
     private class Swipe(var x: Float, var y: Float, var t: Long, var done: Boolean = false, val zone: Boolean)
@@ -107,7 +111,10 @@ class ControlsView(ctx: Context, private val tilt: Tilt, private val haptics: Ha
     /** Lets go of everything (between matches). */
     override fun reset() {
         input.reset(); keys.clear(); steerId = -1
-        brakeIds.clear(); boostIds.clear(); swipes.clear(); sync()
+        brakeIds.clear()
+        boostIds.clear()
+        swipes.clear()
+        sync()
         hintUntil = System.currentTimeMillis() + 6000
     }
 
@@ -157,15 +164,42 @@ class ControlsView(ctx: Context, private val tilt: Tilt, private val haptics: Ha
         val s = settings
         if (pauseRect().contains(x, y)) { onPause(); return }
         when {
-            jumpBtn().hit(x, y) -> { input.jumps++; tap("jump"); swipes[id] = Swipe(x, y, t, zone = false); return }
-            itemBtn().hit(x, y) -> { input.items++; tap("item"); swipes[id] = Swipe(x, y, t, zone = false); return }
-            boostBtn().hit(x, y) -> { boostIds += id; input.boostOn = !input.boostOn; haptics.buzz(8); swipes[id] = Swipe(x, y, t, zone = false); return }
-            brakeBtn().hit(x, y) -> { brakeIds += id; haptics.buzz(8); swipes[id] = Swipe(x, y, t, zone = false); return }
+            jumpBtn().hit(x, y) -> {
+                input.jumps++
+                tap("jump")
+                swipes[id] = Swipe(x, y, t, zone = false)
+                return
+            }
+            itemBtn().hit(x, y) -> {
+                input.items++
+                tap("item")
+                swipes[id] = Swipe(x, y, t, zone = false)
+                return
+            }
+            boostBtn().hit(x, y) -> {
+                boostIds += id
+                input.boostOn = !input.boostOn
+                haptics.buzz(8)
+                swipes[id] = Swipe(x, y, t, zone = false)
+                return
+            }
+            brakeBtn().hit(x, y) -> {
+                brakeIds += id
+                haptics.buzz(8)
+                swipes[id] = Swipe(x, y, t, zone = false)
+                return
+            }
         }
         if (inSteerZone(x)) {
             when (s.control) {
                 "tilt" -> brakeIds += id
-                "stick", "drag" -> { steerId = id; sx = x; sy = y; cur = 0f; input.steer = 0.0; input.touchPull = 0.0 }
+                "stick", "drag" -> {
+                    steerId = id
+                    sx = x; sy = y
+                    cur = 0f
+                    input.steer = 0.0
+                    input.touchPull = 0.0
+                }
             }
             return
         }
@@ -180,14 +214,17 @@ class ControlsView(ctx: Context, private val tilt: Tilt, private val haptics: Ha
         if (id == steerId) {
             if (s.control == "stick") {
                 val R = 62 * dp / s.steerSens.toFloat()
-                var dx = x - sx; var dy = y - sy; val l = hypot(dx, dy); if (l > R) { dx *= R / l; dy *= R / l }
+                var dx = x - sx; var dy = y - sy
+                val l = hypot(dx, dy)
+                if (l > R) { dx *= R / l; dy *= R / l }
                 input.steer = Stick.steer(dx / R.toDouble(), dy / R.toDouble()); input.touchPull = Stick.pull(dx / R.toDouble(), dy / R.toDouble())
                 cur = dx; sy0 = dy
             } else {
                 val range = (width * 0.08f).coerceIn(55 * dp, 110 * dp) / s.steerSens.toFloat()
                 var dx = x - sx
                 // the anchor follows the finger if it overshoots, so reversing is instant
-                if (dx > range) { sx = x - range; dx = range }; if (dx < -range) { sx = x + range; dx = -range }
+                if (dx > range) { sx = x - range; dx = range }
+                if (dx < -range) { sx = x + range; dx = -range }
                 cur = dx; input.steer = (dx / range).toDouble()
             }
             return
@@ -195,7 +232,11 @@ class ControlsView(ctx: Context, private val tilt: Tilt, private val haptics: Ha
         val sw = swipes[id] ?: return
         if (sw.done || !s.swipeTurn) return
         val dx = x - sw.x; val dy = y - sw.y
-        if (t - sw.t > 380) { sw.x = x; sw.y = y; sw.t = t; return }   // slow drags are not swipes
+        // slow drags are not swipes
+        if (t - sw.t > 380) {
+            sw.x = x; sw.y = y; sw.t = t
+            return
+        }
         if (abs(dx) > 34 * dp && abs(dx) > abs(dy) * 1.3f) {
             sw.done = true
             if (dx > 0) input.snapsRight++ else input.snapsLeft++
@@ -208,7 +249,12 @@ class ControlsView(ctx: Context, private val tilt: Tilt, private val haptics: Ha
 
     /** Finger [id] lifted: lets go of whatever it held. */
     private fun up(id: Int) {
-        if (id == steerId) { steerId = -1; input.steer = null; input.touchPull = 0.0; cur = 0f }
+        if (id == steerId) {
+            steerId = -1
+            input.steer = null
+            input.touchPull = 0.0
+            cur = 0f
+        }
         brakeIds -= id; boostIds -= id; swipes -= id
     }
 
@@ -273,7 +319,11 @@ class ControlsView(ctx: Context, private val tilt: Tilt, private val haptics: Ha
     /** The sharp-turn flash: a see-through cyan arrow [size] wide that fades out quickly ([alpha] 1 to 0). */
     private fun flashArrow(c: Canvas, x: Float, y: Float, size: Float, dir: Int, alpha: Float) {
         val w = size / 2; val h = size * 0.34f
-        val p = Path().apply { moveTo(x + dir * w * 0.55f, y); lineTo(x - dir * w * 0.45f, y - h); lineTo(x - dir * w * 0.45f, y + h); close() }
+        val p = Path().apply {
+            moveTo(x + dir * w * 0.55f, y)
+            lineTo(x - dir * w * 0.45f, y - h); lineTo(x - dir * w * 0.45f, y + h)
+            close()
+        }
         fill.color = Color.argb((alpha * 0.4f * 255).toInt().coerceIn(0, 255), 49, 216, 255); c.drawPath(p, fill)
     }
 
@@ -302,7 +352,12 @@ class ControlsView(ctx: Context, private val tilt: Tilt, private val haptics: Ha
         button(c, boostBtn(), "BOOST", boostIds.isNotEmpty() || input.boostOn, 12f, charge, Color.argb(140, 255, 210, 74))
         button(c, brakeBtn(), "BRAKE", brakeIds.isNotEmpty(), 11f)
         val it = item
-        if (it != null) { stroke.color = it.second; stroke.strokeWidth = 3 * dp; val b = itemBtn(); c.drawCircle(b.x, b.y, b.r + 2 * dp, stroke) }
+        if (it != null) {
+            stroke.color = it.second
+            stroke.strokeWidth = 3 * dp
+            val b = itemBtn()
+            c.drawCircle(b.x, b.y, b.r + 2 * dp, stroke)
+        }
         button(c, itemBtn(), it?.first?.uppercase() ?: "—", flashing && flashBtn == "item", 10f)
         // pause
         val pr = pauseRect(); fill.color = Color.argb(150, 3, 9, 20); c.drawRoundRect(pr, 4 * dp, 4 * dp, fill)
@@ -319,7 +374,10 @@ class ControlsView(ctx: Context, private val tilt: Tilt, private val haptics: Ha
         if (now < hintUntil) {
             val h = listOfNotNull(if (s.control == "stick") "PULL BACK TO SLOW DOWN" else "HOLD TO BRAKE", if (s.swipeTurn) "SWIPE TO TURN" else null).joinToString(" · ")
             val a = if (hintUntil - now > 1800) 190 else ((hintUntil - now) / 1800f * 190).toInt()
-            text.textSize = 11 * dp; text.color = Color.argb(a, 191, 233, 255); c.drawText(h, width / 2f, height * 0.38f, text); text.color = Color.rgb(238, 246, 255)
+            text.textSize = 11 * dp
+            text.color = Color.argb(a, 191, 233, 255)
+            c.drawText(h, width / 2f, height * 0.38f, text)
+            text.color = Color.rgb(238, 246, 255)
             postInvalidateDelayed(100)
         }
         if (flashing) postInvalidateDelayed(130)

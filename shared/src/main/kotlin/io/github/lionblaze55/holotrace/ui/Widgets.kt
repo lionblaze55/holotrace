@@ -192,7 +192,9 @@ fun Swatch(color: Color, selected: Boolean, size: Dp = 40.dp, label: String? = n
 fun Dot(color: Color, size: Dp = 10.dp) = Box(Modifier.size(size).background(
     color,
     GenericShape { s, _ ->
-        moveTo(s.width / 2, 0f); lineTo(s.width, s.height / 2); lineTo(s.width / 2, s.height); lineTo(0f, s.height / 2); close()
+        moveTo(s.width / 2, 0f)
+        lineTo(s.width, s.height / 2); lineTo(s.width / 2, s.height); lineTo(0f, s.height / 2)
+        close()
     },
 ))
 

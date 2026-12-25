@@ -59,7 +59,12 @@ object Lan {
             thread(name = "holotrace-lan-write", isDaemon = true) {
                 try {
                     val out = socket.getOutputStream()
-                    while (true) { val l = lines.take(); if (l === END) break; out.write((l + "\n").toByteArray()); out.flush() }
+                    while (true) {
+                        val l = lines.take()
+                        if (l === END) break
+                        out.write((l + "\n").toByteArray())
+                        out.flush()
+                    }
                 } catch (e: IOException) {   // they've gone
                 } catch (e: Exception) { e.printStackTrace()   // a bug: say so, rather than passing it off as them leaving
                 } finally { close() }
@@ -78,7 +83,14 @@ object Lan {
         /** Closes after everything sent so far has gone. */
         fun finish() { if (!lines.offer(END)) close() }
         /** Closes at once. */
-        fun close() { if (closed.compareAndSet(false, true)) { lines.clear(); lines.offer(END); runCatching { socket.close() }; onClose() } }
+        fun close() {
+            if (closed.compareAndSet(false, true)) {
+                lines.clear()
+                lines.offer(END)
+                runCatching { socket.close() }
+                onClose()
+            }
+        }
 
         private companion object {
             val END = String(charArrayOf('x'))   // told apart from any real line by identity

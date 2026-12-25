@@ -48,9 +48,19 @@ class CameraRig {
     fun shake(a: Float) { shakeAmt = max(shakeAmt, a) }
 
     /** Puts the camera back to a neutral spot (before a match). */
-    fun reset() { pos[0] = 0f; pos[1] = 40f; pos[2] = 90f; roll = 0f; rollTarget = 0f; deathT = 0f; wasAlive = true; spectate = null }
+    fun reset() {
+        pos[0] = 0f; pos[1] = 40f; pos[2] = 90f
+        roll = 0f
+        rollTarget = 0f
+        deathT = 0f
+        wasAlive = true
+        spectate = null
+    }
 
-    private fun lerpTo(p: FloatArray, x: Float, y: Float, z: Float, k: Float) { val t = min(1f, k); p[0] += (x - p[0]) * t; p[1] += (y - p[1]) * t; p[2] += (z - p[2]) * t }
+    private fun lerpTo(p: FloatArray, x: Float, y: Float, z: Float, k: Float) {
+        val t = min(1f, k)
+        p[0] += (x - p[0]) * t; p[1] += (y - p[1]) * t; p[2] += (z - p[2]) * t
+    }
     private fun set(p: FloatArray, x: Float, y: Float, z: Float) { p[0] = x; p[1] = y; p[2] = z }
 
     /**
@@ -91,7 +101,10 @@ class CameraRig {
                 lerpTo(look, x + cos(h) * 6 * (1 - k), y + 1.1f, z + sin(h) * 6 * (1 - k), dt * 8)
                 fov += (58 - fov) * min(1f, dt * 3)
             } else {
-                val dist = cd * (5.7f + sp * 1.7f); val ht = cd * 2.7f + 0.5f; val fx_ = cos(h); val fz = sin(h)
+                val dist = cd * (5.7f + sp * 1.7f)
+                val ht = cd * 2.7f + 0.5f
+                val fx_ = cos(h)
+                val fz = sin(h)
                 val sw = c.steer.toFloat() * 1.6f   // swing a little to the outside and look into the turn
                 lerpTo(pos, x - fx_ * dist + fz * sw, y + ht, z - fz * dist - fx_ * sw, dt * 7.5f)
                 lerpTo(look, x + fx_ * 8 - fz * sw * 2.2f, y + 0.9f, z + fz * 8 + fx_ * sw * 2.2f, dt * 12)

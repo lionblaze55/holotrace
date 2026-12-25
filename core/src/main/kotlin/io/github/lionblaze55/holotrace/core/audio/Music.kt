@@ -35,7 +35,10 @@ internal class Music(private val s: Synth) {
     fun play(name: String?) {
         if (name == kind) return
         kind = name; song = name?.let { Songs.ALL[it] ?: Songs.ALL.getValue("menu") }
-        step = 0; section = 0; nextStep = s.now + (0.15f * s.r).toLong(); lastLeadEnd = 0
+        step = 0
+        section = 0
+        nextStep = s.now + (0.15f * s.r).toLong()
+        lastLeadEnd = 0
         val sg = song
         if (sg == null) { s.lpGoal = Synth.OPEN; s.hpGoal = Synth.SHUT } else {
             // the echo repeats every three sixteenths, the classic dotted delay
@@ -50,7 +53,8 @@ internal class Music(private val s: Synth) {
      */
     fun drop() {
         val sg = song ?: return
-        val k = sg.form.indexOfFirst { it.impact }; if (k < 0) return
+        val k = sg.form.indexOfFirst { it.impact }
+        if (k < 0) return
         val at = sg.starts[k] * 16
         if (step < at) { step = at; nextStep = s.now }
     }
@@ -60,74 +64,115 @@ internal class Music(private val s: Synth) {
         val sg = song ?: return
         val stepLen = 60f / sg.bpm / 4
         while (nextStep < until) {
-            val i = sg.place(step); val s16 = i % 16; val bar = i / 16
-            section = sg.starts.indexOfLast { it <= bar }
-            val sec = sg.form[section]; val b = bar - sg.starts[section]; val pos = b * 16 + s16
-            val frac = pos / (sec.bars * 16f)
+            val i = sg.place(step)
+            section = sg.starts.indexOfLast { it <= i / 16 }
             // every second sixteenth plays a little late: the swing
-            val t = (nextStep - s.now) / s.r + if (s16 % 2 == 1) sg.swing * stepLen else 0f
-            val chord = sg.chords[(bar / sg.chordBars) % sg.chords.size]
-            val root = sg.root + chord.bass
-            fun has(c: Char) = c in sec.layers
-            fun pat(p: String) = p[pos % p.length]
+            val t = (nextStep - s.now) / s.r + if (i % 2 == 1) sg.swing * stepLen else 0f
+            Step(sg, sg.form[section], t, stepLen, bar = i / 16, s16 = i % 16, pos = i - sg.starts[section] * 16).run {
+                sweep()
+                drums()
+                buildUp()
+                bassLine()
+                chords()
+                arpeggio()
+                lead()
+            }
+            nextStep += (stepLen * s.r).toLong()
+            step++
+        }
+    }
 
-            // the sweep filters move through the section
-            s.lpGoal = sec.lp * (sec.lpTo / sec.lp).pow(frac); s.hpGoal = sec.hp * (sec.hpTo / sec.hp).pow(frac)
+    /**
+     * One sixteenth of the piece and what plays on it: which layers do is up to the section ([sec]).
+     * It starts [t] seconds from now and lasts [len]. It's sixteenth [s16] of [bar], and [pos] counts
+     * sixteenths since the section began.
+     */
+    private inner class Step(val sg: Song, val sec: Section, val t: Float, val len: Float, val bar: Int, val s16: Int, val pos: Int) {
+        val chord = sg.chords[(bar / sg.chordBars) % sg.chords.size]
+        val root = sg.root + chord.bass
+        /** Bars left in the section after this one. */
+        val barsLeft = sec.bars - 1 - pos / 16
+        /** A build ends with a breath of silence: the last half-bar has no kick and no bass. */
+        val breath = sec.build && barsLeft == 0 && s16 >= 8
 
-            // a build ends with a breath of silence: the last half-bar has no kick and no bass
-            val lastBar = b == sec.bars - 1
-            val breath = sec.build && lastBar && s16 >= 8
+        fun has(layer: Char) = layer in sec.layers
+        /** What a pattern, one letter per sixteenth, has for this step. */
+        fun pat(p: String) = p[pos % p.length]
 
-            // drums
+        /** The sweep filters move through the section. */
+        fun sweep() {
+            val frac = pos / (sec.bars * 16f)
+            s.lpGoal = sec.lp * (sec.lpTo / sec.lp).pow(frac)
+            s.hpGoal = sec.hp * (sec.hpTo / sec.hp).pow(frac)
+        }
+
+        fun drums() {
             if (pat(sg.kick) == 'x' && !breath) { if (has('k')) kick(t, sg.kickGain) else if (has('g')) s.pumpAt(t) }
             if (has('c') && pat(sg.clap) == 'x') clap(t)
-            if (has('h')) when (pat(sg.hat)) { 'c' -> hat(t, false, if (s16 % 4 == 0) 0.75f else 1f); 'o' -> hat(t, true, 1f) }
+            if (has('h')) when (pat(sg.hat)) {
+                'c' -> hat(t, false, if (s16 % 4 == 0) 0.75f else 1f)
+                'o' -> hat(t, true, 1f)
+            }
             if (has('r')) shaker(t, if (s16 % 4 == 2) 1f else 0.55f)
-            if (has('t') && !breath) tick(t, when { s16 % 4 == 0 -> 1f; s16 % 2 == 0 -> 0.7f; else -> 0.5f }, if (s16 % 2 == 0) -WIDE else WIDE)
+            if (has('t') && !breath) tick(t, if (s16 % 4 == 0) 1f else if (s16 % 2 == 0) 0.7f else 0.5f, if (s16 % 2 == 0) -WIDE else WIDE)
             if (sec.impact && pos == 0) impact(t)
-            if (sec.build) {
-                val barsLeft = sec.bars - 1 - b
-                if (pos == (sec.bars - minOf(4, sec.bars)) * 16) riser(t, minOf(4, sec.bars) * 16 * stepLen)
-                // the roll: eighths, then sixteenths, getting louder
-                val roll = when (barsLeft) { 1 -> s16 % 4 == 0; 0 -> if (s16 < 8) s16 % 2 == 0 else true; else -> false }
-                if (roll) snare(t, 0.3f + 0.7f * ((if (barsLeft == 1) 0 else 16) + s16) / 32f)
+        }
+
+        /** The riser and snare roll that lead into the next section. */
+        fun buildUp() {
+            if (!sec.build) return
+            val riserBars = minOf(4, sec.bars)
+            if (pos == (sec.bars - riserBars) * 16) riser(t, riserBars * 16 * len)
+            // the roll: eighths, then sixteenths, getting louder
+            val roll = when (barsLeft) {
+                1 -> s16 % 4 == 0
+                0 -> s16 >= 8 || s16 % 2 == 0
+                else -> false
             }
+            if (roll) snare(t, 0.3f + 0.7f * ((if (barsLeft == 1) 0 else 16) + s16) / 32f)
+        }
 
-            // bass: the undertow under each chord, and the bass line
-            if (has('u') && s16 % 2 == 0) undertow(t, root, stepLen * 2)
-            if (has('b') && !breath) {
-                val p = sg.bass[sec.bass % sg.bass.size]; val c = pat(p)
-                if (c != '.') {
-                    val up = when (c) { '8' -> 12; '5' -> 7; '7' -> 10; '3' -> chord.tones[0]; else -> 0 }
-                    // a note lasts until the next one, but no longer than three steps
-                    var len = 1; while (len < 3 && p[(pos + len) % p.length] == '.') len++
-                    bass(t, root + up, stepLen * (len - 0.15f), sg.growl)
-                }
+        /** The undertow under each chord, and the bass line. */
+        fun bassLine() {
+            if (has('u') && s16 % 2 == 0) undertow(t, root, len * 2)
+            if (!has('b') || breath) return
+            val line = sg.bass[sec.bass % sg.bass.size]
+            val note = pat(line)
+            if (note == '.') return
+            val up = when (note) { '8' -> 12; '5' -> 7; '7' -> 10; '3' -> chord.tones[0]; else -> 0 }
+            // a note lasts until the next one, but no longer than three steps
+            var steps = 1
+            while (steps < 3 && line[(pos + steps) % line.length] == '.') steps++
+            bass(t, root + up, len * (steps - 0.15f), sg.growl)
+        }
+
+        /** Stabs and pads. */
+        fun chords() {
+            if (has('s')) when (pat(sg.stab)) {
+                'x' -> stab(t, voicing(sg, chord), len * 1.7f)
+                'X' -> stab(t, voicing(sg, chord), len * 3.6f)
             }
+            if (has('p') && s16 == 0 && bar % sg.chordBars == 0) pad(t, voicing(sg, chord), len * 16 * sg.chordBars)
+        }
 
-            // chords: stabs and pads
-            if (has('s')) when (pat(sg.stab)) { 'x' -> stab(t, voicing(sg, chord), stepLen * 1.7f); 'X' -> stab(t, voicing(sg, chord), stepLen * 3.6f) }
-            if (has('p') && s16 == 0 && bar % sg.chordBars == 0) pad(t, voicing(sg, chord), stepLen * 16 * sg.chordBars)
+        /** The pattern's digits count up through the chord. */
+        fun arpeggio() {
+            if (!has('a')) return
+            val note = pat(sg.arp)
+            if (note == '.') return
+            val k = note - '0'
+            val up = (if (k % 4 == 0) 0 else chord.tones[minOf(k % 4 - 1, chord.tones.size - 1)]) + 12 * (k / 4)
+            arp(t, root + 12 + up, len * 1.5f, if (s16 % 4 == 0) 1f else 0.7f, if (step % 2 == 0) -0.6f else 0.6f)
+        }
 
-            // arpeggio: the pattern's digits count up through the chord
-            if (has('a')) pat(sg.arp).let { c ->
-                if (c != '.') {
-                    val k = c - '0'; val tones = chord.tones
-                    val up = (if (k % 4 == 0) 0 else tones[minOf(k % 4 - 1, tones.size - 1)]) + 12 * (k / 4)
-                    arp(t, root + 12 + up, stepLen * 1.5f, if (s16 % 4 == 0) 1f else 0.7f, if (step % 2 == 0) -0.6f else 0.6f)
-                }
-            }
-
-            // leads
-            if (has('l') || has('z')) {
-                val (notes, lens) = sg.melodies[sec.lead % sg.melodies.size]; val k = pos % notes.size
-                if (notes[k] >= 0) {
-                    val m = sg.root + 24 + notes[k]; val dur = stepLen * lens[k] * 0.92f
-                    if (has('z')) saws(t, m, dur) else robot(t, m, dur)
-                }
-            }
-
-            nextStep += (stepLen * s.r).toLong(); step++
+        fun lead() {
+            if (!has('l') && !has('z')) return
+            val (notes, lens) = sg.melodies[sec.lead % sg.melodies.size]
+            val k = pos % notes.size
+            if (notes[k] < 0) return
+            val m = sg.root + 24 + notes[k]
+            val dur = len * lens[k] * 0.92f
+            if (has('z')) saws(t, m, dur) else robot(t, m, dur)
         }
     }
 
@@ -137,7 +182,12 @@ internal class Music(private val s: Synth) {
      */
     private fun voicing(sg: Song, c: Chord): List<Int> {
         val centre = sg.root + 26
-        return c.tones.map { var m = sg.root + c.bass + it; while (m < centre - 6) m += 12; while (m >= centre + 6) m -= 12; m }
+        return c.tones.map {
+            var m = sg.root + c.bass + it
+            while (m < centre - 6) m += 12
+            while (m >= centre + 6) m -= 12
+            m
+        }
     }
 
     // ------------------------------------------------------------------ instruments

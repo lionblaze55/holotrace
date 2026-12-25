@@ -124,7 +124,10 @@ class MatchTest {
         while (g.phase != Phase.PLAY) g.step()
         val c = g.cycles[0]
         val s = tr.s[(gap.i0 - 3 + tr.n) % tr.n]
-        c.x = s.x; c.z = s.z; c.y = s.y; c.h = s.h; c.si = (gap.i0 - 3 + tr.n) % tr.n; c.v = 8.0; c.groundY = s.y
+        c.x = s.x; c.z = s.z; c.y = s.y; c.h = s.h
+        c.si = (gap.i0 - 3 + tr.n) % tr.n
+        c.v = 8.0
+        c.groundY = s.y
         c.input.brake = true
         var fell = false; var respawnedAt = -1
         repeat(60 * 6) {

@@ -19,7 +19,10 @@ import kotlin.math.min
 class WheelClearTest {
     /** How many sample points of [d]'s solid surface lie inside the open middle of a wheel, with a note on the first few. */
     private fun inside(d: Design): Pair<Int, String> {
-        val sp = SPECS.getValue(d.chassis); val len = d.slider("len").toFloat(); val sz = d.slider("wid").toFloat(); val k = d.slider("whl").toFloat()
+        val sp = SPECS.getValue(d.chassis)
+        val len = d.slider("len").toFloat()
+        val sz = d.slider("wid").toFloat()
+        val k = d.slider("whl").toFloat()
         val half = sp.b.last()[0] * len; val back = sp.b.first()[0] * len
         val mesh = chassisModel(d).mesh.lit!!; val p = mesh.pos
         var n = 0; val notes = StringBuilder()

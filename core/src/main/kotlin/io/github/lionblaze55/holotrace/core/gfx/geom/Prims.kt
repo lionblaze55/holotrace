@@ -17,7 +17,11 @@ object Prims {
     /** Collects vertices with normals and an index list, then expands them. */
     private class Builder {
         val p = ArrayList<Float>(); val n = ArrayList<Float>(); val idx = ArrayList<Int>()
-        fun vert(x: Float, y: Float, z: Float, nx: Float, ny: Float, nz: Float): Int { p += x; p += y; p += z; n += nx; n += ny; n += nz; return p.size / 3 - 1 }
+        fun vert(x: Float, y: Float, z: Float, nx: Float, ny: Float, nz: Float): Int {
+            p += x; p += y; p += z
+            n += nx; n += ny; n += nz
+            return p.size / 3 - 1
+        }
         fun tri(a: Int, b: Int, c: Int) { idx += a; idx += b; idx += c }
         fun build(): Geo = Geo.expand(p.toFloatArray(), n.toFloatArray(), idx.toIntArray())
     }
@@ -32,7 +36,8 @@ object Prims {
                 val y = iy * height - height / 2
                 for (ix in 0..1) {
                     val x = ix * width - width / 2
-                    val c = FloatArray(3); c[u] = x * udir; c[vv] = y * vdir; c[ww] = depth / 2
+                    val c = FloatArray(3)
+                    c[u] = x * udir; c[vv] = y * vdir; c[ww] = depth / 2
                     val nn = FloatArray(3); nn[ww] = if (depth > 0) 1f else -1f
                     b.vert(c[0], c[1], c[2], nn[0], nn[1], nn[2])
                 }
@@ -71,7 +76,8 @@ object Prims {
             grid += row
         }
         for (iy in 0 until hs) for (ix in 0 until ws) {
-            val a = grid[iy][ix + 1]; val bb = grid[iy][ix]; val c = grid[iy + 1][ix]; val d = grid[iy + 1][ix + 1]
+            val a = grid[iy][ix + 1]; val bb = grid[iy][ix]
+            val c = grid[iy + 1][ix]; val d = grid[iy + 1][ix + 1]
             if (iy != 0 || thetaStart > 0) b.tri(a, bb, d)
             if (iy != hs - 1 || thetaEnd < PI.toFloat()) b.tri(bb, c, d)
         }
@@ -137,14 +143,13 @@ object Prims {
             val y = (radius + tube * cos(vv)) * sin(u)
             val z = tube * sin(vv)
             var nx = x - radius * cos(u); var ny = y - radius * sin(u); var nz = z
-            val l = sqrt(nx * nx + ny * ny + nz * nz); if (l > 0) { nx /= l; ny /= l; nz /= l }
+            val l = sqrt(nx * nx + ny * ny + nz * nz)
+            if (l > 0) { nx /= l; ny /= l; nz /= l }
             b.vert(x, y, z, nx, ny, nz)
         }
         for (j in 1..radialSegments) for (i in 1..tubularSegments) {
-            val a = (tubularSegments + 1) * j + i - 1
-            val bb = (tubularSegments + 1) * (j - 1) + i - 1
-            val c = (tubularSegments + 1) * (j - 1) + i
-            val d = (tubularSegments + 1) * j + i
+            val a = (tubularSegments + 1) * j + i - 1; val bb = (tubularSegments + 1) * (j - 1) + i - 1
+            val c = (tubularSegments + 1) * (j - 1) + i; val d = (tubularSegments + 1) * j + i
             b.tri(a, bb, d); b.tri(bb, c, d)
         }
         return b.build()
@@ -193,7 +198,8 @@ object Prims {
             for (ix in 0..ws) b.vert(ix * (w / ws) - w / 2, -y, 0f, 0f, 0f, 1f)
         }
         for (iy in 0 until hs) for (ix in 0 until ws) {
-            val a = ix + (ws + 1) * iy; val bb = ix + (ws + 1) * (iy + 1); val c = ix + 1 + (ws + 1) * (iy + 1); val d = ix + 1 + (ws + 1) * iy
+            val a = ix + (ws + 1) * iy; val bb = ix + (ws + 1) * (iy + 1)
+            val c = ix + 1 + (ws + 1) * (iy + 1); val d = ix + 1 + (ws + 1) * iy
             b.tri(a, bb, d); b.tri(bb, c, d)
         }
         return b.build()

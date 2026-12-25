@@ -19,7 +19,12 @@ class SynthTest {
     private fun render(s: Synth, seconds: Float): FloatArray {
         val n = (seconds * s.rate).toInt(); val out = FloatArray(n * 2); val block = FloatArray(512)
         var i = 0
-        while (i < n) { val m = minOf(256, n - i); s.render(block, m); block.copyInto(out, i * 2, 0, m * 2); i += m }
+        while (i < n) {
+            val m = minOf(256, n - i)
+            s.render(block, m)
+            block.copyInto(out, i * 2, 0, m * 2)
+            i += m
+        }
         return out
     }
     private fun rms(x: FloatArray) = sqrt(x.map { it * it }.average()).toFloat()
@@ -27,7 +32,12 @@ class SynthTest {
     @Test fun musicAndEffectsAreAudibleAndClean() {
         val s = Synth(48000)
         s.music("arena"); s.motor(true, 0.8f, true)
-        s.sfx.go(); s.sfx.shatter(1f); s.sfx.kill(); s.sfx.pickup(); s.sfx.use("aegis"); s.sfx.win()
+        s.sfx.go()
+        s.sfx.shatter(1f)
+        s.sfx.kill()
+        s.sfx.pickup()
+        s.sfx.use("aegis")
+        s.sfx.win()
         val t0 = System.nanoTime()
         val x = render(s, 6f)
         val ms = (System.nanoTime() - t0) / 1e6
@@ -73,7 +83,11 @@ class SynthTest {
      */
     @Test fun matchMusicHoldsSteady() {
         for (name in listOf("arena", "arena2", "race", "race2")) {
-            val s = Synth(48000); s.music(name); render(s, 2f); s.drop(); render(s, 4f)
+            val s = Synth(48000)
+            s.music(name)
+            render(s, 2f)
+            s.drop()
+            render(s, 4f)
             val x = render(s, 150f); val second = s.rate * 2
             val levels = (0 until x.size / second).map { rms(x.copyOfRange(it * second, (it + 1) * second)) }
             val quietest = levels.min(); val typical = levels.sorted()[levels.size / 2]
@@ -86,7 +100,10 @@ class SynthTest {
     @Test fun theMasterVolumeScalesTheWholeMix() {
         fun mix(master: Float): FloatArray {
             val s = Synth(48000); s.setVolumes(0.5f, 0.8f, 0.4f, master)
-            s.music("arena"); s.drop(); s.motor(true, 1f, false); s.sfx.pickup()
+            s.music("arena")
+            s.drop()
+            s.motor(true, 1f, false)
+            s.sfx.pickup()
             return render(s, 1f)
         }
         val full = mix(1f); val half = mix(0.5f); val off = mix(0f)
@@ -140,9 +157,16 @@ class SynthTest {
 
     private fun writeWav(f: File, x: FloatArray, rate: Int) {
         val b = java.io.ByteArrayOutputStream()
-        fun i32(v: Int) { b.write(v and 255); b.write((v shr 8) and 255); b.write((v shr 16) and 255); b.write((v shr 24) and 255) }
+        fun i32(v: Int) {
+            b.write(v and 255); b.write((v shr 8) and 255)
+            b.write((v shr 16) and 255); b.write((v shr 24) and 255)
+        }
         fun i16(v: Int) { b.write(v and 255); b.write((v shr 8) and 255) }
-        b.write("RIFF".toByteArray()); i32(36 + x.size * 2); b.write("WAVEfmt ".toByteArray()); i32(16); i16(1); i16(2); i32(rate); i32(rate * 4); i16(4); i16(16)
+        b.write("RIFF".toByteArray())
+        i32(36 + x.size * 2)
+        b.write("WAVEfmt ".toByteArray())
+        i32(16); i16(1); i16(2); i32(rate)
+        i32(rate * 4); i16(4); i16(16)
         b.write("data".toByteArray()); i32(x.size * 2); for (v in x) i16((v * 32767).toInt())
         f.writeBytes(b.toByteArray())
     }

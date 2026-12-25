@@ -54,7 +54,12 @@ internal fun cine(r: Renderer, hl: Headless, parts: List<String>, name: String, 
     val film = if (frames > 0) film(File("desktop/out/$name.mp4"), w, h) else null
     for (k in 0 until maxOf(1, frames)) {
         g.interpolate(1.0); aim(r, rider, angle, k * DT); r.frame(g, rider.id, DT.toFloat(), w, h)
-        film?.let { val px = hl.read(); val b = ByteArray(px.remaining()); px.get(b); it.outputStream.write(b) }
+        film?.let {
+            val px = hl.read()
+            val b = ByteArray(px.remaining())
+            px.get(b)
+            it.outputStream.write(b)
+        }
         g.step(); for (e in g.drainEvents()) r.onEvent(e, g)
     }
     film?.let { it.outputStream.close(); check(it.waitFor() == 0) { "ffmpeg failed" } }

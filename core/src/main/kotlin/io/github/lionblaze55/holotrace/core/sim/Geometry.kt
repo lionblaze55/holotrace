@@ -15,7 +15,8 @@ import kotlin.math.min
  * Used for "did this cycle's movement this tick pass through a wall of light?".
  */
 fun segHit(ax: Double, az: Double, bx: Double, bz: Double, cx: Double, cz: Double, dx: Double, dz: Double): Double {
-    val rx = bx - ax; val rz = bz - az; val sx = dx - cx; val sz = dz - cz
+    val rx = bx - ax; val rz = bz - az
+    val sx = dx - cx; val sz = dz - cz
     val den = rx * sz - rz * sx
     if (abs(den) < 1e-9) return -1.0
     val qx = cx - ax; val qz = cz - az
@@ -29,7 +30,8 @@ fun pointInPoly(x: Double, z: Double, poly: List<P2>, s: Double = 1.0): Boolean 
     var inside = false
     var j = poly.size - 1
     for (i in poly.indices) {
-        val xi = poly[i].x * s; val zi = poly[i].z * s; val xj = poly[j].x * s; val zj = poly[j].z * s
+        val xi = poly[i].x * s; val zi = poly[i].z * s
+        val xj = poly[j].x * s; val zj = poly[j].z * s
         if ((zi > z) != (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) inside = !inside
         j = i
     }
@@ -75,7 +77,8 @@ class SegGrid(private val cell: Double = 10.0) {
      */
     inline fun query(minx: Double, minz: Double, maxx: Double, maxz: Double, fn: (Seg) -> Boolean): Boolean {
         val st = nextStamp()
-        val x0 = cellOf(minx); val x1 = cellOf(maxx); val z0 = cellOf(minz); val z1 = cellOf(maxz)
+        val x0 = cellOf(minx); val x1 = cellOf(maxx)
+        val z0 = cellOf(minz); val z1 = cellOf(maxz)
         for (ix in x0..x1) for (iz in z0..z1) {
             val a = bucket(ix, iz) ?: continue
             for (i in a.indices) {

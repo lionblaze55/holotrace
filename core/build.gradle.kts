@@ -20,7 +20,11 @@ dependencies {
 
 tasks.test {
     // The simulation tests play whole matches at full speed; show what they print.
-    testLogging { showStandardStreams = true; events("passed", "failed") }
+    testLogging {
+        showStandardStreams = true
+        events("passed", "failed")
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    }
     // -Pholotrace.audio=<folder> makes SynthTest write every piece of music and effect there as WAV files
     (findProperty("holotrace.audio") as String?)?.let { systemProperty("holotrace.audio", it); outputs.upToDateWhen { false } }
     // -Pholotrace.balance=<matches> makes BalanceTest play that many bot matches per mode and print how each cycle does
@@ -31,6 +35,8 @@ tasks.test {
     (findProperty("holotrace.net") as String?)?.let { systemProperty("holotrace.net", it); outputs.upToDateWhen { false } }
     (findProperty("holotrace.netdebug") as String?)?.let { systemProperty("holotrace.netdebug", it); outputs.upToDateWhen { false } }
     (findProperty("holotrace.netbad") as String?)?.let { systemProperty("holotrace.netbad", it); outputs.upToDateWhen { false } }
+    // -Pholotrace.same=record, then =check after a change, makes SameGameTest show whether anything about the game changed
+    (findProperty("holotrace.same") as String?)?.let { systemProperty("holotrace.same", it); outputs.upToDateWhen { false } }
     // -Pholotrace.perf=1 makes PerfTest print how long each frame's CPU work takes
     (findProperty("holotrace.perf") as String?)?.let { systemProperty("holotrace.perf", it); outputs.upToDateWhen { false } }
     // -Pholotrace.trackdump=<folder> makes TrackLayoutTest write each track's centre line and obstacles there as JSON, for plotting

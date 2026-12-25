@@ -27,7 +27,11 @@ fun triangulate(xs: DoubleArray, zs: DoubleArray): IntArray {
         val a = ring[(i + m - 1) % m]; val b = ring[i % m]; val c = ring[(i + 1) % m]
         var ear = cross(a, b, c) > 1e-12
         if (ear) for (p in ring) { if (p == a || p == b || p == c) continue; if (inside(p, a, b, c)) { ear = false; break } }
-        if (ear) { out += a; out += b; out += c; ring.removeAt(i % m); i = 0 } else i++
+        if (ear) {
+            out += a; out += b; out += c
+            ring.removeAt(i % m)
+            i = 0
+        } else i++
         if (i >= ring.size) i = 0
     }
     if (ring.size == 3) { out += ring[0]; out += ring[1]; out += ring[2] }

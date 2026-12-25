@@ -47,7 +47,9 @@ class Effects(private val gl: Gl) {
             gl.bindVertexArray(0)
         }
         fun put(i: Int, x: Float, y: Float, z: Float, s: Float, c: Col) {
-            val o = live * 7; data[o] = x; data[o + 1] = y; data[o + 2] = z; data[o + 3] = s; data[o + 4] = c.r; data[o + 5] = c.g
+            val o = live * 7
+            data[o] = x; data[o + 1] = y; data[o + 2] = z; data[o + 3] = s
+            data[o + 4] = c.r; data[o + 5] = c.g
             data[o + 6] = c.b; live++
         }
         fun draw(f: FrameCtx, sc: StateCache, state: State, shape: FloatArray, rotY: Float, alpha: Float, fog: Boolean) {
@@ -55,15 +57,28 @@ class Effects(private val gl: Gl) {
             buf.clear(); buf.put(data, 0, live * 7); buf.flip()
             gl.bindBuffer(Gl.ARRAY_BUFFER, vbo); gl.bufferData(Gl.ARRAY_BUFFER, n * 7 * 4, null, Gl.DYNAMIC_DRAW); gl.bufferSubData(Gl.ARRAY_BUFFER, 0, live * 7 * 4, buf)
             sc.apply(state)
-            boxProg.use(); boxProg.m4("uViewProj", f.viewProj); boxProg.f3("uShape", shape[0], shape[1], shape[2]); boxProg.f1("uRotY", rotY)
+            boxProg.use()
+            boxProg.m4("uViewProj", f.viewProj)
+            boxProg.f3("uShape", shape[0], shape[1], shape[2]); boxProg.f1("uRotY", rotY)
             boxProg.f1("uAlpha", alpha); boxProg.f1("uFog", if (fog) 1f else 0f); boxProg.f3("uCam", f.cam[0], f.cam[1], f.cam[2])
             gl.bindVertexArray(mesh.vao); gl.drawArraysInstanced(Gl.TRIANGLES, 0, mesh.count, live)
         }
     }
 
-    private class Spark { var life = 0f; var max = 1f; var x = 0f; var y = 0f; var z = 0f; var vx = 0f; var vy = 0f; var vz = 0f; var s = 1f; var c = Col.BLACK }
+    private class Spark {
+        var life = 0f
+        var max = 1f
+        var x = 0f; var y = 0f; var z = 0f
+        var vx = 0f; var vy = 0f; var vz = 0f
+        var s = 1f
+        var c = Col.BLACK
+    }
     private class Voxel {
-        var life = 0f; var hold = 0f; var x = 0f; var y = 0f; var z = 0f; var vx = 0f; var vy = 0f; var vz = 0f; var g = 0f
+        var life = 0f
+        var hold = 0f
+        var x = 0f; var y = 0f; var z = 0f
+        var vx = 0f; var vy = 0f; var vz = 0f
+        var g = 0f
         var s = 0f; var f = 0f; var c = Col.BLACK
     }
     private class Ring(val x: Float, val y: Float, val z: Float, val c: Col, val r1: Float, val dur: Float) { var t = 0f }
@@ -72,7 +87,11 @@ class Effects(private val gl: Gl) {
     private class Streak { var x = 0f; var y = -999f; var z = 0f }
     /** A voxel flying in to build a cycle: from (sx, sy, sz) to (tx, ty, tz), setting off after [delay]. */
     private class RezVoxel {
-        var t = -1f; var delay = 0f; var fly = 0f; var sx = 0f; var sy = 0f; var sz = 0f; var tx = 0f; var ty = 0f; var tz = 0f
+        var t = -1f
+        var delay = 0f
+        var fly = 0f
+        var sx = 0f; var sy = 0f; var sz = 0f
+        var tx = 0f; var ty = 0f; var tz = 0f
         var s = 0f; var f = 0f; var c = Col.BLACK
     }
 
@@ -186,7 +205,10 @@ class Effects(private val gl: Gl) {
             p.vx = hx * speed * (0.25f + r * 0.5f) + (x - cx) * 2.2f + (rnd.nextFloat() - 0.5f) * 5
             p.vz = hz * speed * (0.25f + r * 0.5f) + (z - cz) * 2.2f + (rnd.nextFloat() - 0.5f) * 5
             p.vy = 1 + rnd.nextFloat() * 7
-            p.life = 0.7f + rnd.nextFloat() * 0.9f; p.g = ground; p.s = 0.1f + rnd.nextFloat() * 0.16f; p.f = rnd.nextFloat() * 10
+            p.life = 0.7f + rnd.nextFloat() * 0.9f
+            p.g = ground
+            p.s = 0.1f + rnd.nextFloat() * 0.16f
+            p.f = rnd.nextFloat() * 10
             val c = Col(cols[i * 3], cols[i * 3 + 1], cols[i * 3 + 2])
             p.c = if (lights[i] || r > 0.72f) { val w = if (r > 0.9f) 0.7f else 0.15f; Col(light.r + (1 - light.r) * w, light.g + (1 - light.g) * w, light.b + (1 - light.b) * w) }
                   else Col(c.r + (light.r - c.r) * 0.18f, c.g + (light.g - c.g) * 0.18f, c.b + (light.b - c.b) * 0.18f)
@@ -257,7 +279,10 @@ class Effects(private val gl: Gl) {
         sparkCubes.live = 0
         for (p in sparks) {
             if (p.life <= 0) continue
-            p.life -= dt; p.vy -= 14 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vx *= 0.985f; p.vz *= 0.985f
+            p.life -= dt
+            p.vy -= 14 * dt
+            p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt
+            p.vx *= 0.985f; p.vz *= 0.985f
             val s = p.s * ceil(max(0f, p.life / p.max) * 4) / 4
             if (s > 0) sparkCubes.put(0, p.x, p.y, p.z, s, p.c)
         }
@@ -269,8 +294,13 @@ class Effects(private val gl: Gl) {
             var s = p.s
             if (p.hold > 0) { p.hold -= dt; if (sin(p.f * 2.3f) > 0.55f) s = 0f }
             else {
-                p.life -= dt; p.vy -= 24 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt
-                if (p.y < p.g + p.s * 0.5f && p.vy < 0) { p.y = p.g + p.s * 0.5f; p.vy *= -0.38f; p.vx *= 0.72f; p.vz *= 0.72f }
+                p.life -= dt
+                p.vy -= 24 * dt
+                p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt
+                if (p.y < p.g + p.s * 0.5f && p.vy < 0) {
+                    p.y = p.g + p.s * 0.5f
+                    p.vy *= -0.38f; p.vx *= 0.72f; p.vz *= 0.72f
+                }
                 s = p.s * ceil(min(1f, p.life / 0.45f) * 3) / 3; if (p.life < 0.3f && sin(p.f) > 0.2f) s = 0f
             }
             if (s > 0 && p.life > 0) voxelCubes.put(0, (p.x / q).roundToInt() * q, (p.y / q).roundToInt() * q, (p.z / q).roundToInt() * q, s, p.c)

@@ -40,7 +40,8 @@ class PerfTest {
         for ((mode, map) in listOf(Mode.ARENA to "basin", Mode.ARENA to "citadel", Mode.RACE to "glasswater")) {
             val g = match(mode, map)
             // ride into the match so the wakes are long
-            var n = 0; while (g.phase != Phase.PLAY && n < 2000) { g.step(Physics.TICK); g.drainEvents(); n++ }
+            var n = 0
+            while (g.phase != Phase.PLAY && n < 2000) { g.step(Physics.TICK); g.drainEvents(); n++ }
             repeat(60 * 25) { g.step(Physics.TICK); g.drainEvents() }
             time("$map: one sim tick (8 bots)", 2000) { g.step(Physics.TICK); g.drainEvents() }
             val sent = HashMap<String, Int>()

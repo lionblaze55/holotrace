@@ -80,7 +80,12 @@ class UiLayer(platform: PcPlatform, content: @Composable () -> Unit) {
         glColorMask(true, true, true, true); glBlendEquation(GL_FUNC_ADD)
     }
 
-    fun close() { scene.close(); surface?.close(); frame?.close(); skia.close() }
+    fun close() {
+        scene.close()
+        surface?.close()
+        frame?.close()
+        skia.close()
+    }
 
     // ------------------------------------------------------------------ mouse
 

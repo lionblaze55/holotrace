@@ -65,8 +65,12 @@ class OnlineTest {
 
     @Test fun twoRidersJoinTalkAndLeave() {
         val h = Log(); val host = host(h); assertEquals("ready ABCDE", h.next())
-        val a = Log(); val first = client("ABCDE", a); assertEquals("open", a.next()); assertEquals("p1 joined", h.next())
-        val b = Log(); client("ABCDE", b); assertEquals("open", b.next()); assertEquals("p2 joined", h.next())
+        val a = Log()
+        val first = client("ABCDE", a)
+        assertEquals("open", a.next()); assertEquals("p1 joined", h.next())
+        val b = Log()
+        client("ABCDE", b)
+        assertEquals("open", b.next()); assertEquals("p2 joined", h.next())
 
         first.send(msg("hello")); assertEquals("""p1 said {"t":"hello"}""", h.next())
         host.broadcast(msg("all")); assertEquals("""{"t":"all"}""", a.next()); assertEquals("""{"t":"all"}""", b.next())
@@ -78,7 +82,9 @@ class OnlineTest {
 
     @Test fun aKickSaysWhy() {
         val h = Log(); val host = host(h); assertEquals("ready ABCDE", h.next())
-        val a = Log(); client("ABCDE", a); assertEquals("open", a.next()); assertEquals("p1 joined", h.next())
+        val a = Log()
+        client("ABCDE", a)
+        assertEquals("open", a.next()); assertEquals("p1 joined", h.next())
         host.send("p1", msg("why")); host.kick("p1")
         assertEquals("""{"t":"why"}""", a.next())
     }

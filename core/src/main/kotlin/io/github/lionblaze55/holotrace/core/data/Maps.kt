@@ -98,14 +98,22 @@ object Maps {
         val outline = FloatArray(a.boundary.size * 2) { i -> val p = a.boundary[i / 2]; x(if (i % 2 == 0) p.x else p.z) }
         val shapes = a.mapShapes(k)
         val pads = ArrayList<Float>()
-        for (p in a.pads) { pads += x(p.x); pads += x(p.z); pads += (p.r * k).toFloat(); pads += 0f }
+        for (p in a.pads) {
+            pads += x(p.x); pads += x(p.z)
+            pads += (p.r * k).toFloat()
+            pads += 0f
+        }
         return MapPreview(outline, 0f, shapes, pads.toFloatArray(), (24 * k).toFloat())
     }
 
     private fun trackPreview(def: TrackDef): MapPreview {
         val t = Track(def)
-        var minx = 1e9; var maxx = -1e9; var minz = 1e9; var maxz = -1e9
-        for (q in t.s) { minx = min(minx, q.x); maxx = max(maxx, q.x); minz = min(minz, q.z); maxz = max(maxz, q.z) }
+        var minx = 1e9; var maxx = -1e9
+        var minz = 1e9; var maxz = -1e9
+        for (q in t.s) {
+            minx = min(minx, q.x); maxx = max(maxx, q.x)
+            minz = min(minz, q.z); maxz = max(maxz, q.z)
+        }
         val ox = (minx + maxx) / 2; val oz = (minz + maxz) / 2
         val k = 0.82 / max(maxx - minx, maxz - minz)
         // every 4th station is plenty for a card
@@ -115,7 +123,9 @@ object Maps {
         val pads = ArrayList<Float>()
         for (p in def.pads) {
             val q = t.s[((p.at * t.n).toInt()).coerceIn(0, t.n - 1)]
-            pads += ((q.x - ox) * k + 0.5).toFloat(); pads += ((q.z - oz) * k + 0.5).toFloat(); pads += (t.hw * k * 0.8).toFloat(); pads += if (p.kind == "boost") 1f else 0f
+            pads += ((q.x - ox) * k + 0.5).toFloat(); pads += ((q.z - oz) * k + 0.5).toFloat()
+            pads += (t.hw * k * 0.8).toFloat()
+            pads += if (p.kind == "boost") 1f else 0f
         }
         return MapPreview(outline, (t.hw * 2 * k).toFloat(), FloatArray(0), pads.toFloatArray(), (24 * k).toFloat())
     }

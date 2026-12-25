@@ -3,6 +3,7 @@
  */
 package io.github.lionblaze55.holotrace.core
 
+import io.github.lionblaze55.holotrace.core.data.Arenas
 import io.github.lionblaze55.holotrace.core.data.Cycles
 import io.github.lionblaze55.holotrace.core.data.MapSize
 import io.github.lionblaze55.holotrace.core.data.Tracks
@@ -26,6 +27,13 @@ class DocsTest {
         assertTrue("docs/Modes-and-maps.md is missing these skyway rows: $wrong", wrong.isEmpty())
     }
 
+    /** The README says how many maps there are. */
+    @Test fun readmeCountsTheMaps() {
+        val words = listOf("Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen", "Twenty")
+        val count = "${words[Arenas.ALL.size - 10]} arenas and ${words[Tracks.ALL.size - 10].lowercase()} skyways"
+        assertTrue("README.md should say \"$count\"", count in File(root, "README.md").readText())
+    }
+
     /** The stats table in docs/Garage.md matches every cycle's real stat bars. */
     @Test fun wikiHasEveryCyclesRealStats() {
         val page = File(root, "docs/Garage.md").readText()
@@ -36,7 +44,7 @@ class DocsTest {
     /** A doc comment straight after another has lost the code it described, usually because something was put between them. */
     @Test fun everyDocCommentSitsOnItsCode() {
         val orphan = Regex("""\*/\s*/\*\*""")
-        val bad = listOf("core/src", "app/src", "desktop/src", "shots/src").flatMap { d ->
+        val bad = listOf("core/src", "shared/src", "app/src", "pc/src", "desktop/src", "shots/src").flatMap { d ->
             File(root, d).walk().filter { it.extension == "kt" }.flatMap { f ->
                 val s = f.readText()
                 orphan.findAll(s).filter { !s.startsWith("package", it.range.last) }.map { "${f.relativeTo(root)}:${s.take(it.range.first).count { c -> c == '\n' } + 1}" }

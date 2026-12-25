@@ -6,9 +6,6 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-/** True when screenshot tests were asked for: ./gradlew testDebugUnitTest -Pscreens */
-val screens = project.hasProperty("screens")
-
 android {
     namespace = "io.github.lionblaze55.holotrace"
     compileSdk = 35
@@ -17,8 +14,8 @@ android {
         applicationId = "io.github.lionblaze55.holotrace"
         minSdk = 26
         targetSdk = 35
-        versionCode = 32
-        versionName = "2.10.3"
+        versionCode = 33
+        versionName = "2.10.4"
         // phones are arm; the WebRTC library ships native code for each of these
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
@@ -53,15 +50,6 @@ android {
     sourceSets["main"].kotlin.srcDir("../shared/src/main/kotlin")
     buildFeatures { compose = true; buildConfig = true }
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
-    testOptions {
-        unitTests.isIncludeAndroidResources = true
-        unitTests.isReturnDefaultValues = true
-        unitTests.all { it.systemProperty("robolectric.pixelCopyRenderMode", "hardware"); it.maxHeapSize = "3g" }
-    }
-    if (screens) {
-        sourceSets["test"].java.srcDir("src/screens/java")
-        sourceSets["test"].resources.srcDir("src/screens/resources")
-    }
 }
 
 dependencies {
@@ -78,14 +66,4 @@ dependencies {
     // Room codes over the internet: WebRTC data channels, with PeerJS's public server to find each other
     implementation("io.getstream:stream-webrtc-android:1.3.8")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
-    testImplementation("junit:junit:4.13.2")
-    // Screenshot tests (src/screens/) render the menus with Robolectric over a still from the
-    // desktop preview. They need large downloads, so they only run with -Pscreens.
-    if (screens) {
-        testImplementation("org.robolectric:robolectric:4.17")
-        testImplementation("org.robolectric:nativeruntime-dist-compat:1.0.17")
-        testImplementation("androidx.compose.ui:ui-test-junit4")
-        testImplementation("androidx.test:core:1.6.1")
-    }
-    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

@@ -58,7 +58,10 @@ class AppModel(val platform: Platform, val store: SaveStore, val engine: Engine,
         screen = s
         if (s != Screen.PLAY) {
             val d = save.design
-            engine.post { showroom(d); showroomSide(when (s) { Screen.GARAGE -> -1f; Screen.MAIN -> 1f; else -> 0f }) }
+            engine.post {
+                showroom(d)
+                showroomSide(when (s) { Screen.GARAGE -> -1f; Screen.MAIN -> 1f; else -> 0f })
+            }
             audio.synth.music("menu")
         }
         controls.active = s == Screen.PLAY && !paused
@@ -120,7 +123,12 @@ class AppModel(val platform: Platform, val store: SaveStore, val engine: Engine,
     fun startFromLobby() { val s = session ?: return; s.startFromLobby(); if (s.playing) startPlay() }
 
     /** Switches to the play screen. */
-    fun startPlay() { paused = false; screen = Screen.PLAY; controls.active = true; controls.reset() }
+    fun startPlay() {
+        paused = false
+        screen = Screen.PLAY
+        controls.active = true
+        controls.reset()
+    }
 
     /** Pauses or unpauses (offline matches stop; online ones keep running behind the menu). */
     fun setPause(p: Boolean) {
@@ -130,7 +138,12 @@ class AppModel(val platform: Platform, val store: SaveStore, val engine: Engine,
     }
 
     /** Leaves the session: closes rooms and connections. */
-    fun endSession() { session?.close(); session = null; paused = false; controls.active = false }
+    fun endSession() {
+        session?.close()
+        session = null
+        paused = false
+        controls.active = false
+    }
 
     /** Android's back button, or Esc. Returns true if the app used it. */
     fun back(): Boolean {

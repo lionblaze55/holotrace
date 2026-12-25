@@ -34,7 +34,12 @@ class BumpTest {
         return g
     }
     private fun put(c: Cycle, x: Double, z: Double, h: Double) {
-        c.x = x; c.z = z; c.h = h; c.px = x; c.pz = z; c.lpx = x; c.lpz = z; c.segs.clear(); c.invulnT = 0.0; c.wakeStart = c.segN.toDouble()
+        c.x = x; c.z = z; c.h = h
+        c.px = x; c.pz = z
+        c.lpx = x; c.lpz = z
+        c.segs.clear()
+        c.invulnT = 0.0
+        c.wakeStart = c.segN.toDouble()
     }
     /** Runs [ticks] with both cycles at the given speeds. */
     private fun run(g: Game, ticks: Int, va: Double, vb: Double) = repeat(ticks) { g.cycle("a")!!.v = va; g.cycle("b")!!.v = vb; g.step() }
@@ -133,7 +138,9 @@ class BumpTest {
         /** The sideways knock [b] gets when [a]'s nose touches the middle of its side, in m/s. */
         fun shoved(a: String, b: String): Double {
             val g = match(a, b); val from = g.cycle("a")!!; val to = g.cycle("b")!!
-            put(to, 0.0, 0.0, 0.0); put(from, 0.0, -from.stats.half - 0.5, PI / 2); from.v = 20.0; to.v = 40.0
+            put(to, 0.0, 0.0, 0.0); put(from, 0.0, -from.stats.half - 0.5, PI / 2)
+            from.v = 20.0
+            to.v = 40.0
             g.contact(from, to)
             return to.kz
         }

@@ -191,8 +191,8 @@ interface MotionHost {
  */
 internal fun bankLaunch(c: Cycle, g: Double, slope: Double, host: MotionHost?, quiet: Boolean = false) {
     val th = atan(slope)
-    c.y = g; c.air = true; c.airT = 0.0; c.gvy = 0.0
-    c.vy = maxOf(c.vy, min(c.v * sin(th), Physics.BANK_VY))
+    c.y = g; c.gvy = 0.0
+    c.takeOff(maxOf(c.vy, min(c.v * sin(th), Physics.BANK_VY)))
     c.v = maxOf(c.v * cos(th), Physics.BANK_KEEP)
     if (!quiet) host?.emit(GameEvent.Jump(c.id))
 }
@@ -231,93 +231,128 @@ internal fun bridgeHit(c: Cycle, arena: Arena, fromX: Double, fromZ: Double, fro
  * @param ground the floor height under the cycle.
  */
 fun stepMotion(c: Cycle, dt: Double, race: Boolean, host: MotionHost?, bank: ((Cycle) -> Double)? = null, ground: (Cycle) -> Double) {
-    val st = c.stats; val inp = c.input
+    val inp = c.input
     val fromX = c.x; val fromZ = c.z
     c.steer += (clamp(inp.steer, -1.0, 1.0) - c.steer) * min(1.0, dt * 11)
+    snapTurn(c, race, host)
+    turn(c, dt)
+    setSpeed(c, dt, race)
+    // knocks fade away
+    val left = exp(-4.5 * dt)
+    c.kx *= left; c.kz *= left
+    c.x += (cos(c.h) * c.v + c.kx) * dt
+    c.z += (sin(c.h) * c.v + c.kz) * dt
 
-    // snap turn: an instant quarter turn that leaves a square corner in the wake
-    if (inp.snapL != c.lastSnapL || inp.snapR != c.lastSnapR) {
-        val d = (if (inp.snapR > c.lastSnapR) 1 else 0) - (if (inp.snapL > c.lastSnapL) 1 else 0)
-        c.lastSnapL = inp.snapL; c.lastSnapR = inp.snapR
-        if (d != 0) {
-            if (host != null && c.emitting && !(race && host.roundT < 4)) host.pushSeg(c, c.x, c.z, c.y)
-            c.h = wrapAng(c.h + d * PI / 2); c.steer = 0.0; c.v *= 1 - st.snapLoss
-            host?.emit(GameEvent.Snap(c.id))
-        }
+    // no cooldown on jumps: you can go again as soon as the wheels touch down
+    if (inp.jump > c.lastJump && !c.air) {
+        c.takeOff(Physics.JUMP_V + maxOf(0.0, c.gvy))
+        host?.emit(GameEvent.Jump(c.id))
     }
+    c.lastJump = inp.jump
+    if (inp.item > c.lastItem) host?.useItem(c)
+    c.lastItem = inp.item
 
-    val air = c.air
-    val sf = min(1.3, c.v / st.vmax)
-    // turning is quickest at low speed; braking tightens it, and in the air you barely turn
-    var tr = Physics.turnRate(st, c.v)
-    if (inp.brake) tr *= 1.35
-    c.h = wrapAng(c.h + c.steer * tr * (if (air) 0.35 else 1.0) * dt)
+    val g = ground(c)
+    c.gy = g
+    if (c.air) fly(c, g, dt, race, host, bank) else rollOver(c, g, hypot(c.x - fromX, c.z - fromZ), dt, race, host, bank)
 
+    c.jumpT = if (c.air) 1.0 else 0.0
+    if (c.phaseT > 0) c.phaseT -= dt
+    if (c.invulnT > 0) c.invulnT -= dt
+    if (c.longT > 0) c.longT -= dt
+}
+
+/** Snap turn: an instant quarter turn that leaves a square corner in the wake. */
+private fun snapTurn(c: Cycle, race: Boolean, host: MotionHost?) {
+    val inp = c.input
+    val quarters = (if (inp.snapR > c.lastSnapR) 1 else 0) - (if (inp.snapL > c.lastSnapL) 1 else 0)
+    c.lastSnapL = inp.snapL; c.lastSnapR = inp.snapR
+    if (quarters == 0) return
+    if (host != null && c.emitting && !(race && host.roundT < 4)) host.pushSeg(c, c.x, c.z, c.y)
+    c.h = wrapAng(c.h + quarters * PI / 2)
+    c.steer = 0.0
+    c.v *= 1 - c.stats.snapLoss
+    host?.emit(GameEvent.Snap(c.id))
+}
+
+/** Turning is quickest at low speed. Braking tightens it, and in the air you barely turn. */
+private fun turn(c: Cycle, dt: Double) {
+    var rate = Physics.turnRate(c.stats, c.v)
+    if (c.input.brake) rate *= 1.35
+    c.h = wrapAng(c.h + c.steer * rate * (if (c.air) 0.35 else 1.0) * dt)
+}
+
+/** Brings the speed towards what the throttle, boost and brake ask for, and drains or refills the boost charge. */
+private fun setSpeed(c: Cycle, dt: Double, race: Boolean) {
+    val st = c.stats; val inp = c.input
     val cruise = 0.6
     val slow = 0.36
     val thr = clamp(inp.thr, -1.0, 1.0)
     var target = st.vmax * (if (thr >= 0) cruise + (1 - cruise) * thr else cruise + (cruise - slow) * thr)
     c.boosting = false
-    if (inp.brake && !air) target = st.vmax * slow
+    if (inp.brake && !c.air) target = st.vmax * slow
     else if (inp.boost) {
-        target = st.vmax
-        if (c.boost > 0) { target = st.vmax * 1.12; c.boost -= 34 * dt; c.boosting = true }
+        c.boosting = c.boost > 0
+        target = if (c.boosting) st.vmax * 1.12 else st.vmax
+        if (c.boosting) c.boost -= 34 * dt
     }
     if (!inp.boost || inp.brake) c.boost = min(st.boostCap, c.boost + 9 * st.boostRefill * dt)
     if (c.surgeT > 0) { target *= 1.18; c.surgeT -= dt }
     // a slipstream pulls you along (races only; see Game.slipstreams)
     if (race && c.draft > 0) target *= 1 + Physics.SLIP * c.draft
-    target *= 1 - st.cornerLoss * abs(c.steer) * sf
-    if (!air) {
-        val acc = if (target <= c.v) st.accel * 1.5 else st.accel
-        c.v += clamp(target - c.v, -acc * dt, acc * dt)
-    }
-    val kd = exp(-4.5 * dt); c.kx *= kd; c.kz *= kd
-    c.x += (cos(c.h) * c.v + c.kx) * dt
-    c.z += (sin(c.h) * c.v + c.kz) * dt
+    target *= 1 - st.cornerLoss * abs(c.steer) * min(1.3, c.v / st.vmax)
+    if (c.air) return
+    val acc = if (target <= c.v) st.accel * 1.5 else st.accel
+    c.v += clamp(target - c.v, -acc * dt, acc * dt)
+}
 
-    // jump: no cooldown, you can go again as soon as the wheels touch down
-    if (inp.jump != c.lastJump) {
-        if (inp.jump > c.lastJump && !c.air) { c.vy = Physics.JUMP_V + maxOf(0.0, c.gvy); c.air = true; c.airT = 0.0; host?.emit(GameEvent.Jump(c.id)) }
-        c.lastJump = inp.jump
-    }
-    if (inp.item != c.lastItem) { if (inp.item > c.lastItem) host?.useItem(c); c.lastItem = inp.item }
-
-    // height: follow the ground, fall off ledges, crash into anything too tall to climb
-    val g = ground(c); c.gy = g
-    if (c.air) {
-        c.vy -= Physics.GRAV * dt; c.y += c.vy * dt; c.airT += dt
-        if (c.y <= g) {
-            val s = bank?.invoke(c) ?: Double.NaN
-            // flying into a ramp's banked side, or still going up one, carries you on up it; coming
-            // down onto one, you land on it
-            if (s > 0.3 && (c.vy > 0 || g - c.y > 0.95)) bankLaunch(c, g, s, host, quiet = c.airT < 0.3)
-            // still going up (off the top of a bank, say): the ground lifts you and you fly on
-            else if (!race && c.vy > 0 && g - c.y < 0.95) c.y = g
-            else {
-                if (s.isNaN() && g - c.y > (if (race) 2.2 else 0.95)) c.ledge = true
-                c.y = g; c.air = false; c.vy = 0.0; c.gvy = 0.0
-                if (c.airT > 0.2) { host?.emit(GameEvent.Land(c.id)) }
-            }
+/** In the air over ground at height [g]: falls, and lands or rides on up when it meets the ground. */
+private fun fly(c: Cycle, g: Double, dt: Double, race: Boolean, host: MotionHost?, bank: ((Cycle) -> Double)?) {
+    c.vy -= Physics.GRAV * dt
+    c.y += c.vy * dt
+    c.airT += dt
+    if (c.y > g) return
+    val slope = bank?.invoke(c) ?: Double.NaN
+    when {
+        // flying into a ramp's banked side, or still going up one, carries you on up it; coming
+        // down onto one, you land on it
+        slope > 0.3 && (c.vy > 0 || g - c.y > 0.95) -> bankLaunch(c, g, slope, host, quiet = c.airT < 0.3)
+        // still going up (off the top of a bank, say): the ground lifts you and you fly on
+        !race && c.vy > 0 && g - c.y < 0.95 -> c.y = g
+        else -> {
+            if (slope.isNaN() && g - c.y > (if (race) 2.2 else 0.95)) c.ledge = true
+            c.y = g
+            c.air = false; c.vy = 0.0; c.gvy = 0.0
+            if (c.airT > 0.2) host?.emit(GameEvent.Land(c.id))
         }
+    }
+}
+
+/**
+ * On the ground, having come [moved] metres this tick to where it's [g] high: follows it, falls off
+ * ledges, and crashes into anything too tall to climb.
+ */
+private fun rollOver(c: Cycle, g: Double, moved: Double, dt: Double, race: Boolean, host: MotionHost?, bank: ((Cycle) -> Double)?) {
+    val up = g - c.y
+    if (race) {
+        if (up < -0.35) c.takeOff(0.0) else c.y = g
+        return
+    }
+    if (up > Physics.STEP_UP) {
+        val slope = bank?.invoke(c) ?: Double.NaN
+        if (slope > 0.3) { bankLaunch(c, g, slope, host); return }
+        // too tall to step up, and too steep to be a slope
+        if (up > Physics.CLIMB * moved) { c.ledge = true; return }
+    }
+    // The bike keeps the upward speed the ground was giving it: if the ground falls away faster than
+    // the bike would fall (over a crest, off the top of a ramp or the diamond's edge), it flies.
+    // Otherwise it follows the ground.
+    val falling = c.y + c.gvy * dt - 0.5 * Physics.GRAV * dt * dt
+    if (up < -0.35 || g < falling - 0.02) {
+        c.takeOff(maxOf(0.0, c.gvy))
+        c.gvy = 0.0
     } else {
-        val d = g - c.y
-        val s = if (d > Physics.STEP_UP && !race) bank?.invoke(c) ?: Double.NaN else Double.NaN
-        if (s > 0.3) bankLaunch(c, g, s, host)
-        // a wall is too tall to step up and too steep to be a slope, going by how far the cycle came this tick
-        else if (d > Physics.STEP_UP && !race && d > Physics.CLIMB * hypot(c.x - fromX, c.z - fromZ)) c.ledge = true
-        else if (race) { if (d < -0.35) { c.air = true; c.vy = 0.0; c.airT = 0.0 } else c.y = g }
-        else {
-            // On a deck, the bike keeps the upward speed the ground was giving it: if the ground
-            // falls away faster than the bike would fall (over a crest, off the top of a ramp or
-            // the diamond's edge), it flies. Otherwise it follows the ground.
-            val fly = c.y + c.gvy * dt - 0.5 * Physics.GRAV * dt * dt
-            if (d < -0.35 || g < fly - 0.02) { c.air = true; c.vy = maxOf(0.0, c.gvy); c.airT = 0.0; c.gvy = 0.0 }
-            else { c.gvy = ((g - c.y) / dt).coerceIn(-20.0, 20.0); c.y = g }
-        }
+        c.gvy = (up / dt).coerceIn(-20.0, 20.0)
+        c.y = g
     }
-    c.jumpT = if (c.air) 1.0 else 0.0
-    if (c.phaseT > 0) c.phaseT -= dt
-    if (c.invulnT > 0) c.invulnT -= dt
-    if (c.longT > 0) c.longT -= dt
 }

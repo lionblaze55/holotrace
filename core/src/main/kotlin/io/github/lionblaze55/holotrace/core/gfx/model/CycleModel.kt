@@ -86,7 +86,10 @@ fun palette(d: Design): FloatArray {
         "rglow" to glow.times(1.12f), "holo" to glow,
     )
     val out = FloatArray(Slots.ALL.size * 3)
-    for ((i, s) in Slots.ALL.withIndex()) { val c = p.getValue(s); out[i * 3] = c.r; out[i * 3 + 1] = c.g; out[i * 3 + 2] = c.b }
+    for ((i, s) in Slots.ALL.withIndex()) {
+        val c = p.getValue(s)
+        out[i * 3] = c.r; out[i * 3 + 1] = c.g; out[i * 3 + 2] = c.b
+    }
     return out
 }
 

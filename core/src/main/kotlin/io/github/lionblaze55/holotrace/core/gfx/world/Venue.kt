@@ -82,7 +82,12 @@ object VenueBuilder {
         val parts = ArrayList<Part>()
         fun lit(s: State = State.OPAQUE) = lit.getOrPut(s) { LitBatch() }
         fun flat(s: State = State.OPAQUE) = flat.getOrPut(s) { FlatBatch() }
-        fun glow(x: Float, y: Float, z: Float, size: Float, c: Col, k: Float) { glows.add(x, y, z); glows.add(size); glows.add(c.r, c.g, c.b); glows.add(k) }
+        fun glow(x: Float, y: Float, z: Float, size: Float, c: Col, k: Float) {
+            glows.add(x, y, z)
+            glows.add(size)
+            glows.add(c.r, c.g, c.b)
+            glows.add(k)
+        }
         fun finish(): List<Part> {
             val out = ArrayList(parts)
             for ((s, b) in lit) if (!b.empty) out += Part(PartKind.LIT, b.v.toArray(), s)
@@ -97,7 +102,8 @@ object VenueBuilder {
         var acc = 0f
         for (i in poly.indices) {
             val (ax0, az0) = poly[i]; val (bx0, bz0) = poly[(i + 1) % poly.size]
-            val ax = ax0 * scale; val az = az0 * scale; val bx = bx0 * scale; val bz = bz0 * scale
+            val ax = ax0 * scale; val az = az0 * scale
+            val bx = bx0 * scale; val bz = bz0 * scale
             val l = hypot(bx - ax, bz - az)
             val la = lift?.invoke(ax, az) ?: 0f; val lb = lift?.invoke(bx, bz) ?: 0f
             into.quad(
@@ -309,7 +315,8 @@ object VenueBuilder {
             /** The piece from [right] to [left] metres in from the right-hand edge at a station of half width hw. */
             fun piece(right: (Station) -> Double, left: (Station) -> Double) {
                 fun u(q: Station, d: Double) = (1 - d / (2 * q.hw)).toFloat()
-                val ar = right(a); val br = right(b); val al = left(a); val bl = left(b)
+                val ar = right(a); val br = right(b)
+                val al = left(a); val bl = left(b)
                 road.quad(
                     edge(a, 1, ar), edge(b, 1, br), edge(b, 1, bl), edge(a, 1, al),
                     floatArrayOf(u(a, ar), va), floatArrayOf(u(b, br), vb), floatArrayOf(u(b, bl), vb), floatArrayOf(u(a, al), va),
@@ -480,7 +487,8 @@ object VenueBuilder {
 
     /** Adds triangle (a, b, c) to [out], wound so it faces [ox], [oy], [oz] (roughly), with its normal to [n]. */
     private fun face(out: FloatList, n: FloatList, a: FloatArray, b: FloatArray, c: FloatArray, ox: Float, oy: Float, oz: Float) {
-        val ux = b[0] - a[0]; val uy = b[1] - a[1]; val uz = b[2] - a[2]; val vx = c[0] - a[0]; val vy = c[1] - a[1]; val vz = c[2] - a[2]
+        val ux = b[0] - a[0]; val uy = b[1] - a[1]; val uz = b[2] - a[2]
+        val vx = c[0] - a[0]; val vy = c[1] - a[1]; val vz = c[2] - a[2]
         var nx = uy * vz - uz * vy; var ny = uz * vx - ux * vz; var nz = ux * vy - uy * vx
         val flip = nx * ox + ny * oy + nz * oz < 0
         if (flip) { nx = -nx; ny = -ny; nz = -nz }
@@ -502,8 +510,11 @@ object VenueBuilder {
 
     /** A thick line: a strip [w] wide lying along a to b, just above the surface, outlining a ramp or a jump. */
     private fun strip(k: Kit, a: FloatArray, b: FloatArray, w: Float, c: Col) {
-        val dx = b[0] - a[0]; val dz = b[2] - a[2]; val l = sqrt(dx * dx + dz * dz); if (l < 1e-4f) return
-        val nx = -dz / l * w / 2; val nz = dx / l * w / 2; val ya = a[1] + 0.06f; val yb = b[1] + 0.06f
+        val dx = b[0] - a[0]; val dz = b[2] - a[2]
+        val l = sqrt(dx * dx + dz * dz)
+        if (l < 1e-4f) return
+        val nx = -dz / l * w / 2; val nz = dx / l * w / 2
+        val ya = a[1] + 0.06f; val yb = b[1] + 0.06f
         k.flat().addPositions(floatArrayOf(
             a[0] - nx, ya, a[2] - nz, b[0] - nx, yb, b[2] - nz, b[0] + nx, yb, b[2] + nz, a[0] - nx, ya, a[2] - nz, b[0] + nx, yb, b[2] + nz,
             a[0] + nx, ya, a[2] + nz,
@@ -531,7 +542,10 @@ object VenueBuilder {
      */
     private fun ramp(d: Deck, floor: FloatList, k: Kit, c: Col, e: Col, tint: Col) {
         val n = 2; val L = (if (d.alongX) d.hx else d.hz).toFloat(); val W = (if (d.alongX) d.hz else d.hx).toFloat()
-        val dir = d.dir.toFloat(); val base = d.base.toFloat(); val h = d.h.toFloat(); val F = minOf(Deck.FLARE.toFloat(), W * 0.45f)
+        val dir = d.dir.toFloat()
+        val base = d.base.toFloat()
+        val h = d.h.toFloat()
+        val F = minOf(Deck.FLARE.toFloat(), W * 0.45f)
         // a point at (along, across) in world space, the along axis pointing up the ramp
         fun w(a: Float, b: Float, y: Float): FloatArray = if (d.alongX) floatArrayOf(d.x.toFloat() + a * dir, y, d.z.toFloat() + b)
             else floatArrayOf(d.x.toFloat() + b, y, d.z.toFloat() + a * dir)
@@ -542,7 +556,8 @@ object VenueBuilder {
         val top = FloatList(); val tris = FloatList(); val nrm = FloatList()
         val ux = if (d.alongX) dir else 0f; val uz = if (d.alongX) 0f else dir
         for (i in 0 until n) {
-            val t0 = i / n.toFloat(); val t1 = (i + 1) / n.toFloat(); val a0 = -L + 2 * L * t0; val a1 = -L + 2 * L * t1
+            val t0 = i / n.toFloat(); val t1 = (i + 1) / n.toFloat()
+            val a0 = -L + 2 * L * t0; val a1 = -L + 2 * L * t1
             for (j in 0 until bs.size - 1) {
                 val b0 = bs[j]; val b1 = bs[j + 1]
                 upTri(top, w(a0, b0, yAt(t0, b0) + 0.03f), w(a1, b0, yAt(t1, b0) + 0.03f), w(a1, b1, yAt(t1, b1) + 0.03f))
@@ -551,7 +566,8 @@ object VenueBuilder {
             // the sides, from the level it starts on down to what's under it
             for (sd in floatArrayOf(-W, W)) {
                 val ox = if (d.alongX) 0f else sd; val oz = if (d.alongX) sd else 0f
-                val q0 = w(a0, sd, yAt(t0, sd)); val q1 = w(a1, sd, yAt(t1, sd)); val b0 = w(a0, sd, bot(t0)); val b1 = w(a1, sd, bot(t1))
+                val q0 = w(a0, sd, yAt(t0, sd)); val q1 = w(a1, sd, yAt(t1, sd))
+                val b0 = w(a0, sd, bot(t0)); val b1 = w(a1, sd, bot(t1))
                 if (q0[1] - b0[1] > 0.02f || q1[1] - b1[1] > 0.02f) { face(tris, nrm, b0, q0, q1, ox, 0f, oz); face(tris, nrm, b0, q1, b1, ox, 0f, oz) }
             }
             // underneath, for a ramp on a bridge
@@ -565,7 +581,8 @@ object VenueBuilder {
         for ((t, sgn) in listOf(1f to 1f, 0f to -1f)) {
             val a = -L + 2 * L * t
             for (j in 0 until bs.size - 1) {
-                val p0 = w(a, bs[j], bot(t)); val p1 = w(a, bs[j + 1], bot(t)); val p2 = w(a, bs[j + 1], yAt(t, bs[j + 1])); val p3 = w(a, bs[j], yAt(t, bs[j]))
+                val p0 = w(a, bs[j], bot(t)); val p1 = w(a, bs[j + 1], bot(t))
+                val p2 = w(a, bs[j + 1], yAt(t, bs[j + 1])); val p3 = w(a, bs[j], yAt(t, bs[j]))
                 if (p2[1] - p1[1] < 0.05f && p3[1] - p0[1] < 0.05f) continue
                 face(tris, nrm, p0, p1, p2, ux * sgn, 0f, uz * sgn); face(tris, nrm, p0, p2, p3, ux * sgn, 0f, uz * sgn)
             }
@@ -591,7 +608,8 @@ object VenueBuilder {
 
     /** A diamond jump: four faces curving up (Deck.heightAt) to a flat top, with lit ridges. */
     private fun diamond(d: Deck, floor: FloatList, k: Kit, c: Col, tint: Col) {
-        val cx = d.x.toFloat(); val cz = d.z.toFloat(); val hx = d.hx.toFloat(); val hz = d.hz.toFloat()
+        val cx = d.x.toFloat(); val cz = d.z.toFloat()
+        val hx = d.hx.toFloat(); val hz = d.hz.toFloat()
         val base = d.base.toFloat(); val h = d.h.toFloat(); val top = d.top.toFloat()
         val m = 8
         // the four points, then rings in from the outline to the top
@@ -635,11 +653,17 @@ object VenueBuilder {
 
     /** A ring-shaped deck: outer and inner walls and a flat top. */
     private fun ring(d: Deck, floor: FloatList, k: Kit, c: Col, e: Col, tint: Col) {
-        val n = 96; val r = d.r.toFloat(); val ri = d.rIn.toFloat(); val h = d.h.toFloat(); val cx = d.x.toFloat(); val cz = d.z.toFloat()
-        val tris = FloatList(); val nrm = FloatList(); val top = FloatList(); val ln = FloatList()
+        val n = 96
+        val cx = d.x.toFloat(); val cz = d.z.toFloat(); val h = d.h.toFloat()
+        val r = d.r.toFloat(); val ri = d.rIn.toFloat()
+        val tris = FloatList()
+        val nrm = FloatList()
+        val top = FloatList()
+        val ln = FloatList()
         for (i in 0 until n) {
             val a0 = i * 2 * PI.toFloat() / n; val a1 = (i + 1) * 2 * PI.toFloat() / n
-            val c0 = cos(a0); val s0 = sin(a0); val c1 = cos(a1); val s1 = sin(a1)
+            val c0 = cos(a0); val s0 = sin(a0)
+            val c1 = cos(a1); val s1 = sin(a1)
             fun p(rr: Float, cc: Float, ss: Float, y: Float) = floatArrayOf(cx + cc * rr, y, cz + ss * rr)
             face(tris, nrm, p(r, c0, s0, 0f), p(r, c1, s1, 0f), p(r, c1, s1, h), (c0 + c1), 0f, (s0 + s1))
             face(tris, nrm, p(r, c0, s0, 0f), p(r, c1, s1, h), p(r, c0, s0, h), (c0 + c1), 0f, (s0 + s1))

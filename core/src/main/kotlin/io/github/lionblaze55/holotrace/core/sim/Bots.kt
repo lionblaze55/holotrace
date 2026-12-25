@@ -29,7 +29,9 @@ internal fun Game.probe(c: Cycle, steer: Double, horizon: Double, dtStep: Double
     val v = max(c.v * (if (brake) 0.7 else 1.0), c.stats.vmax * 0.42)
     val tr = Physics.turnRate(c.stats, v) * (if (brake) 1.35 else 1.0)
     val total = horizon + ext
-    var si = c.si; var penalty = 0.0; var yy = c.y
+    var si = c.si
+    var penalty = 0.0
+    var yy = c.y
     var t = dtStep
     while (t <= total + 1e-6) {
         if (t <= horizon) h += steer * tr * dtStep
@@ -72,110 +74,134 @@ internal fun Game.probe(c: Cycle, steer: Double, horizon: Double, dtStep: Double
     return Probe(total, h, x, z, penalty)
 }
 
-/**
- * A bot's decisions. A few times a second (more often the more skilled it is) it tries seven
- * steering arcs, plus two hard braking turns in arenas, and scores each on how long it stays
- * clear of walls and how well it heads towards its goal: in a race, a racing line through
- * the corners ahead; in an arena, a point just ahead of the nearest opponent to cut them off,
- * or a nearby pickup. Then it decides whether to jump, boost, brake or use its item.
- */
+// ------------------------------------------------------------------ deciding
+//
+// A few times a second (more often the more skilled it is) a bot picks a place to head for
+// (raceAim, arenaAim), tries out steering arcs and keeps the best (pickArc), then decides on
+// speed, jumping and its item. In between it holds those choices.
+
+/** A place to head for, and how much heading there matters next to staying clear ([weight]). */
+private class Aim(val x: Double, val z: Double, val weight: Double)
+
+/** A way to steer: how far ([steer]), whether braking too, and how much of the time looked ahead it stays clear (0..1). */
+private class Arc(val steer: Double, val brake: Boolean, val free: Double)
+
+/** Decides what bot [c] does next, if it's time to, and works its controls. */
 internal fun Game.botThink(c: Cycle, dt: Double) {
-    val ai = c.ai; val sk = c.skill
+    val ai = c.ai
     ai.t -= dt
-    if (ai.t <= 0) {
-        ai.t = 0.2 - 0.13 * sk + botRng.nextDouble() * 0.04
-        val horizon = 0.55 + 0.85 * sk; val dtStep = 0.11
-        var aimX = 0.0; var aimZ = 0.0; var aimW = 0.0; var hasAim = false
-        if (race) {
-            val tr = track!!
-            val la = max(6, (c.v * (0.5 + 0.25 * sk) / tr.step).roundToInt())
-            val s = tr.s[(c.si + la) % tr.n]; val curv = s.curv
-            // keep to its lane, cutting towards the inside of the coming corner
-            val off = clamp(ai.lane * s.hw - curv * 40 * sk * s.hw, -s.hw * 0.6, s.hw * 0.6)
-            aimX = s.x + s.nx * off; aimZ = s.z + s.nz * off; aimW = 1.4; hasAim = true
-            ai.curv = abs(curv)
-            // a blockade coming up: head for the middle of the open lane beside it instead
-            val near = (c.v * 1.4 + 10) / tr.step
-            var nb: BlockAt? = null; var nd = 1e9
-            for (b in tr.blocks) { val d = ((b.i - c.si + tr.n) % tr.n).toDouble(); if (d in 1.0..near && d < nd) { nd = d; nb = b } }
-            if (nb != null) {
-                val q = tr.s[nb.i]; val side = if (nb.lat >= 0) 1.0 else -1.0
-                val lane = (-side * q.hw + (nb.lat - side * nb.w / 2)) / 2
-                aimX = q.x + q.nx * lane; aimZ = q.z + q.nz * lane; aimW = 2.2
-            }
-        } else {
-            // hunt: cut across the nearest opponent's path (with a slight preference for people over bots)
-            var tgt: Cycle? = null; var td = 1e9
-            for (o in cycles) {
-                if (o === c || !o.alive || (c.team != 0 && o.team == c.team)) continue
-                val d = (o.x - c.x) * (o.x - c.x) + (o.z - c.z) * (o.z - c.z); val w = if (o.isBot) 1.0 else 0.75
-                if (d * w < td) { td = d * w; tgt = o }
-            }
-            if (tgt != null && td < 80 * 80) {
-                val ox = cos(tgt.h); val oz = sin(tgt.h)
-                val ahead = (c.x - tgt.x) * ox + (c.z - tgt.z) * oz
-                val lead = clamp(14 + ahead * 0.6, 8.0, 30.0)
-                aimX = tgt.x + ox * lead + cos(c.h) * 2; aimZ = tgt.z + oz * lead + sin(c.h) * 2; hasAim = true
-                aimW = c.aggr * (if (ahead > -15) 1.0 else 0.45)
-                ai.hunting = ahead > -6 && sqrt(td) < 40
-            } else ai.hunting = false
-            if (c.item == null) {
-                var pd = 1e9; var pk: Pickup? = null
-                for (p in pickups) { val d = (p.x - c.x) * (p.x - c.x) + (p.z - c.z) * (p.z - c.z); if (d < pd) { pd = d; pk = p } }
-                if (pk != null && pd < 50 * 50 && (!hasAim || pd < 25 * 25)) { aimX = pk.x; aimZ = pk.z; aimW = 0.9; hasAim = true }
-            }
-            if (!hasAim) { aimX = -c.x * 0.3; aimZ = -c.z * 0.3; aimW = 0.25; hasAim = true }
-        }
-        val ext = if (race) 0.0 else 0.5 + 0.6 * sk
-        val options = ArrayList<Pair<Double, Boolean>>()
-        for (s in doubleArrayOf(-1.0, -0.6, -0.28, 0.0, 0.28, 0.6, 1.0)) options += s to false
-        if (!race) { options += -1.0 to true; options += 1.0 to true }
-        var best = 0.0; var bestScore = -1e9; var bestFree = 0.0; var bestBrake = false
-        for ((s, brk) in options) {
-            val r = probe(c, s, horizon, dtStep, brk, ext)
-            val free = min(1.0, r.t / horizon)
-            val room = if (ext > 0) max(0.0, (r.t - horizon) / ext) else 1.0
-            var score = free * 4 + room * 1.2 - r.pen * 2 - (if (brk) 0.6 else 0.0)
-            if (free > 0.97) score += 0.6                         // fully safe arcs
-            if (hasAim) score -= abs(wrapAng(atan2(aimZ - r.z, aimX - r.x) - r.h)) / PI * aimW * 1.6
-            score -= abs(s - ai.steer) * 0.12 + abs(s) * 0.03       // smooth, calm steering
-            if (score > bestScore) { bestScore = score; best = s; bestFree = free; bestBrake = brk }
-        }
-        ai.steer = clamp(best + (botRng.nextDouble() - 0.5) * (1 - sk) * 0.5, -1.0, 1.0)
-        ai.free = bestFree
-        // jump when cornered
-        ai.jumpWant = bestFree < 0.32 && !c.air && botRng.nextDouble() < 0.3 + 0.5 * sk
-        if (race) {
-            ai.boost = bestFree > 0.7 && ai.curv < 0.028 + 0.012 * sk && botRng.nextDouble() < 0.6 + 0.4 * sk
-            // brake for the tightest corner in the next second or so if we're over its speed
-            run {
-                val tr = track!!
-                val reach = ((c.v * (0.6 + 0.5 * sk) + 25) / tr.step).toInt()
-                var tight = 0.0
-                for (k in 2..reach) tight = max(tight, abs(tr.s[(c.si + k) % tr.n].curv))
-                ai.brake = c.v > Physics.cornerSpeed(c.stats, tight) * (1.08 - 0.08 * sk) && botRng.nextDouble() < 0.5 + 0.5 * sk
-            }
-            // no clear way through what's ahead (a chicane, say): slow down to make the turns
-            if (bestFree < 0.75 && botRng.nextDouble() < 0.5 + 0.5 * sk) { ai.brake = true; ai.boost = false }
-            // never lift for a gap's ramp: too slow and the ramp won't launch you
-            val trk = track!!
-            if ((0 until 35).any { trk.s[(c.si + it) % trk.n].gap }) { ai.brake = false; if (c.v < c.stats.vmax * 0.8) ai.boost = true }
-        } else {
-            ai.boost = bestFree > 0.8 && (ai.hunting || botRng.nextDouble() < 0.3 + 0.4 * sk)
-            ai.brake = bestBrake || (bestFree < 0.4 && botRng.nextDouble() < sk)
-        }
-        ai.itemWant = when (c.item) {
-            "aegis", "longwake" -> true
-            "surge" -> bestFree > 0.9 && (if (race) ai.curv < 0.025 else ai.hunting)
-            "phase" -> bestFree < 0.45
-            "collapse" -> bestFree < 0.5 || botRng.nextDouble() < 0.05
-            else -> false
-        }
-    }
+    if (ai.t <= 0) decide(c)
     if (race && !c.air) gateJump(c)
     c.input.steer = ai.steer; c.input.boost = ai.boost; c.input.brake = ai.brake
     if (ai.jumpWant) { c.input.jump++; ai.jumpWant = false }
     if (ai.itemWant) { c.input.item++; ai.itemWant = false }
+}
+
+private fun Game.decide(c: Cycle) {
+    val ai = c.ai; val sk = c.skill
+    ai.t = 0.2 - 0.13 * sk + botRng.nextDouble() * 0.04
+    val arc = pickArc(c, if (race) raceAim(c) else arenaAim(c))
+    ai.steer = clamp(arc.steer + (botRng.nextDouble() - 0.5) * (1 - sk) * 0.5, -1.0, 1.0)
+    ai.free = arc.free
+    // jump when cornered
+    ai.jumpWant = arc.free < 0.32 && !c.air && botRng.nextDouble() < 0.3 + 0.5 * sk
+    if (race) raceSpeed(c)
+    else {
+        ai.boost = arc.free > 0.8 && (ai.hunting || botRng.nextDouble() < 0.3 + 0.4 * sk)
+        ai.brake = arc.brake || (arc.free < 0.4 && botRng.nextDouble() < sk)
+    }
+    ai.itemWant = when (c.item) {
+        "aegis", "longwake" -> true
+        "surge" -> arc.free > 0.9 && (if (race) ai.curv < 0.025 else ai.hunting)
+        "phase" -> arc.free < 0.45
+        "collapse" -> arc.free < 0.5 || botRng.nextDouble() < 0.05
+        else -> false
+    }
+}
+
+/** Races: a racing line through the corner ahead, or the open lane beside a blockade that's coming up. */
+private fun Game.raceAim(c: Cycle): Aim {
+    val tr = track!!; val ai = c.ai; val sk = c.skill
+    val ahead = max(6, (c.v * (0.5 + 0.25 * sk) / tr.step).roundToInt())
+    val s = tr.s[(c.si + ahead) % tr.n]
+    ai.curv = abs(s.curv)
+
+    val near = (c.v * 1.4 + 10) / tr.step
+    fun stationsTo(b: BlockAt) = (b.i - c.si + tr.n) % tr.n
+    val block = tr.blocks.filter { stationsTo(it).toDouble() in 1.0..near }.minByOrNull { stationsTo(it) }
+    if (block != null) {
+        val q = tr.s[block.i]
+        val side = if (block.lat >= 0) 1.0 else -1.0
+        val lane = (-side * q.hw + (block.lat - side * block.w / 2)) / 2
+        return Aim(q.x + q.nx * lane, q.z + q.nz * lane, 2.2)
+    }
+    // keep to its lane, cutting towards the inside of the coming corner
+    val off = clamp(ai.lane * s.hw - s.curv * 40 * sk * s.hw, -s.hw * 0.6, s.hw * 0.6)
+    return Aim(s.x + s.nx * off, s.z + s.nz * off, 1.4)
+}
+
+/** Arenas: just ahead of the nearest opponent, to cut them off, or a pickup that's close by. */
+private fun Game.arenaAim(c: Cycle): Aim {
+    fun far(x: Double, z: Double) = (x - c.x) * (x - c.x) + (z - c.z) * (z - c.z)
+    // with a slight preference for people over bots
+    fun pull(o: Cycle) = far(o.x, o.z) * (if (o.isBot) 1.0 else 0.75)
+    val prey = cycles.filter { it !== c && it.alive && (c.team == 0 || it.team != c.team) }.minByOrNull { pull(it) }?.takeIf { pull(it) < 80 * 80 }
+    c.ai.hunting = false
+    var aim: Aim? = null
+    if (prey != null) {
+        val ox = cos(prey.h); val oz = sin(prey.h)
+        val ahead = (c.x - prey.x) * ox + (c.z - prey.z) * oz
+        val lead = clamp(14 + ahead * 0.6, 8.0, 30.0)
+        aim = Aim(prey.x + ox * lead + cos(c.h) * 2, prey.z + oz * lead + sin(c.h) * 2, c.aggr * (if (ahead > -15) 1.0 else 0.45))
+        c.ai.hunting = ahead > -6 && sqrt(pull(prey)) < 40
+    }
+    if (c.item == null) {
+        val reach = if (aim == null) 50.0 else 25.0
+        val pickup = pickups.minByOrNull { far(it.x, it.z) }
+        if (pickup != null && far(pickup.x, pickup.z) < reach * reach) aim = Aim(pickup.x, pickup.z, 0.9)
+    }
+    return aim ?: Aim(-c.x * 0.3, -c.z * 0.3, 0.25)
+}
+
+/**
+ * Tries seven steering arcs, plus two hard braking turns in arenas, and returns the one that
+ * scores best on how long it stays clear of walls and how well it heads for [aim].
+ */
+private fun Game.pickArc(c: Cycle, aim: Aim): Arc {
+    val horizon = 0.55 + 0.85 * c.skill
+    val ext = if (race) 0.0 else 0.5 + 0.6 * c.skill
+    var best = Arc(0.0, false, 0.0)
+    var bestScore = -1e9
+    fun tryOut(steer: Double, brake: Boolean) {
+        val r = probe(c, steer, horizon, 0.11, brake, ext)
+        val free = min(1.0, r.t / horizon)
+        val room = if (ext > 0) max(0.0, (r.t - horizon) / ext) else 1.0
+        var score = free * 4 + room * 1.2 - r.pen * 2 - (if (brake) 0.6 else 0.0)
+        if (free > 0.97) score += 0.6                                   // fully safe arcs
+        score -= abs(wrapAng(atan2(aim.z - r.z, aim.x - r.x) - r.h)) / PI * aim.weight * 1.6
+        score -= abs(steer - c.ai.steer) * 0.12 + abs(steer) * 0.03       // smooth, calm steering
+        if (score > bestScore) { bestScore = score; best = Arc(steer, brake, free) }
+    }
+    for (steer in doubleArrayOf(-1.0, -0.6, -0.28, 0.0, 0.28, 0.6, 1.0)) tryOut(steer, brake = false)
+    if (!race) { tryOut(-1.0, brake = true); tryOut(1.0, brake = true) }
+    return best
+}
+
+/** Races: when to boost and when to brake. */
+private fun Game.raceSpeed(c: Cycle) {
+    val tr = track!!; val ai = c.ai; val sk = c.skill
+    ai.boost = ai.free > 0.7 && ai.curv < 0.028 + 0.012 * sk && botRng.nextDouble() < 0.6 + 0.4 * sk
+    // brake for the tightest corner in the next second or so if we're over its speed
+    val reach = ((c.v * (0.6 + 0.5 * sk) + 25) / tr.step).toInt()
+    val tightest = (2..reach).maxOfOrNull { abs(tr.s[(c.si + it) % tr.n].curv) } ?: 0.0
+    ai.brake = c.v > Physics.cornerSpeed(c.stats, tightest) * (1.08 - 0.08 * sk) && botRng.nextDouble() < 0.5 + 0.5 * sk
+    // no clear way through what's ahead (a chicane, say): slow down to make the turns
+    if (ai.free < 0.75 && botRng.nextDouble() < 0.5 + 0.5 * sk) { ai.brake = true; ai.boost = false }
+    // never lift for a gap's ramp: too slow and the ramp won't launch you
+    if ((0 until 35).any { tr.s[(c.si + it) % tr.n].gap }) {
+        ai.brake = false
+        if (c.v < c.stats.vmax * 0.8) ai.boost = true
+    }
 }
 
 /**

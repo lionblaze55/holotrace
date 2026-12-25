@@ -62,6 +62,8 @@ runs the tests in `core/src/test/`. They need no phone and take about a minute:
   each piece's patterns are whole bars, and that it renders faster than
   real time.
 - **DesignTest** checks designs survive being shared as JSON.
+- **DocsTest** checks the README and wiki still say the right number of maps, their sizes and every
+  cycle's stats.
 - **WheelClearTest** builds every cycle at several lengths, widths and wheel sizes and checks no
   part of the body sits inside the open middle of a wheel, where it would show through.
 
@@ -83,13 +85,27 @@ APK as a download.
 
 - `./gradlew :desktop:run --args="arena:basin:8"` draws a game scene to a PNG. See
   [Desktop preview](Desktop-preview.md).
-- `./gradlew :shots:run` draws the map vote screen to PNGs in `shots/out/`.
+- `./gradlew :shots:run` draws the main menu, the cycle stats and the map vote to PNGs in `shots/out/`.
 
 ## Code style
 
-Kotlin, four spaces, lines up to about 160 characters (the menus' help text runs longer). A function that
-needs comments to mark its stages is better split into one function per stage. Every file starts with a comment saying what
+Kotlin, four spaces, lines up to about 160 characters (the menus' help text runs longer). One statement per
+line, except for short ones that belong together, like `c.x = x; c.z = z`. A function that
+needs comments to mark its stages is better split into one function per stage; most fit on a screen. Every file starts with a comment saying what
 it's for, and public classes and functions have KDoc. Keep `:core` and `shared/` free of Android imports.
+
+## Tidying the code without changing the game
+
+`SameGameTest` tells you whether a change made any difference. It plays bot matches on many maps, both as
+the host and as a rider who joined, builds every map and every cycle, and takes a fingerprint of each.
+Record them before you start, then check after each step:
+
+    ./gradlew :core:test --tests '*SameGame*' -Pholotrace.same=record
+    ./gradlew :core:test --tests '*SameGame*' -Pholotrace.same=check
+
+It takes under a minute, and lists whatever changed. If you meant to change something, look for anything on
+the list that you didn't expect, then record again. It doesn't cover sound, the menus or how the renderer
+draws: for those, listen and look.
 
 ## Balance check
 

@@ -65,7 +65,13 @@ class Synth(val rate: Int) {
         // equal-power panning
         private val gl = cos((pan.coerceIn(-1f, 1f) + 1) * 0.7853982f) * 1.4142f
         private val gr = sin((pan.coerceIn(-1f, 1f) + 1) * 0.7853982f) * 1.4142f
-        init { gain.prepare(rate); for (o in oscs) o.freq.prepare(rate); filter?.freq?.prepare(rate); fmOsc?.freq?.prepare(rate); fmDepth?.prepare(rate) }
+        init {
+            gain.prepare(rate)
+            for (o in oscs) o.freq.prepare(rate)
+            filter?.freq?.prepare(rate)
+            fmOsc?.freq?.prepare(rate)
+            fmDepth?.prepare(rate)
+        }
 
         /** Adds samples [from] until [to] of this block to the bus buffers; [send] scales the echo and room sends. */
         fun render(from: Int, to: Int, l: FloatArray, rr: FloatArray, echoBuf: FloatArray, roomBuf: FloatArray, send: Float) {
@@ -171,9 +177,16 @@ class Synth(val rate: Int) {
         // targets set by the game, and the values that glide toward them
         var on = false; var speed = 0f; var boost = false
         var tick = 0
-        var base = 46f; var rate = 1.5f; var ph = 0f; var g = 0f; var bg = 0f; var cut = BUZZ_DARK; var ag = 0f
+        var base = 46f
+        var rate = 1.5f
+        var ph = 0f
+        var g = 0f
+        var bg = 0f
+        var cut = BUZZ_DARK
+        var ag = 0f
         // how far each value glides toward its target per sample, for glide times of 0.15–0.25 s
-        val k15 = 1 - exp(-1f / (0.15f * r)); val k16 = 1 - exp(-1f / (0.16f * r)); val k20 = 1 - exp(-1f / (0.2f * r)); val k25 = 1 - exp(-1f / (0.25f * r))
+        val k15 = 1 - exp(-1f / (0.15f * r)); val k16 = 1 - exp(-1f / (0.16f * r))
+        val k20 = 1 - exp(-1f / (0.2f * r)); val k25 = 1 - exp(-1f / (0.25f * r))
         fun toward(cur: Float, target: Float, k: Float) = cur + (target - cur) * k
         fun next(): Float {
             val s = speed.coerceIn(0f, 1.5f)
@@ -231,7 +244,8 @@ class Synth(val rate: Int) {
      */
     @Volatile internal var lpGoal = OPEN; @Volatile internal var hpGoal = SHUT
     private var lpNow = OPEN; private var hpNow = SHUT
-    private val lpL = Svf(); private val lpR = Svf(); private val hpL = Svf(); private val hpR = Svf()
+    private val lpL = Svf(); private val lpR = Svf()
+    private val hpL = Svf(); private val hpR = Svf()
 
     /** The echo's delay in samples: the sequencer sets it to three sixteenth-notes of the music. */
     internal var echoDelay = (0.23f * r).toInt()
@@ -249,7 +263,10 @@ class Synth(val rate: Int) {
      * the finished mix up or down, after the compressor, so the balance sounds the same at any level.
      */
     fun setVolumes(music: Float, sfx: Float, engine: Float, master: Float = 1f) {
-        volMusic = music; volSfx = sfx; volEngine = engine; volMaster = master
+        volMusic = music
+        volSfx = sfx
+        volEngine = engine
+        volMaster = master
     }
 
     private val echoL = DelayLine((0.6f * r).toInt()); private val echoR = DelayLine((0.6f * r).toInt())
@@ -282,7 +299,10 @@ class Synth(val rate: Int) {
         }
         for (b in bufL) b.fill(0f, 0, frames); for (b in bufR) b.fill(0f, 0, frames)
         echoIn.fill(0f, 0, frames); roomIn.fill(0f, 0, frames)
-        val mv = volMusic * 0.6f; val sv = volSfx; val ev = volEngine; val master = volMaster
+        val mv = volMusic * 0.6f
+        val sv = volSfx
+        val ev = volEngine
+        val master = volMaster
 
         // every voice adds its part of this block to its bus
         for (k in voices.indices) {
@@ -291,9 +311,12 @@ class Synth(val rate: Int) {
             if (from < frames) v.render(from, min(frames.toLong(), v.end - now).toInt(), bufL[v.bus.ordinal], bufR[v.bus.ordinal], echoIn, roomIn, if (v.bus.music) mv else sv * SFX_SPACE)
         }
 
-        val sfxL = bufL[Bus.SFX.ordinal]; val sfxR = bufR[Bus.SFX.ordinal]; val digL = bufL[Bus.DIGI.ordinal]; val digR = bufR[Bus.DIGI.ordinal]
-        val drmL = bufL[Bus.DRUMS.ordinal]; val drmR = bufR[Bus.DRUMS.ordinal]; val pmpL = bufL[Bus.PUMP.ordinal]; val pmpR = bufR[Bus.PUMP.ordinal]
-        val ledL = bufL[Bus.LEAD.ordinal]; val ledR = bufR[Bus.LEAD.ordinal]; val bedL = bufL[Bus.BED.ordinal]; val bedR = bufR[Bus.BED.ordinal]
+        val sfxL = bufL[Bus.SFX.ordinal]; val sfxR = bufR[Bus.SFX.ordinal]
+        val digL = bufL[Bus.DIGI.ordinal]; val digR = bufR[Bus.DIGI.ordinal]
+        val drmL = bufL[Bus.DRUMS.ordinal]; val drmR = bufR[Bus.DRUMS.ordinal]
+        val pmpL = bufL[Bus.PUMP.ordinal]; val pmpR = bufR[Bus.PUMP.ordinal]
+        val ledL = bufL[Bus.LEAD.ordinal]; val ledR = bufR[Bus.LEAD.ordinal]
+        val bedL = bufL[Bus.BED.ordinal]; val bedR = bufR[Bus.BED.ordinal]
         val glideK = 1 - exp(-1f / (0.03f * r))
         for (i in 0 until frames) {
             val t = now + i
@@ -307,7 +330,12 @@ class Synth(val rate: Int) {
             pl = pl / (1 + abs(pl)) * 0.9f; pr = pr / (1 + abs(pr)) * 0.9f
             lpNow += (lpGoal - lpNow) * glideK; hpNow += (hpGoal - hpNow) * glideK
             if (lpNow < OPEN * 0.9f || hpNow > SHUT * 1.5f) {
-                if (i and 15 == 0) { lpL.set(lpNow, 1.3f, r); lpR.like(lpL); hpL.set(hpNow, 0.9f, r); hpR.like(hpL) }
+                if (i and 15 == 0) {
+                    lpL.set(lpNow, 1.3f, r)
+                    lpR.like(lpL)
+                    hpL.set(hpNow, 0.9f, r)
+                    hpR.like(hpL)
+                }
                 pl = hpL.high(lpL.low(pl)); pr = hpR.high(lpR.low(pr))
             }
             // the bed skips the sweep filters and all but a touch of the duck, so the bottom of the music holds steady

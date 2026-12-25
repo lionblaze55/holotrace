@@ -217,7 +217,10 @@ private fun pod(p: Parts, b: List<FloatArray>, cx: Float, cy: Float, wz: Float, 
     val st = ArrayList<FloatArray>()
     st += f(jx - 0.42f, cy + 0.06f, cy - 0.04f, cy - 0.16f, 0.06f, 0.5f, 0.8f)
     for (kk in 6 downTo 0) {
-        val t = kk / 6f; val e = t * t * (3 - 2 * t); val x = xb + (j[0] - xb) * t; val dx = kotlin.math.abs(x - cx)
+        val t = kk / 6f
+        val e = t * t * (3 - 2 * t)
+        val x = xb + (j[0] - xb) * t
+        val dx = kotlin.math.abs(x - cx)
         val ct = if (dx < rw) cy + sqrt(rw * rw - dx * dx) - 0.03f else -9f
         val top = topb + (j[1] - topb) * e
         val bot = max(cy - 0.25f * rw + (j[3] - cy + 0.25f * rw) * e, ct)
@@ -246,7 +249,13 @@ private fun pod(p: Parts, b: List<FloatArray>, cx: Float, cy: Float, wz: Float, 
 private fun sideways(g: Geo, s: Float, u0: Float, u1: Float, x0: Float, x1: Float): Geo {
     val q = g.pos.copyOf()
     var i = 0
-    while (i < q.size) { val u = q[i]; val across = q[i + 2]; q[i] = x0 + (x1 - x0) * ((u - u0) / (u1 - u0)) - s * across; q[i + 2] = s * u; i += 3 }
+    while (i < q.size) {
+        val u = q[i]
+        val across = q[i + 2]
+        q[i] = x0 + (x1 - x0) * ((u - u0) / (u1 - u0)) - s * across
+        q[i + 2] = s * u
+        i += 3
+    }
     return Geo.flat(q)
 }
 
@@ -258,7 +267,11 @@ private fun flankLine(st: List<FloatArray>, s: Float, fr: Float, r: Float, i0: I
 private fun strip(p: Parts, d: Design, b: List<FloatArray>, s: Float, i0: Int, i1: Int) {
     val kind = d.part("lines")
     if (kind == "none") return
-    if (kind == "dashed") { var i = i0; while (i < i1) { p.add("glow", flankLine(b, s, 0f, 0.02f, i, i + 1)); i += 2 }; return }
+    if (kind == "dashed") {
+        var i = i0
+        while (i < i1) { p.add("glow", flankLine(b, s, 0f, 0.02f, i, i + 1)); i += 2 }
+        return
+    }
     p.add("glow", flankLine(b, s, 0f, if (kind == "thick") 0.032f else 0.017f, i0, i1))
     if (kind == "double" && i1 - i0 > 2) p.add("glow", flankLine(b, s, 0.55f, 0.011f, i0 + 1, i1 - 1))
 }
@@ -463,15 +476,22 @@ private class SlungBody(private val p: Parts, private val wheels: MutableList<Wh
 
 /** Garage body parts, placed from the hull's own stations so they fit every chassis. */
 private fun addons(p: Parts, m: Mount, d: Design) {
-    val b = m.b; val t0 = b[0]
-    val dk = hullAt(b, t0[0] + 0.5f)
+    // the nose options don't fit a shell slung between wheels, so every cycle keeps the stock nose
+    val deck = hullAt(m.b, m.b[0][0] + 0.5f)
+    tailPart(p, deck, d.part("tail"))
+    sideParts(p, hullAt(m.b, 0.15f), d.part("sides"))
+    exhaust(p, deck, m.b[0], d.part("exhaust"))
+    windscreen(p, m.screen, d.part("screen"))
+}
+
+/** Fins, a wing or boosters on the rear deck [dk]. */
+private fun tailPart(p: Parts, dk: HullAt, kind: String) {
     fun fin(z: Float, k: Float) = p.addAll(facet(listOf(
         f(dk.x - 0.42f, dk.yt + 0.34f * k, dk.yt + 0.3f * k, dk.yt + 0.26f * k, 0.008f),
         f(dk.x - 0.25f, dk.yt + 0.52f * k, dk.yt + 0.25f * k, dk.yt - 0.02f, 0.022f, 0.3f, 0.5f),
         f(dk.x + 0.2f, dk.yt + 0.4f * k, dk.yt + 0.2f * k, dk.yt - 0.04f, 0.028f, 0.3f, 0.5f),
         f(dk.x + 0.7f, dk.yt + 0.05f, dk.yt + 0.02f, dk.yt - 0.03f, 0.01f)), mapOf("top" to "glow", "upper" to "paint", "lower" to "paint", "bottom" to "dark"), z))
-    // the nose options don't fit a shell slung between wheels, so every cycle keeps the stock nose
-    when (d.part("tail")) {
+    when (kind) {
         "fin" -> fin(0f, 1f)
         "twin" -> both { s -> fin(s * max(0.1f, dk.w * dk.ct * 0.85f), 0.72f) }
         "wing" -> {
@@ -492,8 +512,11 @@ private fun addons(p: Parts, m: Mount, d: Design) {
         }
         // "spike" points backwards off the hull, which a slung shell doesn't have: it stays stock
     }
-    val q = hullAt(b, 0.15f)
-    when (d.part("sides")) {
+}
+
+/** What's on both sides of the hull at [q]. */
+private fun sideParts(p: Parts, q: HullAt, kind: String) {
+    when (kind) {
         "intakes" -> both { s ->
             p.add("gun", box(0.52f, 0.16f, 0.08f, f(q.x + 0.25f, q.ys - 0.12f, s * (q.w + 0.02f))))
             p.add("dark", box(0.03f, 0.12f, 0.065f, f(q.x + 0.51f, q.ys - 0.12f, s * (q.w + 0.03f))))
@@ -516,7 +539,11 @@ private fun addons(p: Parts, m: Mount, d: Design) {
             p.add("glow", box(1.1f, 0.014f, 0.02f, f(q.x, q.yb + (q.ys - q.yb) * 0.1f, s * q.w * 0.83f)))
         }
     }
-    when (d.part("exhaust")) {
+}
+
+/** Pipes or vents from the rear deck [dk] back to the hull's end, [t0]. */
+private fun exhaust(p: Parts, dk: HullAt, t0: FloatArray, kind: String) {
+    when (kind) {
         "twin" -> both { s ->
             p.add("glow", rod(f(dk.x + 0.7f, dk.ys - 0.06f, s * (dk.w + 0.05f)), f(t0[0] + 0.1f, t0[2] + 0.02f, s * 0.16f), 0.016f, 4))
             for (t in floatArrayOf(0.15f, 0.6f)) p.add("gun", box(0.07f, 0.05f, 0.05f, f(
@@ -533,15 +560,17 @@ private fun addons(p: Parts, m: Mount, d: Design) {
         }
         "vents" -> for (i in 0 until 3) both { s -> p.add("glow", box(0.035f, 0.012f, dk.w * dk.ct * 0.7f, f(dk.x + 0.15f + i * 0.13f, dk.yt + 0.006f, s * dk.w * dk.ct * 0.5f))) }
     }
-    val scr = d.part("screen")
-    if (scr != "none") {
-        val k = when (scr) { "low" -> 0.45f; "tall" -> 1.6f; else -> 1f }
-        val s2 = m.screen.map { t -> t.copyOf().also { c -> c[1] = t[3] + (t[1] - t[3]) * k; c[2] = t[3] + (t[2] - t[3]) * k } }
-        p.addAll(facet(s2, mapOf("top" to "glass", "upper" to "glass", "lower" to "glass", "bottom" to "glass")))
-        if (scr == "framed") {
-            p.add("gun", prism(s2.subList(1, 3).map { t -> f(t[0], t[1] + 0.012f, 0, t[4] * t.at(5, 0.5f) + 0.012f, 0.014f) }, 4, 6f))
-            both { s -> p.add("gun", prism(s2.map { t -> f(t[0], t[2], s * (t[4] + 0.004f), 0.012f, 0.016f) }, 4, 6f)) }
-        }
+}
+
+/** The windscreen, [shape] being the stock one. */
+private fun windscreen(p: Parts, shape: List<FloatArray>, kind: String) {
+    if (kind == "none") return
+    val k = when (kind) { "low" -> 0.45f; "tall" -> 1.6f; else -> 1f }
+    val s2 = shape.map { t -> t.copyOf().also { c -> c[1] = t[3] + (t[1] - t[3]) * k; c[2] = t[3] + (t[2] - t[3]) * k } }
+    p.addAll(facet(s2, mapOf("top" to "glass", "upper" to "glass", "lower" to "glass", "bottom" to "glass")))
+    if (kind == "framed") {
+        p.add("gun", prism(s2.subList(1, 3).map { t -> f(t[0], t[1] + 0.012f, 0, t[4] * t.at(5, 0.5f) + 0.012f, 0.014f) }, 4, 6f))
+        both { s -> p.add("gun", prism(s2.map { t -> f(t[0], t[2], s * (t[4] + 0.004f), 0.012f, 0.016f) }, 4, 6f)) }
     }
 }
 

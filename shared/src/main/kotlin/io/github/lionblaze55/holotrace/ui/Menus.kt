@@ -98,74 +98,90 @@ private fun Modifier.turnsCycle(app: AppModel) = pointerInput(app) {
 fun HowTo(app: AppModel) {
     ScreenFrame("How to play", { app.go(Screen.MAIN) }) {
         Panel(Modifier.widthIn(max = 760.dp).verticalScroll(rememberScrollState())) {
-            @Composable fun P(bold: String, rest: String) = Text(
-                buildAnnotatedString { withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(bold) }; append(" "); append(rest) },
-                style = Holo.body.copy(lineHeight = 20.sp),
-            )
-            P(
+            Rule(
                 "Your cycle leaves a wall of light behind it.",
                 "Anyone who drives into a wall shatters, including you. Steering is fully analog, so you can carve arcs, cut across, and box people in.",
             )
-            P(
+            Rule(
                 "Glancing:",
                 "clip a wall or wake at a shallow angle and you bounce off it in a shower of sparks instead of shattering. The angle you hit at sets the angle you leave at, and a harder hit costs more speed. The faster you go, the shallower it has to be, and over 70° always shatters you.",
             )
-            P(
+            Rule(
                 "Rams:",
                 "touching another cycle isn't like touching its wake. Brush against someone and you both bounce away, the lighter one further. Drive your nose hard into their side and they shatter: the faster, steeper and heavier you hit, the better. Head-on, the harder hit wins. In races you only shove each other.",
             )
-            P("Arena:", "last rider standing wins the round. Win enough rounds to take the match. After 70 seconds the deck edge starts closing in.")
-            P("Deathmatch:", "everyone respawns a couple of seconds after shattering. Whoever has the most shatters when the clock runs out wins.")
-            P(
+            Rule("Arena:", "last rider standing wins the round. Win enough rounds to take the match. After 70 seconds the deck edge starts closing in.")
+            Rule("Deathmatch:", "everyone respawns a couple of seconds after shattering. Whoever has the most shatters when the clock runs out wins.")
+            Rule(
                 "Race:",
                 "laps around a skyway. Hitting a wake or a blockade shatters you, and so does riding into the rails too steeply; you respawn a moment later. Jump the low blockades and ride round the tall ones. Sit right behind another rider for a tow, hit the blue chevrons for a burst of speed and the orange ramps for big air.",
             )
-            P(
+            Rule(
                 "Stats:",
                 "every cycle has its own Top speed, Acceleration, Handling, Armor, Boost and Recharge. Armor makes you heavier in a ram and lets you glance off walls at steeper angles and higher speeds. Jump hops over walls, and you can jump again the moment you land. Your wake follows you through the air, so a jump leaves an arch other riders can pass under. Some decks have raised levels: ride up the ramps, or drop off an edge. Driving into the side of a raised level is a crash. Boost drains the bar, brake tightens your turn. Ram people from the side to shove them.",
             )
-            Text(buildAnnotatedString {
-                withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("Pickups: ") }
-                Pickups.ALL.values.forEachIndexed { i, p ->
-                    if (i > 0) append(", ")
-                    withStyle(SpanStyle(color = rgb(Paints.rgb(p.hex)))) { append(p.name) }
-                    append(" (${p.desc.lowercase()})")
-                }
-                append(".")
-            }, style = Holo.body.copy(lineHeight = 20.sp))
-            if (app.platform.touch) {
-                P(
-                    "Sharp turns:",
-                    "swipe sideways with your right hand (or press Q / E, or a controller's bumpers) for an instant 90° turn that leaves a square corner in your wake.",
-                )
-                P(
-                    "Touch:",
-                    "put your left thumb down anywhere on the left half and a joystick appears under it. Left and right steer. You ride at top speed by yourself: pull the stick back to slow down for a turn, or all the way back to brake. Holding a finger on the right side of the screen, or the BRAKE button, brakes too. In Settings you can switch to a touch wheel or to tilt steering. JUMP sits under your thumb in the corner (or turn on Shake to jump in Settings and give the phone a quick shake). Tap BOOST once to burn the charge bar for a kick past top speed; it lets go by itself.",
-                )
-                P(
-                    "Keyboard and controllers:",
-                    "A/D or arrows steer, Q/E sharp turn, W/Shift boost, S slow down (hold to brake), Space jump, F item, Esc pause. Controllers work too: pull the left stick back or squeeze the left trigger to slow down.",
-                )
-            } else {
-                P("Riding:", "you go at top speed by yourself. A and D steer, S slows you down (hold it to brake), W or I boosts, Space jumps and K uses the item you're holding.")
-                P("Sharp turns:", "J and L are instant 90° turns to the left and right, and leave a square corner in your wake.")
-                P(
-                    "Controllers:",
-                    "plug one in and ride. The left stick steers, and pulling it back or squeezing the left trigger slows you down. B or the right trigger boosts, the bumpers are the sharp turns, A jumps, X or Y uses your item and Start pauses. In the menus the D-pad or left stick moves the highlight, A presses, B goes back and the right stick scrolls.",
-                )
-                P(
-                    "Menus by keyboard:",
-                    "the arrow keys move a highlight from button to button and Enter presses it. On a slider, left and right change it.",
-                )
-                P("Changing them:", "these are the keys and buttons you start with. Settings, then Keys and buttons, changes any of them.")
-                P("Window:", "F11 fills the screen and Esc pauses.")
-            }
-            P(
+            PickupList()
+            if (app.platform.touch) TouchControls() else DesktopControls()
+            Rule(
                 "Before each match",
                 "the camera flies over the map and then settles behind your cycle. Offline, ${if (app.platform.touch) "tap the screen" else "press any key"} to skip it.",
             )
         }
     }
+}
+
+/** One rule: what it's about in bold, then the rest. */
+@Composable
+private fun Rule(about: String, text: String) = Text(
+    buildAnnotatedString {
+        withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(about) }
+        append(" ")
+        append(text)
+    },
+    style = Holo.body.copy(lineHeight = 20.sp),
+)
+
+@Composable
+private fun PickupList() = Text(buildAnnotatedString {
+    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("Pickups: ") }
+    Pickups.ALL.values.forEachIndexed { i, p ->
+        if (i > 0) append(", ")
+        withStyle(SpanStyle(color = rgb(Paints.rgb(p.hex)))) { append(p.name) }
+        append(" (${p.desc.lowercase()})")
+    }
+    append(".")
+}, style = Holo.body.copy(lineHeight = 20.sp))
+
+@Composable
+private fun TouchControls() {
+    Rule(
+        "Sharp turns:",
+        "swipe sideways with your right hand (or press Q / E, or a controller's bumpers) for an instant 90° turn that leaves a square corner in your wake.",
+    )
+    Rule(
+        "Touch:",
+        "put your left thumb down anywhere on the left half and a joystick appears under it. Left and right steer. You ride at top speed by yourself: pull the stick back to slow down for a turn, or all the way back to brake. Holding a finger on the right side of the screen, or the BRAKE button, brakes too. In Settings you can switch to a touch wheel or to tilt steering. JUMP sits under your thumb in the corner (or turn on Shake to jump in Settings and give the phone a quick shake). Tap BOOST once to burn the charge bar for a kick past top speed; it lets go by itself.",
+    )
+    Rule(
+        "Keyboard and controllers:",
+        "A/D or arrows steer, Q/E sharp turn, W/Shift boost, S slow down (hold to brake), Space jump, F item, Esc pause. Controllers work too: pull the left stick back or squeeze the left trigger to slow down.",
+    )
+}
+
+@Composable
+private fun DesktopControls() {
+    Rule("Riding:", "you go at top speed by yourself. A and D steer, S slows you down (hold it to brake), W or I boosts, Space jumps and K uses the item you're holding.")
+    Rule("Sharp turns:", "J and L are instant 90° turns to the left and right, and leave a square corner in your wake.")
+    Rule(
+        "Controllers:",
+        "plug one in and ride. The left stick steers, and pulling it back or squeezing the left trigger slows you down. B or the right trigger boosts, the bumpers are the sharp turns, A jumps, X or Y uses your item and Start pauses. In the menus the D-pad or left stick moves the highlight, A presses, B goes back and the right stick scrolls.",
+    )
+    Rule(
+        "Menus by keyboard:",
+        "the arrow keys move a highlight from button to button and Enter presses it. On a slider, left and right change it.",
+    )
+    Rule("Changing them:", "these are the keys and buttons you start with. Settings, then Keys and buttons, changes any of them.")
+    Rule("Window:", "F11 fills the screen and Esc pauses.")
 }
 
 // ------------------------------------------------------------------ settings

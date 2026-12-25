@@ -97,8 +97,10 @@ data class SaveData(
             put("control", s.control); put("steerSens", s.steerSens); put("btnScale", s.btnScale); put("mirror", s.mirror)
             put("tiltSens", s.tiltSens); put("tiltFlip", s.tiltInvert); put("swipeTurn", s.swipeTurn)
             put("shakeJump", s.shakeJump); put("campPickups", s.campPickups); put("haptics", s.haptics)
-            put("volume", s.volume); put("music", s.music); put("sfx", s.sfx); put("engine", s.engine); put("quality", s.quality); put("showFps", s.showFps); put("highFps", s.highFps)
-            put("camDist", s.camDist); put("menuScale", s.menuScale); put("nameTags", s.nameTags); put("autoUpdate", s.autoUpdate)
+            put("volume", s.volume); put("music", s.music); put("sfx", s.sfx); put("engine", s.engine)
+            put("quality", s.quality); put("showFps", s.showFps); put("highFps", s.highFps)
+            put("camDist", s.camDist); put("menuScale", s.menuScale); put("nameTags", s.nameTags)
+            put("autoUpdate", s.autoUpdate)
             put("binds", JsonObject(s.binds.mapValues { (_, acts) -> JsonObject(acts.mapValues { (_, codes) -> JsonArray(codes.map { JsonPrimitive(it) }) }) }))
         }
 

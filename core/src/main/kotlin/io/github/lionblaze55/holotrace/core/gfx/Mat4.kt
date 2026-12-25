@@ -12,7 +12,11 @@ import kotlin.math.tan
 /** Matrix helpers. Functions write into their first argument and return it, so no garbage is made per frame. */
 object Mat4 {
     /** Sets [m] to the identity. */
-    fun setIdentity(m: FloatArray): FloatArray { m.fill(0f); m[0] = 1f; m[5] = 1f; m[10] = 1f; m[15] = 1f; return m }
+    fun setIdentity(m: FloatArray): FloatArray {
+        m.fill(0f)
+        m[0] = 1f; m[5] = 1f; m[10] = 1f; m[15] = 1f
+        return m
+    }
 
     /** out = a * b. [out] may not be [a] or [b]. */
     fun mul(out: FloatArray, a: FloatArray, b: FloatArray): FloatArray {
@@ -27,8 +31,10 @@ object Mat4 {
      * Matrix4.compose with an XYZ Euler, which the model code was written against.
      */
     fun compose(m: FloatArray, px: Float, py: Float, pz: Float, rx: Float, ry: Float, rz: Float, sx: Float, sy: Float, sz: Float): FloatArray {
-        val a = cos(rx); val b = sin(rx); val c = cos(ry); val d = sin(ry); val e = cos(rz); val f = sin(rz)
-        val ae = a * e; val af = a * f; val be = b * e; val bf = b * f
+        val a = cos(rx); val b = sin(rx); val c = cos(ry); val d = sin(ry)
+        val e = cos(rz); val f = sin(rz)
+        val ae = a * e; val af = a * f
+        val be = b * e; val bf = b * f
         // rotation part for XYZ order (columns)
         m[0] = c * e * sx; m[1] = (af + be * d) * sx; m[2] = (bf - ae * d) * sx; m[3] = 0f
         m[4] = -c * f * sy; m[5] = (ae - bf * d) * sy; m[6] = (be + af * d) * sy; m[7] = 0f
@@ -51,10 +57,12 @@ object Mat4 {
     fun lookAt(m: FloatArray, ex: Float, ey: Float, ez: Float, tx: Float, ty: Float, tz: Float, roll: Float = 0f): FloatArray {
         // forward
         var fx = tx - ex; var fy = ty - ey; var fz = tz - ez
-        var l = sqrt(fx * fx + fy * fy + fz * fz); fx /= l; fy /= l; fz /= l
+        var l = sqrt(fx * fx + fy * fy + fz * fz)
+        fx /= l; fy /= l; fz /= l
         // right = forward x up
         var rx = -fz; var ry = 0f; var rz = fx
-        l = sqrt(rx * rx + rz * rz); if (l < 1e-6f) { rx = 1f; rz = 0f; l = 1f }
+        l = sqrt(rx * rx + rz * rz)
+        if (l < 1e-6f) { rx = 1f; rz = 0f; l = 1f }
         rx /= l; rz /= l
         // up = right x forward
         var ux = ry * fz - rz * fy; var uy = rz * fx - rx * fz; var uz = rx * fy - ry * fx

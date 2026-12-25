@@ -82,7 +82,8 @@ class Course(private var x: Double = 0.0, private var z: Double = 0.0, private v
             // turn centres: to the left (+1) or right (-1) of each heading
             val c1x = x - s1 * r * sin(h); val c1z = z + s1 * r * cos(h)
             val c2x = x0 - s2 * r * sin(h0); val c2z = z0 + s2 * r * cos(h0)
-            val dx = c2x - c1x; val dz = c2z - c1z; val d = hypot(dx, dz); val phi = atan2(dz, dx)
+            val dx = c2x - c1x; val dz = c2z - c1z; val d = hypot(dx, dz)
+            val phi = atan2(dz, dx)
             // the straight's heading hs and length: tangent points are C + s*r*(sin hs, -cos hs)
             val hs: Double; val straight: Double
             if (s1 == s2) { hs = phi; straight = d }
@@ -91,7 +92,12 @@ class Course(private var x: Double = 0.0, private var z: Double = 0.0, private v
                 if (d < 2 * r) continue
                 hs = phi - kotlin.math.asin(k * r / d); straight = sqrt(d * d - 4 * r * r)
             }
-            fun turn(from: Double, to: Double, sgn: Double): Double { var t = (to - from) * sgn; t %= 2 * PI; if (t < 0) t += 2 * PI; return if (t > 2 * PI - 1e-6) 0.0 else t }
+            fun turn(from: Double, to: Double, sgn: Double): Double {
+                var t = (to - from) * sgn
+                t %= 2 * PI
+                if (t < 0) t += 2 * PI
+                return if (t > 2 * PI - 1e-6) 0.0 else t
+            }
             val a = turn(h, hs, s1); val b = turn(hs, h0, s2)
             val len = (a + b) * r + straight
             if (len < bestLen) { bestLen = len; best = Path(a, straight, b, s1 to s2) }

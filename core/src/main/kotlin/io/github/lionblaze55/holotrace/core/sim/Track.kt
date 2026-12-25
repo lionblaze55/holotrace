@@ -30,7 +30,9 @@ import kotlin.math.roundToInt
  * @property noSpawn true just before a gap, so nobody respawns on the launch ramp.
  */
 class Station(val x: Double, val z: Double, val y: Double, val d: Double) {
-    var tx = 0.0; var tz = 0.0; var nx = 0.0; var nz = 0.0; var h = 0.0
+    var tx = 0.0; var tz = 0.0
+    var nx = 0.0; var nz = 0.0
+    var h = 0.0
     var curv = 0.0; var hw = 0.0; var bank = 0.0
     var gap = false; var noSpawn = false
 }
@@ -73,16 +75,21 @@ class Track(val def: TrackDef) {
         val p = def.pts; val np = p.size
         val dense = ArrayList<DoubleArray>(np * 40)
         for (i in 0 until np) {
-            val p0 = p[(i - 1 + np) % np]; val p1 = p[i]; val p2 = p[(i + 1) % np]; val p3 = p[(i + 2) % np]
+            val p0 = p[(i - 1 + np) % np]; val p1 = p[i]
+            val p2 = p[(i + 1) % np]; val p3 = p[(i + 2) % np]
             for (k in 0 until 40) {
-                val t = k / 40.0; val t2 = t * t; val t3 = t2 * t
+                val t = k / 40.0
+                val t2 = t * t; val t3 = t2 * t
                 fun f(a: Double, b: Double, c: Double, d: Double) = 0.5 * ((2 * b) + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3)
                 dense += doubleArrayOf(f(p0.x, p1.x, p2.x, p3.x), f(p0.z, p1.z, p2.z, p3.z), f(p0.y, p1.y, p2.y, p3.y))
             }
         }
         // 2. resample it by distance travelled, one station every `step` metres
         val cum = DoubleArray(dense.size + 1)
-        for (i in 1..dense.size) { val a = dense[i - 1]; val b = dense[i % dense.size]; cum[i] = cum[i - 1] + hypot(b[0] - a[0], b[1] - a[1]) }
+        for (i in 1..dense.size) {
+            val a = dense[i - 1]; val b = dense[i % dense.size]
+            cum[i] = cum[i - 1] + hypot(b[0] - a[0], b[1] - a[1])
+        }
         val total = cum[dense.size]
         n = (total / step).toInt()
         len = n * step
@@ -100,8 +107,11 @@ class Track(val def: TrackDef) {
         // 3. direction, sideways and heading at each station, then curvature over +-4 stations
         for (i in 0 until n) {
             val a = s[(i - 1 + n) % n]; val b = s[(i + 1) % n]
-            var tx = b.x - a.x; var tz = b.z - a.z; val l = hypot(tx, tz); tx /= l; tz /= l
-            s[i].tx = tx; s[i].tz = tz; s[i].nx = -tz; s[i].nz = tx; s[i].h = atan2(tz, tx)
+            val l = hypot(b.x - a.x, b.z - a.z)
+            val tx = (b.x - a.x) / l; val tz = (b.z - a.z) / l
+            s[i].tx = tx; s[i].tz = tz
+            s[i].nx = -tz; s[i].nz = tx
+            s[i].h = atan2(tz, tx)
         }
         for (i in 0 until n) { val a = s[(i - 4 + n) % n]; val b = s[(i + 4) % n]; s[i].curv = wrapAng(b.h - a.h) / 16 }
         fun at(f: Double): Int = (((f * n).roundToInt() % n) + n) % n
@@ -170,13 +180,17 @@ class Track(val def: TrackDef) {
      * other (a bridge above a road), or it may pick the road underneath.
      */
     fun nearest(x: Double, z: Double, hint: Int = -1, y: Double = Double.NaN): Int {
-        var best = if (hint < 0) 0 else hint; var bd = 1e18
-        if (hint < 0) {
-            val dy = if (y.isNaN()) 0.0 else 1.0
-            for (i in 0 until n) { val d = (s[i].x - x).let { it * it } + (s[i].z - z).let { it * it } + dy * (s[i].y - y).let { it * it }; if (d < bd) { bd = d; best = i } }
-            return best
+        var best = if (hint < 0) 0 else hint
+        var bd = 1e18
+        val heightCounts = hint < 0 && !y.isNaN()
+        fun offer(i: Int) {
+            val ox = s[i].x - x; val oz = s[i].z - z
+            val oy = if (heightCounts) s[i].y - y else 0.0
+            val d = ox * ox + oz * oz + oy * oy
+            if (d < bd) { bd = d; best = i }
         }
-        for (k in -14..14) { val i = (hint + k + n) % n; val d = (s[i].x - x).let { it * it } + (s[i].z - z).let { it * it }; if (d < bd) { bd = d; best = i } }
+        if (hint < 0) for (i in 0 until n) offer(i)
+        else for (k in -14..14) offer((hint + k + n) % n)
         return best
     }
 

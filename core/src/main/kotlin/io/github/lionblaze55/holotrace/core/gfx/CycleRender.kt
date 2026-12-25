@@ -30,7 +30,12 @@ class PartGpu(gl: Gl, m: ModelMesh) {
     val unlit = up(gl, m.unlit)
     val holo = up(gl, m.holo)
     val ink = m.outline?.let { GpuMesh(gl, listOf(Attr.POS to 3, Attr.NRM to 3), GpuMesh.interleave(it.pos to 3, it.nrm to 3), it.idx) }
-    fun delete() { lit?.delete(); unlit?.delete(); holo?.delete(); ink?.delete() }
+    fun delete() {
+        lit?.delete()
+        unlit?.delete()
+        holo?.delete()
+        ink?.delete()
+    }
 }
 
 /** A whole [CycleModel] on the GPU. */
@@ -187,15 +192,28 @@ class CycleKit(private val gl: Gl) {
             if (mesh == null) return
             p.m4("uModel", m); p.f1("uAlpha", alpha); mesh.draw()
         }
-        fun begin(p: Program) { p.use(); p.m4("uViewProj", vp); p.f3("uCam", f.cam[0], f.cam[1], f.cam[2]); p.v3(gl, "uPal", pal) }
+        fun begin(p: Program) {
+            p.use()
+            p.m4("uViewProj", vp)
+            p.f3("uCam", f.cam[0], f.cam[1], f.cam[2])
+            p.v3(gl, "uPal", pal)
+        }
         when (pass) {
             CyclePass.SOLID -> if (!ghost) {
                 sc.apply(State.OPAQUE, mirror)
-                begin(lit); part(lit, g.body.lit, pose.lean, 1f); part(lit, g.upper.lit, pose.upper, 1f); part(lit, g.head.lit, pose.head, 1f)
-                begin(unlit); part(unlit, g.body.unlit, pose.lean, 1f); part(unlit, g.upper.unlit, pose.upper, 1f); part(unlit, g.head.unlit, pose.head, 1f)
+                begin(lit)
+                part(lit, g.body.lit, pose.lean, 1f)
+                part(lit, g.upper.lit, pose.upper, 1f)
+                part(lit, g.head.lit, pose.head, 1f)
+                begin(unlit)
+                part(unlit, g.body.unlit, pose.lean, 1f)
+                part(unlit, g.upper.unlit, pose.upper, 1f)
+                part(unlit, g.head.unlit, pose.head, 1f)
                 if (ink && !mirror) {
                     sc.apply(INK_STATE)
-                    this.ink.use(); this.ink.m4("uView", f.view); this.ink.m4("uProj", f.proj); this.ink.f1("uAlpha", 1f)
+                    this.ink.use()
+                    this.ink.m4("uView", f.view); this.ink.m4("uProj", f.proj)
+                    this.ink.f1("uAlpha", 1f)
                     g.body.ink?.let { this.ink.m4("uModel", pose.lean); it.draw() }
                     g.upper.ink?.let { this.ink.m4("uModel", pose.upper); it.draw() }
                     g.head.ink?.let { this.ink.m4("uModel", pose.head); it.draw() }
@@ -204,7 +222,10 @@ class CycleKit(private val gl: Gl) {
             CyclePass.SEE_THROUGH -> {
                 sc.apply(State.ALPHA, mirror)
                 if (ghost) {
-                    begin(lit); part(lit, g.body.lit, pose.lean, ghostAlpha); part(lit, g.upper.lit, pose.upper, ghostAlpha); part(lit, g.head.lit, pose.head, ghostAlpha)
+                    begin(lit)
+                    part(lit, g.body.lit, pose.lean, ghostAlpha)
+                    part(lit, g.upper.lit, pose.upper, ghostAlpha)
+                    part(lit, g.head.lit, pose.head, ghostAlpha)
                     begin(unlit); part(unlit, g.body.unlit, pose.lean, ghostAlpha + 0.15f)
                     part(unlit, g.upper.unlit, pose.upper, ghostAlpha + 0.15f)
                     part(unlit, g.head.unlit, pose.head, ghostAlpha + 0.15f)
@@ -231,7 +252,12 @@ class CycleKit(private val gl: Gl) {
             fun norm(a: FloatArray): FloatArray { val l = sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]); return floatArrayOf(a[0] / l * r, a[1] / l * r, a[2] / l * r) }
             fun mid(a: FloatArray, b: FloatArray) = norm(floatArrayOf((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2))
             val out = ArrayList<Float>()
-            fun line(a: FloatArray, b: FloatArray) { for (q in arrayOf(a, b)) { out += q[0]; out += q[1]; out += q[2]; out += 0f; out += 1f; out += 0f } }
+            fun line(a: FloatArray, b: FloatArray) {
+                for (q in arrayOf(a, b)) {
+                    out += q[0]; out += q[1]; out += q[2]
+                    out += 0f; out += 1f; out += 0f
+                }
+            }
             for (f in 0 until 20) {
                 val a = norm(p(idx[f * 3])); val b = norm(p(idx[f * 3 + 1])); val c = norm(p(idx[f * 3 + 2]))
                 val ab = mid(a, b); val bc = mid(b, c); val ca = mid(c, a)

@@ -34,6 +34,7 @@ import io.github.lionblaze55.holotrace.core.sim.Seg
 import io.github.lionblaze55.holotrace.core.sim.Track
 import io.github.lionblaze55.holotrace.core.sim.bridgeHit
 import io.github.lionblaze55.holotrace.core.sim.segHit
+import io.github.lionblaze55.holotrace.core.sim.headingAlong
 import io.github.lionblaze55.holotrace.core.sim.stepMotion
 import io.github.lionblaze55.holotrace.core.util.wrapAng
 import kotlinx.serialization.json.JsonArray
@@ -62,16 +63,23 @@ class ClientWorld(val cfg: MatchConfig, val localId: String) : SceneState {
     override val pickups = ArrayList<Pickup>()
     private val byId = cycles.associateBy { it.id }
 
-    /** Where each cycle was in recent snapshots: time, x, z, y, heading. */
-    private class Sample(val t: Double, val x: Double, val z: Double, val y: Double, val h: Double)
+    /** A cycle's position and heading. */
+    private class Spot(val x: Double, val z: Double, val y: Double, val h: Double) {
+        /** The spot [k] of the way from here to [o] (0 to 1), turning the short way round. */
+        fun towards(o: Spot, k: Double) = Spot(x + (o.x - x) * k, z + (o.z - z) * k, y + (o.y - y) * k, h + wrapAng(o.h - h) * k)
+    }
+
+    /** Where each cycle was at time [t], in recent snapshots. */
+    private class Sample(val t: Double, val at: Spot)
     private val history = cycles.associate { it.id to ArrayDeque<Sample>() }
     /** The last position the host sent for each cycle. */
-    private val hostPos = HashMap<String, DoubleArray>()
+    private val hostPos = HashMap<String, Spot>()
 
     /** Your predicted cycle, or null when not riding. */
     private var pred: Cycle? = null
     private var fresh = false
-    private var ppx = Double.NaN; private var ppz = 0.0; private var ppy = 0.0; private var pph = 0.0
+    /** Where the prediction was a tick ago, or null just after it's been moved somewhere else. */
+    private var prev: Spot? = null
     /** Round-trip time to the host, seconds. */
     var rtt = 0.1
     /** This rider's own clock: seconds of prediction run so far. */
@@ -79,10 +87,13 @@ class ClientWorld(val cfg: MatchConfig, val localId: String) : SceneState {
     /** The [clock] time the current controls were first used; send it with them (Codec.input). */
     var inputT = 0.0; private set
     private var lastKey = ""
-    /** Where the prediction had you, by [clock] time: time, x, z, heading, speed (the last two seconds). */
-    private val predHist = ArrayDeque<DoubleArray>()
+    /** Where the prediction had you at [clock] time [t], and how fast. */
+    private class Past(val t: Double, var x: Double, var z: Double, var h: Double, var v: Double)
+    /** The last two seconds of the prediction, oldest first. */
+    private val predHist = ArrayDeque<Past>()
     /** From the latest snapshot: the clock time of the controls the host is applying, and for how long it has been. */
-    private var ackSince = -1.0; private var ackFor = 0.0
+    private var ackSince = -1.0
+    private var ackFor = 0.0
     /** How far into the next prediction tick the clock is (0..1), for smooth drawing. */
     var alpha = 1.0
     /** How far in the past other riders are drawn: 110 ms, plus more on a jittery connection. */
@@ -92,8 +103,8 @@ class ClientWorld(val cfg: MatchConfig, val localId: String) : SceneState {
     private var clockOffset = Double.NaN
     /** How late snapshots typically arrive beyond the quickest, seconds (smoothed). */
     private var lateness = 0.0
-    /** Where each other rider was last drawn (x, z, y, heading), and whether it was alive, for easing. */
-    private val drawn = HashMap<String, DoubleArray>()
+    /** Where each other rider was last drawn, and whether it was alive, for easing. */
+    private val drawn = HashMap<String, Spot>()
     private val drawnAlive = HashMap<String, Boolean>()
 
     fun get(id: String): Cycle? = byId[id]
@@ -108,7 +119,9 @@ class ClientWorld(val cfg: MatchConfig, val localId: String) : SceneState {
     fun applySnapshot(o: JsonObject, now: Double): List<GameEvent> {
         val at = placeOnClock(o.i("tk") * Physics.TICK, now)
         phase = Phase.entries.firstOrNull { it.name == o.s("ph") } ?: phase
-        phaseT = o.d("pt"); shrink = o.d("sh", 1.0); round = o.i("rd", 1); roundT = o.d("rt")
+        phaseT = o.d("pt")
+        round = o.i("rd", 1); roundT = o.d("rt")
+        shrink = o.d("sh", 1.0)
         val events = (o["e"] as? JsonArray)?.mapNotNull { (it as? JsonObject)?.let { e -> Events.decode(e) } } ?: emptyList()
         for (e in events) before(e)
         ((o["a"] as? JsonObject)?.get(localId) as? JsonArray)?.let { a -> with(J) { ackSince = a.d(0); ackFor = a.d(1) } }
@@ -138,8 +151,14 @@ class ClientWorld(val cfg: MatchConfig, val localId: String) : SceneState {
     private fun before(e: GameEvent) {
         when (e) {
             // a new round clears everyone's wakes; a collapse removes some segments
-            is GameEvent.Round -> { for (c in cycles) { c.segs.clear(); history[c.id]?.clear() }; pred = null }
-            is GameEvent.Collapse -> { val rm = e.removed.toSet(); for (c in cycles) c.segs.removeAll { (c.id to it.n) in rm } }
+            is GameEvent.Round -> {
+                for (c in cycles) { c.segs.clear(); history[c.id]?.clear() }
+                pred = null
+            }
+            is GameEvent.Collapse -> {
+                val gone = e.removed.toSet()
+                for (c in cycles) c.segs.removeAll { (c.id to it.n) in gone }
+            }
             // back in at a spawn point: forget where they were before, so they appear there rather
             // than sweeping across from where they died
             is GameEvent.Respawn -> { history[e.id]?.clear(); drawnAlive[e.id] = false }
@@ -153,23 +172,39 @@ class ClientWorld(val cfg: MatchConfig, val localId: String) : SceneState {
     /** One cycle in a snapshot placed at [at] on our clock: [a] is the list [CycleField] describes. */
     private fun readCycle(a: JsonArray, at: Double): Unit = with(J) {
         val c = byId[a.s(CycleField.ID)] ?: return
-        val x = a.d(CycleField.X); val z = a.d(CycleField.Z); val y = a.d(CycleField.Y); val h = a.d(CycleField.HEADING)
-        hostPos[c.id] = doubleArrayOf(x, z, y, h)
+        val spot = Spot(a.d(CycleField.X), a.d(CycleField.Z), a.d(CycleField.Y), a.d(CycleField.HEADING))
+        hostPos[c.id] = spot
         val past = history.getValue(c.id)
-        past.addLast(Sample(at, x, z, y, h)); while (past.size > 30) past.removeFirst()
+        past.addLast(Sample(at, spot))
+        while (past.size > 30) past.removeFirst()
 
         val flags = a.i(CycleField.FLAGS)
-        c.alive = CycleFlag.ALIVE.inside(flags); c.emitting = CycleFlag.EMITTING.inside(flags); c.boosting = CycleFlag.BOOSTING.inside(flags)
-        c.shield = CycleFlag.SHIELD.inside(flags); c.finished = CycleFlag.FINISHED.inside(flags)
-        c.dissolve = CycleFlag.DISSOLVING.inside(flags); c.air = CycleFlag.IN_AIR.inside(flags)
+        c.alive = CycleFlag.ALIVE.inside(flags)
+        c.emitting = CycleFlag.EMITTING.inside(flags)
+        c.dissolve = CycleFlag.DISSOLVING.inside(flags)
+        c.boosting = CycleFlag.BOOSTING.inside(flags)
+        c.shield = CycleFlag.SHIELD.inside(flags)
+        c.air = CycleFlag.IN_AIR.inside(flags)
+        c.finished = CycleFlag.FINISHED.inside(flags)
 
-        c.v = a.d(CycleField.SPEED); c.vy = a.d(CycleField.RISE); c.kx = a.d(CycleField.KNOCK_X); c.kz = a.d(CycleField.KNOCK_Z)
-        c.boost = a.d(CycleField.BOOST); c.steer = a.d(CycleField.STEER)
-        c.lpx = a.d(CycleField.WAKE_X); c.lpz = a.d(CycleField.WAKE_Z); c.lpy = a.d(CycleField.WAKE_Y); c.segN = a.i(CycleField.WAKE_N)
-        c.jumpT = a.d(CycleField.JUMP_T); c.phaseT = a.d(CycleField.PHASE_T); c.invulnT = a.d(CycleField.INVULN_T)
-        c.surgeT = a.d(CycleField.SURGE_T); c.longT = a.d(CycleField.LONG_T); c.item = Snapshots.item(a.i(CycleField.ITEM))
-        c.lap = a.i(CycleField.LAP); c.dist = a.d(CycleField.DISTANCE); c.place = a.i(CycleField.PLACE); c.finishT = a.d(CycleField.FINISH_T)
-        c.roundWins = a.i(CycleField.ROUND_WINS); c.kills = a.i(CycleField.KILLS); c.deaths = a.i(CycleField.DEATHS)
+        // how it's moving
+        c.v = a.d(CycleField.SPEED); c.vy = a.d(CycleField.RISE)
+        c.kx = a.d(CycleField.KNOCK_X); c.kz = a.d(CycleField.KNOCK_Z)
+        c.steer = a.d(CycleField.STEER)
+        c.boost = a.d(CycleField.BOOST)
+        // where its wake ends
+        c.lpx = a.d(CycleField.WAKE_X); c.lpz = a.d(CycleField.WAKE_Z); c.lpy = a.d(CycleField.WAKE_Y)
+        c.segN = a.i(CycleField.WAKE_N)
+        // pickups and protection
+        c.item = Snapshots.item(a.i(CycleField.ITEM))
+        c.surgeT = a.d(CycleField.SURGE_T); c.longT = a.d(CycleField.LONG_T)
+        c.phaseT = a.d(CycleField.PHASE_T); c.invulnT = a.d(CycleField.INVULN_T)
+        c.jumpT = a.d(CycleField.JUMP_T)
+        // score
+        c.lap = a.i(CycleField.LAP); c.dist = a.d(CycleField.DISTANCE)
+        c.place = a.i(CycleField.PLACE); c.finishT = a.d(CycleField.FINISH_T)
+        c.roundWins = a.i(CycleField.ROUND_WINS)
+        c.kills = a.i(CycleField.KILLS); c.deaths = a.i(CycleField.DEATHS)
     }
 
     /** Cycle [c]'s wake in a snapshot: [a] is its oldest segment's number, then the segments that are new. */
@@ -199,59 +234,111 @@ class ClientWorld(val cfg: MatchConfig, val localId: String) : SceneState {
     /** Pulls the predicted cycle toward the host's view of it (see the file comment). */
     private fun correct() {
         val c = byId[localId] ?: return
-        val hp = hostPos[localId] ?: return
+        val host = hostPos[localId] ?: return
         val p = pred
         if (!c.alive || phase != Phase.PLAY || p == null || !p.alive) {
-            pred = Cycle(cfg.players[c.idx], c.idx, c.stats).also { q ->
-                q.x = hp[0]; q.z = hp[1]; q.y = hp[2]; q.h = hp[3]; q.v = c.v; q.boost = c.boost; q.alive = c.alive; q.groundY = hp[2]
-                q.si = track?.nearest(q.x, q.z, y = q.y) ?: 0; q.air = c.air; q.vy = c.vy
-            }
-            fresh = true; ppx = Double.NaN; predHist.clear(); fix.fill(0.0)
+            startPredicting(c, host)
             return
         }
         // where the prediction had you at the moment this snapshot shows: the host has applied your
         // current controls for ackFor seconds, and you began them at ackSince on your own clock
-        val rec = if (ackSince >= 0) recorded(ackSince + ackFor) else null
-        if (rec != null) {
-            val dx = hp[0] - rec[1]; val dz = hp[1] - rec[2]; val dh = wrapAng(hp[3] - rec[3])
-            if (hypot(dx, dz) > 20) { shiftPrediction(p, dx, dz, dh, 0.0); fix[0] = 0.0; fix[1] = 0.0; fix[2] = 0.0; ppx = Double.NaN }
-            else if (hostGlanced) { shiftPrediction(p, dx * 0.7, dz * 0.7, dh, 0.0); fix[0] = dx * 0.3; fix[1] = dz * 0.3; fix[2] = 0.0 }
-            // the rest is eased in over the next few frames (see predict), so it never shows as a jump
-            else { fix[0] = dx; fix[1] = dz; fix[2] = dh }
-            shiftPrediction(p, 0.0, 0.0, 0.0, (c.v - rec[4]) * 0.3)
-        } else {
-            // nothing to compare with yet (the first moments, or after a long stall): follow the host's
-            // position, carried on by half the round trip
-            val lat = min(0.4, rtt / 2)
-            val ax = hp[0] + cos(hp[3]) * c.v * lat; val az = hp[1] + sin(hp[3]) * c.v * lat
-            if (hostGlanced || hypot(ax - p.x, az - p.z) > 9) { p.x = ax; p.z = az; p.h = hp[3]; ppx = Double.NaN }
-            else { p.x += (ax - p.x) * 0.12; p.z += (az - p.z) * 0.12; p.h += wrapAng(hp[3] + c.steer * c.stats.turn * lat - p.h) * 0.1 }
-            p.v += (c.v - p.v) * 0.25
-        }
+        val then = if (ackSince >= 0) recorded(ackSince + ackFor) else null
+        if (then != null) correctFrom(p, then, host, c.v) else follow(p, c, host)
         p.boost += (c.boost - p.boost) * 0.3
-        p.shield = c.shield; p.phaseT = c.phaseT; p.invulnT = c.invulnT; p.item = c.item; p.surgeT = c.surgeT
-        if (!p.air && c.air) { p.air = true; p.vy = c.vy; p.y = hp[2] }
+        p.item = c.item; p.shield = c.shield
+        p.surgeT = c.surgeT; p.phaseT = c.phaseT; p.invulnT = c.invulnT
+        if (!p.air && c.air) { p.air = true; p.vy = c.vy; p.y = host.y }
         p.kx = c.kx; p.kz = c.kz
         hostGlanced = false
     }
 
-    /** What's left of the latest correction (x, z, heading), eased in a little each tick. */
-    private val fix = DoubleArray(3)
+    /** Begins predicting afresh from where the host has you ([host]). */
+    private fun startPredicting(c: Cycle, host: Spot) {
+        pred = Cycle(cfg.players[c.idx], c.idx, c.stats).also { q ->
+            q.x = host.x; q.z = host.z; q.h = host.h
+            q.y = host.y; q.groundY = host.y
+            q.v = c.v; q.vy = c.vy
+            q.boost = c.boost
+            q.alive = c.alive; q.air = c.air
+            q.si = track?.nearest(q.x, q.z, y = q.y) ?: 0
+        }
+        fresh = true
+        prev = null
+        predHist.clear()
+        setFix(0.0, 0.0, 0.0)
+    }
+
+    /** Corrects the prediction by how far out it was: it had you at [then] when the host had you at [host], going at [speed]. */
+    private fun correctFrom(p: Cycle, then: Past, host: Spot, speed: Double) {
+        val dx = host.x - then.x; val dz = host.z - then.z
+        val dh = wrapAng(host.h - then.h)
+        if (hypot(dx, dz) > 20) {
+            shiftPrediction(p, dx, dz, dh, 0.0)
+            setFix(0.0, 0.0, 0.0)
+            prev = null
+        } else if (hostGlanced) {
+            shiftPrediction(p, dx * 0.7, dz * 0.7, dh, 0.0)
+            setFix(dx * 0.3, dz * 0.3, 0.0)
+        } else {
+            // eased in over the next few frames (see predict), so it never shows as a jump
+            setFix(dx, dz, dh)
+        }
+        shiftPrediction(p, 0.0, 0.0, 0.0, (speed - then.v) * 0.3)
+    }
+
+    /**
+     * With nothing to compare against yet (the first moments, or after a long stall), follows the
+     * host's position, carried on by half the round trip.
+     */
+    private fun follow(p: Cycle, c: Cycle, host: Spot) {
+        val lat = min(0.4, rtt / 2)
+        val ax = host.x + cos(host.h) * c.v * lat; val az = host.z + sin(host.h) * c.v * lat
+        if (hostGlanced || hypot(ax - p.x, az - p.z) > 9) {
+            p.x = ax; p.z = az; p.h = host.h
+            prev = null
+        } else {
+            p.x += (ax - p.x) * 0.12; p.z += (az - p.z) * 0.12
+            p.h += wrapAng(host.h + c.steer * c.stats.turn * lat - p.h) * 0.1
+        }
+        p.v += (c.v - p.v) * 0.25
+    }
+
+    /** What's left of the latest correction, eased in a little each tick. */
+    private var fixX = 0.0
+    private var fixZ = 0.0
+    private var fixH = 0.0
+
+    private fun setFix(x: Double, z: Double, h: Double) { fixX = x; fixZ = z; fixH = h }
+
+    /** Eases in a little of the latest correction. */
+    private fun easeFix(p: Cycle) {
+        if (fixX == 0.0 && fixZ == 0.0 && fixH == 0.0) return
+        val f = 0.15
+        shiftPrediction(p, fixX * f, fixZ * f, fixH * f, 0.0)
+        fun rest(v: Double) = (v * (1 - f)).let { if (abs(it) < 1e-4) 0.0 else it }
+        setFix(rest(fixX), rest(fixZ), rest(fixH))
+    }
 
     /** Moves the prediction and its record together, so the next snapshot doesn't count a correction twice. */
     private fun shiftPrediction(p: Cycle, dx: Double, dz: Double, dh: Double, dv: Double) {
-        p.x += dx; p.z += dz; p.h = wrapAng(p.h + dh); p.v += dv
-        for (q in predHist) { q[1] += dx; q[2] += dz; q[3] = wrapAng(q[3] + dh); q[4] += dv }
+        p.x += dx; p.z += dz
+        p.h = wrapAng(p.h + dh)
+        p.v += dv
+        for (q in predHist) {
+            q.x += dx; q.z += dz
+            q.h = wrapAng(q.h + dh)
+            q.v += dv
+        }
     }
 
     /** The recorded prediction at clock time [t], or null if it's not in the record. */
-    private fun recorded(t: Double): DoubleArray? {
-        if (predHist.size < 2 || t < predHist.first()[0] || t > predHist.last()[0] + 0.02) return null
+    private fun recorded(t: Double): Past? {
+        if (predHist.size < 2 || t < predHist.first().t || t > predHist.last().t + 0.02) return null
         var i = predHist.size - 1
-        while (i > 0 && predHist[i - 1][0] > t) i--
+        while (i > 0 && predHist[i - 1].t > t) i--
         val b = predHist[i]; val a = predHist[maxOf(0, i - 1)]
-        val f = if (b[0] > a[0]) ((t - a[0]) / (b[0] - a[0])).coerceIn(0.0, 1.0) else 1.0
-        return doubleArrayOf(t, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f, a[3] + wrapAng(b[3] - a[3]) * f, a[4] + (b[4] - a[4]) * f)
+        val f = if (b.t > a.t) ((t - a.t) / (b.t - a.t)).coerceIn(0.0, 1.0) else 1.0
+        return Past(t, a.x + (b.x - a.x) * f, a.z + (b.z - a.z) * f, a.h + wrapAng(b.h - a.h) * f, a.v + (b.v - a.v) * f)
     }
 
     /** Moves your predicted cycle on by [dt] with controls [inp]. */
@@ -261,25 +348,23 @@ class ClientWorld(val cfg: MatchConfig, val localId: String) : SceneState {
         clock += dt
         val p = pred ?: run { predHist.clear(); return }
         if (phase != Phase.PLAY) { predHist.clear(); return }
-        if (fix[0] != 0.0 || fix[1] != 0.0 || fix[2] != 0.0) {
-            val f = 0.15
-            shiftPrediction(p, fix[0] * f, fix[1] * f, fix[2] * f, 0.0)
-            for (i in 0..2) { fix[i] *= 1 - f; if (abs(fix[i]) < 1e-4) fix[i] = 0.0 }
-        }
-        if (fresh) { fresh = false; p.lastJump = inp.jump; p.lastSnapL = inp.snapL; p.lastSnapR = inp.snapR; p.lastItem = inp.item }
-        ppx = p.x; ppz = p.z; ppy = p.y; pph = p.h
-        p.input.set(inp); p.input.item = p.lastItem    // items are the host's business
+        easeFix(p)
+        p.input.set(inp)
+        if (fresh) { fresh = false; p.ignorePresses() }
+        p.input.item = p.lastItem    // items are the host's business
+        val from = Spot(p.x, p.z, p.y, p.h)
+        prev = from
         val a = arena; val tr = track
-        val py = p.y
         stepMotion(p, dt, race, null, if (a != null) { q -> a.bankSlope(q.x, q.z, q.y, q.h) } else null) { q ->
             if (a != null) a.groundAt(q.x, q.z, q.y) else if (q.groundY.isNaN()) q.y else q.groundY
         }
         // bridges work as they do for the host, except that the host decides what riding into one's side does
-        if (a != null) bridgeHit(p, a, ppx, ppz, py, null)
+        if (a != null) bridgeHit(p, a, from.x, from.z, from.y, null)
         p.ledge = false
         if (tr != null) keepOnRoad(p, tr)
-        stopAtWakes(p)
-        predHist.addLast(doubleArrayOf(clock, p.x, p.z, p.h, p.v)); while (predHist.size > 150) predHist.removeFirst()
+        stopAtWakes(p, from)
+        predHist.addLast(Past(clock, p.x, p.z, p.h, p.v))
+        while (predHist.size > 150) predHist.removeFirst()
     }
 
     /**
@@ -287,32 +372,28 @@ class ClientWorld(val cfg: MatchConfig, val localId: String) : SceneState {
      * whether you shatter), but its answer takes a moment to arrive; until then, rather than
      * showing you riding through a wall, the prediction stops short of it and turns along it.
      */
-    private fun stopAtWakes(p: Cycle) {
-        if (ppx.isNaN() || p.phaseT > 0 || p.invulnT > 0) return
-        val x0 = ppx; val z0 = ppz; val x1 = p.x; val z1 = p.z
+    private fun stopAtWakes(p: Cycle, from: Spot) {
+        if (p.phaseT > 0 || p.invulnT > 0) return
+        val x0 = from.x; val z0 = from.z
+        val x1 = p.x; val z1 = p.z
         if (x0 == x1 && z0 == z1) return
-        val minx = min(x0, x1) - 0.1; val maxx = max(x0, x1) + 0.1; val minz = min(z0, z1) - 0.1; val maxz = max(z0, z1) + 0.1
-        var best = 2.0; var ax = 0.0; var az = 0.0; var bx = 0.0; var bz = 0.0
+        val minx = min(x0, x1) - 0.1; val maxx = max(x0, x1) + 0.1
+        val minz = min(z0, z1) - 0.1; val maxz = max(z0, z1) + 0.1
+        var first = 2.0
+        var wall: Seg? = null
         val me = byId[localId]
-        for (c in cycles) {
-            val segs = c.segs
-            for (i in segs.indices) {
-                val g = segs[i]
-                if (i == 0) continue                                               // the oldest piece is sizzling away
-                if (c === me && g.n >= c.segN - Physics.OWN_WAKE_FREE) continue   // right behind you
-                if (max(g.ax, g.bx) < minx || min(g.ax, g.bx) > maxx || max(g.az, g.bz) < minz || min(g.az, g.bz) > maxz) continue
-                if (!Physics.wakeBlocks(p.y, (g.ay + g.by) / 2, p.air)) continue
-                val t = segHit(x0, z0, x1, z1, g.ax, g.az, g.bx, g.bz)
-                if (t >= 0 && t < best) { best = t; ax = g.ax; az = g.az; bx = g.bx; bz = g.bz }
-            }
+        for (c in cycles) for (i in c.segs.indices) {
+            val g = c.segs[i]
+            if (i == 0) continue                                               // the oldest piece is sizzling away
+            if (c === me && g.n >= c.segN - Physics.OWN_WAKE_FREE) continue   // right behind you
+            if (max(g.ax, g.bx) < minx || min(g.ax, g.bx) > maxx || max(g.az, g.bz) < minz || min(g.az, g.bz) > maxz) continue
+            if (!Physics.wakeBlocks(p.y, (g.ay + g.by) / 2, p.air)) continue
+            val t = segHit(x0, z0, x1, z1, g.ax, g.az, g.bx, g.bz)
+            if (t >= 0 && t < first) { first = t; wall = g }
         }
-        if (best > 1.0) return
-        p.x = x0 + (x1 - x0) * best * 0.8; p.z = z0 + (z1 - z0) * best * 0.8
-        // along the wall, the way it was going
-        val l = hypot(bx - ax, bz - az); if (l < 1e-6) return
-        var tx = (bx - ax) / l; var tz = (bz - az) / l
-        if (tx * cos(p.h) + tz * sin(p.h) < 0) { tx = -tx; tz = -tz }
-        p.h = kotlin.math.atan2(tz, tx)
+        val w = wall ?: return
+        p.x = x0 + (x1 - x0) * first * 0.8; p.z = z0 + (z1 - z0) * first * 0.8
+        if (hypot(w.bx - w.ax, w.bz - w.az) > 1e-6) p.h = headingAlong(w.bx - w.ax, w.bz - w.az, p.h)
     }
 
     /** A light version of the host's road rules for the prediction: follow the road's height and stay inside its edges. */
@@ -323,48 +404,51 @@ class ClientWorld(val cfg: MatchConfig, val localId: String) : SceneState {
         val g = tr.groundAt(c.si, along, lat)
         c.groundY = if (s.gap) g - 80 else g
         val lim = s.hw - 1.1
-        if (abs(lat) > lim) { val sg = sign(lat); val over = abs(lat) - lim; c.x -= s.nx * over * sg; c.z -= s.nz * over * sg }
+        if (abs(lat) > lim) {
+            val over = (abs(lat) - lim) * sign(lat)
+            c.x -= s.nx * over; c.z -= s.nz * over
+        }
     }
 
     /** Sets every cycle's drawn position for time [now] (seconds, same clock as [applySnapshot]). */
     fun prepareRender(now: Double) {
-        val t = now - interpDelay
+        val p = pred
         for (c in cycles) {
-            val p = pred
             if (c.id == localId && p != null && c.alive && phase == Phase.PLAY) {
-                val al = if (ppx.isNaN()) 1.0 else alpha
-                val bx = if (ppx.isNaN()) p.x else ppx; val bz = if (ppx.isNaN()) p.z else ppz; val by = if (ppx.isNaN()) p.y else ppy; val bh = if (ppx.isNaN()) p.h else pph
-                c.rx = bx + (p.x - bx) * al; c.rz = bz + (p.z - bz) * al; c.ry = by + (p.y - by) * al; c.rh = bh + wrapAng(p.h - bh) * al
-                c.steer = p.steer; c.v = p.v; c.vy = p.vy; c.jumpT = p.jumpT
-                c.x = c.rx; c.z = c.rz; c.y = c.ry; c.h = c.rh
-                continue
-            }
-            val b = history.getValue(c.id)
-            val hp = hostPos[c.id]
-            if (b.isEmpty()) { if (hp != null) { c.rx = hp[0]; c.rz = hp[1]; c.ry = hp[2]; c.rh = hp[3] }; c.x = c.rx; c.z = c.rz; c.y = c.ry; c.h = c.rh; continue }
-            var i = b.size - 1
-            while (i > 0 && b[i - 1].t > t) i--
-            val B = b[i]; val A = b[max(0, i - 1)]
-            var k = if (B.t == A.t) 1.0 else (t - A.t) / (B.t - A.t)
-            var tx: Double; var tz: Double; var ty: Double; var th: Double
-            if (k > 1) {
-                // past the newest snapshot (a stall): carry on along the heading for a moment
-                val ex = min(0.3, t - B.t)
-                tx = B.x + cos(B.h) * c.v * ex; tz = B.z + sin(B.h) * c.v * ex; ty = B.y; th = B.h
-            } else {
-                k = max(0.0, k)
-                tx = A.x + (B.x - A.x) * k; tz = A.z + (B.z - A.z) * k; ty = A.y + (B.y - A.y) * k; th = A.h + wrapAng(B.h - A.h) * k
-            }
-            // ease toward that, so a late snapshot doesn't make it jump; a respawn or a big gap cuts straight there
-            val d = drawn[c.id]
-            if (d != null && drawnAlive[c.id] == true && c.alive && hypot(tx - d[0], tz - d[1]) < 15) {
-                val e = 0.4
-                tx = d[0] + (tx - d[0]) * e; tz = d[1] + (tz - d[1]) * e; ty = d[2] + (ty - d[2]) * e; th = d[3] + wrapAng(th - d[3]) * e
-            }
-            drawn[c.id] = doubleArrayOf(tx, tz, ty, th); drawnAlive[c.id] = c.alive
-            c.rx = tx; c.rz = tz; c.ry = ty; c.rh = th
-            c.x = c.rx; c.z = c.rz; c.y = c.ry; c.h = c.rh
+                val here = Spot(p.x, p.z, p.y, p.h)
+                c.steer = p.steer
+                c.v = p.v; c.vy = p.vy; c.jumpT = p.jumpT
+                show(c, prev?.towards(here, alpha) ?: here)
+            } else shownAt(c, now - interpDelay)?.let { show(c, it) }
         }
+    }
+
+    private fun show(c: Cycle, at: Spot) {
+        c.drawAt(at.x, at.z, at.y, at.h)
+        c.x = at.x; c.z = at.z; c.y = at.y; c.h = at.h
+    }
+
+    /** Where to draw another rider's cycle at time [t], between the snapshots either side of it. */
+    private fun shownAt(c: Cycle, t: Double): Spot? {
+        val past = history.getValue(c.id)
+        if (past.isEmpty()) return hostPos[c.id]
+        var i = past.size - 1
+        while (i > 0 && past[i - 1].t > t) i--
+        val after = past[i]; val before = past[max(0, i - 1)]
+        val k = if (after.t == before.t) 1.0 else (t - before.t) / (after.t - before.t)
+        val spot = if (k > 1) {
+            // past the newest snapshot (a stall): carry on along the heading for a moment
+            val far = c.v * min(0.3, t - after.t)
+            val a = after.at
+            Spot(a.x + cos(a.h) * far, a.z + sin(a.h) * far, a.y, a.h)
+        } else before.at.towards(after.at, max(0.0, k))
+        // ease toward that, so a late snapshot doesn't make it jump; a respawn or a big gap cuts straight there
+        val last = drawn[c.id]
+        val ease = last != null && drawnAlive[c.id] == true && c.alive && hypot(spot.x - last.x, spot.z - last.z) < 15
+        val eased = if (ease) last!!.towards(spot, 0.4) else spot
+        drawn[c.id] = eased
+        drawnAlive[c.id] = c.alive
+        return eased
     }
 
     /** Standings now, best first, for the HUD (the host sends the real results at the end). */
@@ -372,7 +456,9 @@ class ClientWorld(val cfg: MatchConfig, val localId: String) : SceneState {
         dm -> cycles.sortedWith(compareByDescending<Cycle> { it.kills }.thenBy { it.deaths })
         !race -> cycles.sortedWith(compareByDescending<Cycle> { it.roundWins }.thenByDescending { it.kills })
         else -> cycles.sortedWith { a, b -> when {
-            a.finished && b.finished -> a.place.compareTo(b.place); a.finished -> -1; b.finished -> 1
+            a.finished && b.finished -> a.place.compareTo(b.place)
+            a.finished -> -1
+            b.finished -> 1
             else -> (b.lap * 100000 + b.dist).compareTo(a.lap * 100000 + a.dist)
         } }
     }

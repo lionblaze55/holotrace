@@ -152,7 +152,11 @@ class Renderer(private val gl: Gl, var quality: Quality) {
     /** Drops the cycles, wakes and effects of the last match. */
     fun clearMatch() {
         for (v in views.values) v.delete()
-        views.clear(); fx.clear(); trailEpoch++; introRez = false; pendingBeams.clear()
+        views.clear()
+        fx.clear()
+        trailEpoch++
+        introRez = false
+        pendingBeams.clear()
     }
 
     // ------------------------------------------------------------------ garage
@@ -161,7 +165,12 @@ class Renderer(private val gl: Gl, var quality: Quality) {
     fun setShowroom(d: Design) {
         val s = showroom ?: Showroom().also { showroom = it; clearMatch() }
         val key = d.toJson().toString()
-        if (s.key != key) { s.view?.delete(); s.view = View("showroom", d, false); s.key = key; s.pop = 0f }
+        if (s.key != key) {
+            s.view?.delete()
+            s.view = View("showroom", d, false)
+            s.key = key
+            s.pop = 0f
+        }
     }
     /**
      * Holds the showroom cycle still at heading [0] radians with steer [1], for still pictures
@@ -174,7 +183,10 @@ class Renderer(private val gl: Gl, var quality: Quality) {
     fun dragShowroom(angle: Float) { showroom?.let { it.held = true; it.dragged += angle } }
     /** Lets the showroom cycle go: it spins on at the speed it was dragged, then settles back to its slow turn. */
     fun releaseShowroom() { showroom?.held = false }
-    fun exitShowroom() { showroom?.let { it.view?.delete(); it.venue.delete(); it.arc.delete() }; showroom = null }
+    fun exitShowroom() {
+        showroom?.let { it.view?.delete(); it.venue.delete(); it.arc.delete() }
+        showroom = null
+    }
 
     // ------------------------------------------------------------------ events
 
@@ -302,7 +314,12 @@ class Renderer(private val gl: Gl, var quality: Quality) {
         val sr = showroom
         if (sr != null) { drawShowroom(sr, dt, w, h); return }
         val v = venue
-        if (s == null || v == null) { fx.update(dt, glows); camera.apply(f, w, h); drawScene(null, w, h); return }
+        if (s == null || v == null) {
+            fx.update(dt, glows)
+            camera.apply(f, w, h)
+            drawScene(null, w, h)
+            return
+        }
         live.shrink = s.shrink.toFloat()
         updateViews(s, localId, dt)
         pendingBeams.removeAll { (at, vw, p) ->
@@ -313,7 +330,11 @@ class Renderer(private val gl: Gl, var quality: Quality) {
         }
         fx.update(dt, glows)
         camera.update(s, localId, dt, cameraOpts, v.venue.bounds, fx = fx)
-        fixedCamera?.let { fc -> for (i in 0..2) { camera.pos[i] = fc[i]; camera.look[i] = fc[i + 3] }; camera.fov = fc.getOrElse(6) { 55f }; camera.roll = 0f }
+        fixedCamera?.let { fc ->
+            for (i in 0..2) { camera.pos[i] = fc[i]; camera.look[i] = fc[i + 3] }
+            camera.fov = fc.getOrElse(6) { 55f }
+            camera.roll = 0f
+        }
         camera.apply(f, w, h)
         collectTags(s, localId)
         drawScene(s, w, h)
@@ -383,7 +404,8 @@ class Renderer(private val gl: Gl, var quality: Quality) {
 
     /** The burst of light where cycle [c] appears. */
     private fun spawnFlash(vw: View, c: Cycle) {
-        val x = c.rx.toFloat(); val y = c.ry.toFloat(); val z = c.rz.toFloat(); val col = vw.look.wake
+        val x = c.rx.toFloat(); val y = c.ry.toFloat(); val z = c.rz.toFloat()
+        val col = vw.look.wake
         fx.beam(x, y, z, col)
         fx.ring(x, y, z, col, 8f, 0.55f)
         fx.ring(x, y, z, Col(1f, 1f, 1f), 4f, 0.3f)
@@ -393,7 +415,8 @@ class Renderer(private val gl: Gl, var quality: Quality) {
 
     /** Where cycle [c] is and how it sits: leaning with its springs and the road's banking, over its shadow. */
     private fun move(vw: View, c: Cycle, s: SceneState, dt: Float) {
-        val x = c.rx.toFloat(); val z = c.rz.toFloat(); val y = c.ry.toFloat(); val hd = c.rh.toFloat()
+        val x = c.rx.toFloat(); val z = c.rz.toFloat(); val y = c.ry.toFloat()
+        val hd = c.rh.toFloat()
         val boosting = c.boosting || c.surgeT > 0; val jumping = c.jumpT > 0
         if (boosting && !vw.wasBoost) {
             fx.ring(x - cos(hd) * 1.6f, y, z - sin(hd) * 1.6f, vw.look.wake, 5f, 0.3f)
@@ -415,7 +438,8 @@ class Renderer(private val gl: Gl, var quality: Quality) {
 
     /** What marks cycle [c] out: its shield, slipstream bubble and sparks, whether it's a ghost, and how much detail it needs from here. */
     private fun mark(vw: View, c: Cycle, s: SceneState, dt: Float) {
-        val x = c.rx.toFloat(); val z = c.rz.toFloat(); val y = c.ry.toFloat(); val hd = c.rh.toFloat()
+        val x = c.rx.toFloat(); val z = c.rz.toFloat(); val y = c.ry.toFloat()
+        val hd = c.rh.toFloat()
         vw.shield = c.shield; if (c.shield) vw.shieldRot += dt * 1.5f
         // the slipstream bubble, worked out here so it shows on every phone in a room too
         val slip = if (s.race) Physics.slipDepth(c, s.cycles).toFloat() else 0f
@@ -556,7 +580,9 @@ class Renderer(private val gl: Gl, var quality: Quality) {
                 Mat4.mul(tmpM2, vw.pose.root, tmpM)
                 sc.apply(State.ADD)
                 val p = kit.bubbleProg; val c = vw.look.wake
-                p.use(); p.m4("uViewProj", f.viewProj); p.m4("uModel", tmpM2); p.f3("uCam", f.cam[0], f.cam[1], f.cam[2]); p.f1("uTime", time)
+                p.use()
+                p.m4("uViewProj", f.viewProj); p.m4("uModel", tmpM2)
+                p.f3("uCam", f.cam[0], f.cam[1], f.cam[2]); p.f1("uTime", time)
                 p.f4("uColor", c.r, c.g, c.b, 0.75f * k)
                 kit.bubble.draw()
             }
@@ -596,7 +622,14 @@ class Renderer(private val gl: Gl, var quality: Quality) {
             val heading = still?.get(0) ?: -sr.turn
             val sc0 = easeBack(sr.pop)
             vw.pose.set(0f, 0f, 0f, heading, sc0, 1f, vw.anim, vw.gpu.model)
-            vw.visible = true; vw.scale = sc0; vw.shadowY = 0.04f; vw.shadowAlpha = 0.85f; vw.shadowScale = 1f; vw.ink = true; vw.under = true; vw.ghost = false
+            vw.visible = true
+            vw.scale = sc0
+            vw.shadowY = 0.04f
+            vw.shadowAlpha = 0.85f
+            vw.shadowScale = 1f
+            vw.ink = true
+            vw.under = true
+            vw.ghost = false
         }
         camera.showroom(time, w < h * 1.1f, sr.side)
         camera.apply(f, w, h)

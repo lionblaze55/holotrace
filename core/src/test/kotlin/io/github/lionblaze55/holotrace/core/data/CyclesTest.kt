@@ -18,7 +18,10 @@ class CyclesTest {
     }
 
     @Test fun barsTurnIntoDrivingNumbers() {
-        val dart = Rules.computeStats("dart"); val glaive = Rules.computeStats("glaive"); val razor = Rules.computeStats("skiff"); val bastion = Rules.computeStats("trike")
+        val dart = Rules.computeStats("dart")
+        val glaive = Rules.computeStats("glaive")
+        val razor = Rules.computeStats("skiff")
+        val bastion = Rules.computeStats("trike")
         assertTrue(glaive.vmax > dart.vmax && glaive.accel < dart.accel && glaive.boostCap > dart.boostCap)
         assertTrue(razor.turn > dart.turn && razor.mass < dart.mass)
         assertTrue(bastion.mass > dart.mass && bastion.boostRefill > dart.boostRefill && bastion.turn < dart.turn)

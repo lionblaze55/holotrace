@@ -79,11 +79,13 @@ object Online {
     private fun JsonObject.str(k: String) = (this[k] as? JsonPrimitive)?.content
     private fun JsonObject.obj(k: String) = this[k] as? JsonObject
     private fun sdpJson(type: String, sdp: String, cid: String) = buildJsonObject {
-        put("sdp", buildJsonObject { put("type", type); put("sdp", sdp) }); put("type", "data"); put("connectionId", cid)
+        put("sdp", buildJsonObject { put("type", type); put("sdp", sdp) })
+        put("type", "data"); put("connectionId", cid)
         if (type == "offer") { put("label", cid); put("reliable", true); put("serialization", "raw") }
     }
     private fun candidateJson(c: Candidate, cid: String) = buildJsonObject {
-        put("candidate", buildJsonObject { put("candidate", c.sdp); put("sdpMid", c.mid); put("sdpMLineIndex", c.line) }); put("type", "data"); put("connectionId", cid)
+        put("candidate", buildJsonObject { put("candidate", c.sdp); put("sdpMid", c.mid); put("sdpMLineIndex", c.line) })
+        put("type", "data"); put("connectionId", cid)
     }
     private fun candidate(o: JsonObject) = Candidate(o.str("candidate") ?: "", o.str("sdpMid") ?: "0", o.str("sdpMLineIndex")?.toIntOrNull() ?: 0)
     private fun parse(text: String) = runCatching { Json.parseToJsonElement(text) }.getOrNull() as? JsonObject
@@ -102,7 +104,14 @@ object Online {
             /** Their room id, once the connection opens. */
             @Volatile var id: String? = null
             override fun onCandidate(c: Candidate) = signal.send("CANDIDATE", src, candidateJson(c, cid))
-            @Synchronized override fun onOpen() { if (id == null) { val i = "p" + next.getAndIncrement(); id = i; byId[i] = this; ev.onJoin(i) } }
+            @Synchronized override fun onOpen() {
+                if (id == null) {
+                    val i = "p" + next.getAndIncrement()
+                    id = i
+                    byId[i] = this
+                    ev.onJoin(i)
+                }
+            }
             override fun onText(text: String) { val i = id ?: return; parse(text)?.let { ev.onMessage(i, it) } }
             override fun onClosed() = drop(src)
         }
@@ -134,7 +143,13 @@ object Online {
         override fun send(id: String, o: JsonObject) { byId[id]?.peer?.send(o.toString()) }
         override fun broadcast(o: JsonObject) { val s = o.toString(); for (r in byId.values) r.peer.send(s) }
         override fun kick(id: String) { val r = byId.remove(id) ?: return; riders.values.remove(r); r.peer.close() }
-        override fun close() { signal.close(); val all = riders.values.toList(); riders.clear(); byId.clear(); for (r in all) r.peer.close() }
+        override fun close() {
+            signal.close()
+            val all = riders.values.toList()
+            riders.clear()
+            byId.clear()
+            for (r in all) r.peer.close()
+        }
     }
 
     /** Joining the room with code [code]. */
@@ -173,12 +188,24 @@ object Online {
         }
 
         override fun onCandidate(c: Candidate) = signal.send("CANDIDATE", hostId, candidateJson(c, cid))
-        override fun onOpen() { if (!opened) { opened = true; timeout.cancel(); signal.close(); ev.onOpen() } }
+        override fun onOpen() {
+            if (!opened) {
+                opened = true
+                timeout.cancel()
+                signal.close()
+                ev.onOpen()
+            }
+        }
         override fun onText(text: String) { parse(text)?.let { ev.onMessage(it) } }
         override fun onClosed() = fail(if (opened) "The host closed the room" else "Connection to the host failed")
 
         override fun send(o: JsonObject) { peer?.send(o.toString()) }
-        override fun close() { ended = true; timeout.cancel(); signal.close(); peer?.close() }
+        override fun close() {
+            ended = true
+            timeout.cancel()
+            signal.close()
+            peer?.close()
+        }
     }
 
     private const val NO_RTC = "Online rooms don't work on this device. LAN rooms still do."

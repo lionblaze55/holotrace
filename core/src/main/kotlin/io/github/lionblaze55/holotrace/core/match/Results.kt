@@ -33,8 +33,11 @@ data class Results(val race: Boolean, val dm: Boolean, val rows: List<ResultRow>
     fun toJson(): JsonObject = buildJsonObject {
         put("race", race); put("dm", dm)
         put("rows", JsonArray(rows.map { r -> buildJsonObject {
-            put("id", r.id); put("name", r.name); put("trail", r.trail); put("place", r.place); put("wins", r.wins); put("kills", r.kills); put("deaths", r.deaths)
-            put("finished", r.finished); r.time?.let { put("time", it) }; put("bot", r.isBot); put("team", r.team)
+            put("id", r.id); put("name", r.name); put("trail", r.trail)
+            put("place", r.place); put("wins", r.wins); put("kills", r.kills); put("deaths", r.deaths)
+            put("finished", r.finished)
+            r.time?.let { put("time", it) }
+            put("bot", r.isBot); put("team", r.team)
         } }))
         teamScores?.let { ts -> put("teams", JsonArray(ts.map { (t, v) -> JsonArray(listOf(JsonPrimitive(t), JsonPrimitive(v))) })) }
         champ?.let { c -> put("champ", buildJsonObject {

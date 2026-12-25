@@ -22,7 +22,10 @@ class BalanceTest {
         return ids.indices.map { k -> val id = ids[(k + m) % ids.size]; PlayerSlot("b$k", id, Design.DEFAULT.with("chassis", id), isBot = true, skill = 0.8, aggr = 0.8) }
     }
 
-    private fun play(g: Game, maxSeconds: Double) { var i = 0; while (g.phase != Phase.MATCH_END && i < maxSeconds * 60) { g.step(); g.drainEvents(); i++ } }
+    private fun play(g: Game, maxSeconds: Double) {
+        var i = 0
+        while (g.phase != Phase.MATCH_END && i < maxSeconds * 60) { g.step(); g.drainEvents(); i++ }
+    }
 
     @Test fun cyclesWinAboutEqually() {
         val n = matches ?: return

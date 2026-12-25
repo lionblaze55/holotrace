@@ -123,7 +123,11 @@ class Engine(private val platform: Platform, private val audio: Sound, private v
     }
 
     private fun beginCommon(race: Boolean, map: String) {
-        paused = false; acc = 0.0; centre = null; feed.clear(); flash = null
+        paused = false
+        acc = 0.0
+        centre = null
+        feed.clear()
+        flash = null
         renderer?.exitShowroom()
         // two pieces for each kind of match: which one a map gets is fixed by its name
         audio.synth.music((if (race) "race" else "arena") + if (Math.floorMod(map.hashCode(), 2) == 1) "2" else "")
@@ -166,7 +170,10 @@ class Engine(private val platform: Platform, private val audio: Sound, private v
     private var h = 1
     private var last = 0L
     private val gov = ResolutionGovernor()
-    private var fpsN = 0; private var fpsT = 0.0; private var fpsWorst = 0.0; private var fpsText: String? = null
+    private var fpsN = 0
+    private var fpsT = 0.0
+    private var fpsWorst = 0.0
+    private var fpsText: String? = null
 
     /** Starts drawing through [gl], a new GL context: anything on the GPU before is gone, so it all gets built again. */
     fun start(gl: Gl) {
@@ -299,34 +306,21 @@ class Engine(private val platform: Platform, private val audio: Sound, private v
         val dm = (s as? Game)?.dm ?: (s as? ClientWorld)?.dm ?: false
         when (e) {
             is GameEvent.Countdown -> { centreMsg(e.n.toString()); sy.beep(false) }
-            GameEvent.Go -> { centreMsg("GO", seconds = 0.8); sy.go(); audio.synth.drop(); haptics.buzz(30) }
+            GameEvent.Go -> {
+                centreMsg("GO", seconds = 0.8)
+                sy.go()
+                audio.synth.drop()
+                haptics.buzz(30)
+            }
             is GameEvent.TimeLeft -> { centreMsg("${e.secondsLeft}s", "TIME LEFT", 1.4); sy.beep(false) }
             is GameEvent.Respawn -> if (e.id == lid) { centreMsg(""); sy.respawn() }
             is GameEvent.Round -> if (dm) centreMsg("DEATHMATCH", "Most shatters wins", 1.8)
                 else if (!s.race) centreMsg("ROUND ${e.r}", if ((local?.champ) != null) "Championship" else null, 1.4)
-            is GameEvent.Shatter -> {
-                val c = cyc(e.id); val nm = c?.name ?: "?"
-                when (e.by) {
-                    "wall" -> feedLine("$nm hit the edge", null, col(c))
-                    "gate" -> feedLine("$nm hit a wall", null, col(c))
-                    "rail" -> feedLine("$nm hit the rail", null, col(c))
-                    e.id -> feedLine("$nm hit their own wake", null, col(c))
-                    else -> feedLine("$nm shattered by", e.byName ?: "?", col(c))
-                }
-                sy.shatter(near(e.x, e.z))
-                if (e.id == lid) {
-                    flash = Triple(0xffffffff.toInt(), 0.7f, ms())
-                    centreMsg("SHATTERED", if (dm) "Respawning" else null, if (dm) 2.2 else 1.6); haptics.buzz(140); renderer?.shake(1.6f)
-                } else if (e.by == lid) {
-                    centreMsg(nm, "YOU SHATTERED", 1.2); haptics.buzz(40); sy.kill(); flash = Triple(col(c), 0.25f, ms())
-                } else if (near(e.x, e.z) > 0.7f) renderer?.shake(0.5f)
-            }
-            is GameEvent.RoundEnd -> {
-                when (e.winnerId) {
-                    null -> centreMsg("DRAW", seconds = 2.6)
-                    lid -> { centreMsg("ROUND WON", seconds = 2.6); sy.win() }
-                    else -> centreMsg(e.winnerName ?: "", "ROUND TO", 2.6)
-                }
+            is GameEvent.Shatter -> onShatter(e, cyc(e.id), near(e.x, e.z), dm)
+            is GameEvent.RoundEnd -> when (e.winnerId) {
+                null -> centreMsg("DRAW", seconds = 2.6)
+                lid -> { centreMsg("ROUND WON", seconds = 2.6); sy.win() }
+                else -> centreMsg(e.winnerName ?: "", "ROUND TO", 2.6)
             }
             is GameEvent.Jump -> if (e.id == lid) sy.jump()
             is GameEvent.Snap -> if (e.id == lid) sy.snap()
@@ -334,7 +328,11 @@ class Engine(private val platform: Platform, private val audio: Sound, private v
             is GameEvent.Launch -> if (e.id == lid) { sy.jump(); haptics.buzz(20) }
             is GameEvent.BoostPad -> if (e.id == lid) sy.pad()
             is GameEvent.PickupTaken -> if (e.by == lid) { sy.pickup(); haptics.buzz(15) }
-            is GameEvent.UseItem -> { val c = cyc(e.id); if (e.id == lid || (c != null && near(c.x, c.z) > 0.5f)) sy.use(e.type); if (e.id == lid) haptics.buzz(25) }
+            is GameEvent.UseItem -> {
+                val c = cyc(e.id)
+                if (e.id == lid || (c != null && near(c.x, c.z) > 0.5f)) sy.use(e.type)
+                if (e.id == lid) haptics.buzz(25)
+            }
             is GameEvent.Ram -> if (e.a == lid || e.b == lid) { sy.ram(e.power.toFloat()); haptics.buzz(35); renderer?.shake(0.6f * e.power.toFloat()) }
             is GameEvent.Scrape -> if (e.id == lid) { sy.scrape(); haptics.buzz(8) }
             // the touch: a thump in the hand scaled by how hard it hit (if Vibration is on in Settings)
@@ -353,6 +351,30 @@ class Engine(private val platform: Platform, private val audio: Sound, private v
             } else if (e.place == 1) feedLine("${cyc(e.id)?.name ?: "?"} wins the race", null, col(cyc(e.id)))
             else -> {}
         }
+    }
+
+    /** [c] shattered, [near] being how close it was (0 far away, 1 right here). */
+    private fun onShatter(e: GameEvent.Shatter, c: Cycle?, near: Float, dm: Boolean) {
+        val name = c?.name ?: "?"
+        when (e.by) {
+            "wall" -> feedLine("$name hit the edge", null, col(c))
+            "gate" -> feedLine("$name hit a wall", null, col(c))
+            "rail" -> feedLine("$name hit the rail", null, col(c))
+            e.id -> feedLine("$name hit their own wake", null, col(c))
+            else -> feedLine("$name shattered by", e.byName ?: "?", col(c))
+        }
+        audio.synth.sfx.shatter(near)
+        if (e.id == localId) {
+            flash = Triple(0xffffffff.toInt(), 0.7f, ms())
+            centreMsg("SHATTERED", if (dm) "Respawning" else null, if (dm) 2.2 else 1.6)
+            haptics.buzz(140)
+            renderer?.shake(1.6f)
+        } else if (e.by == localId) {
+            flash = Triple(col(c), 0.25f, ms())
+            centreMsg(name, "YOU SHATTERED", 1.2)
+            haptics.buzz(40)
+            audio.synth.sfx.kill()
+        } else if (near > 0.7f) renderer?.shake(0.5f)
     }
 
     // ------------------------------------------------------------------ HUD
@@ -451,8 +473,12 @@ class Engine(private val platform: Platform, private val audio: Sound, private v
             MapBase(key, outline, a.mapShapes(k), 0.0, 0.0, k)
         } else {
             val t = tr!!
-            var minx = 1e9; var maxx = -1e9; var minz = 1e9; var maxz = -1e9
-            for (q in t.s) { minx = min(minx, q.x); maxx = max(maxx, q.x); minz = min(minz, q.z); maxz = max(maxz, q.z) }
+            var minx = 1e9; var maxx = -1e9
+            var minz = 1e9; var maxz = -1e9
+            for (q in t.s) {
+                minx = min(minx, q.x); maxx = max(maxx, q.x)
+                minz = min(minz, q.z); maxz = max(maxz, q.z)
+            }
             val ox = (minx + maxx) / 2; val oz = (minz + maxz) / 2; val k = 0.78 / max(maxx - minx, maxz - minz)
             MapBase(key, FloatArray(t.n * 2) { i -> val q = t.s[i / 2]; ((if (i % 2 == 0) q.x - ox else q.z - oz) * k + 0.5).toFloat() }, FloatArray(0), ox, oz, k)
         }

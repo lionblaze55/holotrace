@@ -81,3 +81,7 @@ python -m http.server -d _site
 
 To refresh the screenshots, render them with the desktop preview (`desktop/out/`) or the menu shots
 (`shots/out/`) and save them into `site/assets/shots/` as WebP.
+
+Don't commit films. Every version of a file stays in the repository's history for good, and three films
+already make up most of its size. Put a new one on YouTube or attach it to a GitHub release, and link to
+it from `site/pages/index.html`.

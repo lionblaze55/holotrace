@@ -120,8 +120,15 @@ fun ringGeo(rings: List<List<FloatArray>>, seg: Int, flip: Boolean): Geo {
     val pos = ArrayList<Float>(); val idx = ArrayList<Int>(); val n = rings.size
     for (r in rings) for (p in r) { pos += p[0]; pos += p[1]; pos += p[2] }
     for (i in 0 until n - 1) for (j in 0 until seg) {
-        val a = i * seg + j; val b = (i + 1) * seg + j; val c = i * seg + (j + 1) % seg; val d = (i + 1) * seg + (j + 1) % seg
-        if (flip) { idx += a; idx += c; idx += b; idx += b; idx += c; idx += d } else { idx += a; idx += b; idx += c; idx += b; idx += d; idx += c }
+        val a = i * seg + j; val b = (i + 1) * seg + j
+        val c = i * seg + (j + 1) % seg; val d = (i + 1) * seg + (j + 1) % seg
+        if (flip) {
+            idx += a; idx += c; idx += b
+            idx += b; idx += c; idx += d
+        } else {
+            idx += a; idx += b; idx += c
+            idx += b; idx += d; idx += c
+        }
     }
     for ((ri, first) in listOf(0 to true, (n - 1) to false)) {
         val r = rings[ri]; val ci = pos.size / 3
@@ -130,7 +137,11 @@ fun ringGeo(rings: List<List<FloatArray>>, seg: Int, flip: Boolean): Geo {
         pos += cx; pos += cy; pos += cz
         for (j in 0 until seg) {
             val a = ri * seg + j; val b = ri * seg + (j + 1) % seg
-            if (first != flip) { idx += ci; idx += b; idx += a } else { idx += ci; idx += a; idx += b }
+            if (first != flip) {
+                idx += ci; idx += b; idx += a
+            } else {
+                idx += ci; idx += a; idx += b
+            }
         }
     }
     return Geo.smooth(pos.toFloatArray(), idx.toIntArray())
@@ -148,7 +159,8 @@ fun tube(pts: List<FloatArray>, seg: Int = 10, sub: Int = 3, e: Float = 2f, cap:
     for (i in 0 until n) {
         val a = st[max(0, i - 1)]; val b = st[minOf(n - 1, i + 1)]
         var tx = b[0] - a[0]; var ty = b[1] - a[1]; var tz = b[2] - a[2]
-        val l = sqrt(tx * tx + ty * ty + tz * tz).let { if (it == 0f) 1f else it }; tx /= l; ty /= l; tz /= l
+        val l = sqrt(tx * tx + ty * ty + tz * tz).let { if (it == 0f) 1f else it }
+        tx /= l; ty /= l; tz /= l
         fr += Frame(st[i][0], st[i][1], st[i][2], tx, ty, tz, max(0.002f, st[i][3]), max(0.002f, st[i][4]))
     }
     if (cap) {
@@ -162,7 +174,8 @@ fun tube(pts: List<FloatArray>, seg: Int = 10, sub: Int = 3, e: Float = 2f, cap:
         // a1 is "across" the tube (towards +z where possible), a2 completes the frame
         var ax = 0f - f.tx * f.tz; var ay = 0f - f.ty * f.tz; var az = 1f - f.tz * f.tz
         if (ax * ax + ay * ay + az * az < 0.04f) { ax = 0f - f.tx * f.ty; ay = 1f - f.ty * f.ty; az = 0f - f.tz * f.ty }
-        val al = sqrt(ax * ax + ay * ay + az * az); ax /= al; ay /= al; az /= al
+        val al = sqrt(ax * ax + ay * ay + az * az)
+        ax /= al; ay /= al; az /= al
         val bx = f.ty * az - f.tz * ay; val by = f.tz * ax - f.tx * az; val bz = f.tx * ay - f.ty * ax
         List(seg) { j ->
             val ang = j.toFloat() / seg * PI.toFloat() * 2
@@ -193,7 +206,10 @@ fun FloatArray.at(i: Int, d: Float): Float = if (i < size) this[i] else d
 
 /** The six corners of a faceted hull section [x, yTop, yShoulder, yBottom, halfWidth, topWidthFrac, bottomWidthFrac]. */
 private fun facetRing(s: FloatArray): List<FloatArray> {
-    val x = s[0]; val yt = s[1]; val ys = s[2]; val yb = s[3]; val w = s[4]; val ct = s.at(5, 0.5f); val cb = s.at(6, 0.5f)
+    val x = s[0]
+    val yt = s[1]; val ys = s[2]; val yb = s[3]
+    val w = s[4]
+    val ct = s.at(5, 0.5f); val cb = s.at(6, 0.5f)
     return listOf(f(x, yt, w * ct), f(x, ys, w), f(x, yb, w * cb), f(x, yb, -w * cb), f(x, ys, -w), f(x, yt, -w * ct))
 }
 
@@ -211,10 +227,13 @@ fun facet(st: List<FloatArray>, map: Map<String, String> = HULL, z: Float = 0f):
     val bands = LinkedHashMap<String, ArrayList<Float>>()
     fun tri(kk: String, a: FloatArray, b: FloatArray, c: FloatArray) {
         val l = bands.getOrPut(map.getValue(kk)) { ArrayList() }
-        l += a[0]; l += a[1]; l += a[2] + z; l += b[0]; l += b[1]; l += b[2] + z; l += c[0]; l += c[1]; l += c[2] + z
+        l += a[0]; l += a[1]; l += a[2] + z
+        l += b[0]; l += b[1]; l += b[2] + z
+        l += c[0]; l += c[1]; l += c[2] + z
     }
     for (i in 0 until rings.size - 1) for (j in 0 until 6) {
-        val a = rings[i][j]; val b = rings[i + 1][j]; val c = rings[i][(j + 1) % 6]; val d = rings[i + 1][(j + 1) % 6]
+        val a = rings[i][j]; val b = rings[i + 1][j]
+        val c = rings[i][(j + 1) % 6]; val d = rings[i + 1][(j + 1) % 6]
         tri(names[j], a, c, b); tri(names[j], b, c, d)
     }
     for ((r, first) in listOf(rings[0] to true, rings[rings.size - 1] to false)) {

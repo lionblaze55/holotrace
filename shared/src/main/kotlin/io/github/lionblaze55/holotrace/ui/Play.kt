@@ -63,12 +63,18 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.lionblaze55.holotrace.core.data.Paints
+import io.github.lionblaze55.holotrace.core.data.Story
+import io.github.lionblaze55.holotrace.core.match.Championship
+import io.github.lionblaze55.holotrace.core.match.Results
 import io.github.lionblaze55.holotrace.core.match.Teams
+import io.github.lionblaze55.holotrace.game.Center
 import io.github.lionblaze55.holotrace.game.Engine
+import io.github.lionblaze55.holotrace.game.FeedLine
 import io.github.lionblaze55.holotrace.game.HudFrame
 import io.github.lionblaze55.holotrace.game.MiniMap
 import io.github.lionblaze55.holotrace.platform.clockMs
 import io.github.lionblaze55.holotrace.session.Kind
+import io.github.lionblaze55.holotrace.session.Session
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -98,67 +104,98 @@ private fun Flash(c: Int, k: Float, t0: Long) {
 
 private val glow = Shadow(Color(0xB3FF7A1A), Offset(0f, 0f), 14f)
 
-@OptIn(ExperimentalLayoutApi::class)
+/** Everything drawn over the match. [keyboard] is true when there are no on-screen buttons. */
 @Composable
 private fun Hud(h: HudFrame, keyboard: Boolean) {
     Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 14.dp, vertical = 10.dp)) {
-        // top left: what's going on, the scores, the status line
-        Column(Modifier.align(Alignment.TopStart).widthIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(
-                h.title.uppercase(), style = Holo.heading.copy(fontSize = 22.sp, fontWeight = FontWeight.Black, shadow = glow),
-                modifier = Modifier.drawBehind { drawRect(Holo.cyan, size = Size(3.dp.toPx(), size.height)) }.padding(start = 10.dp),
-            )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                for (c in h.chips) Row(Modifier.graphicsLayer { alpha = if (c.alive) 1f else 0.5f }
-                    .background(Color(0xB3030914)).drawBehind { if (c.me) drawRect(Holo.cyan, style = Stroke(1.dp.toPx())) }
-                    .padding(horizontal = 10.dp, vertical = 3.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Dot(Color(c.color)); Text("${c.name} ${c.value}".trim(), style = Holo.body.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold))
-                }
-            }
-            Text(h.status, style = Holo.body.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (h.warn) Holo.bad else Holo.dim))
-        }
-        // top right: minimap and kill feed
+        Scores(h, Modifier.align(Alignment.TopStart))
         Column(Modifier.align(Alignment.TopEnd), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             h.map?.let { MiniMapView(it) }
-            for (f in h.feed) Text(buildAnnotatedString { append(f.text); f.bold?.let { withStyle(SpanStyle(fontWeight = FontWeight.Black)) { append(" $it") } } },
-                style = Holo.body.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold), modifier = Modifier.background(Color(0xB3030914))
-                    .drawBehind { drawRect(Color(f.color), size = Size(2.dp.toPx(), size.height)) }.padding(horizontal = 10.dp, vertical = 3.dp))
+            for (line in h.feed) FeedLineView(line)
             h.fps?.let { Text(it, style = Holo.hint.copy(fontSize = 11.sp)) }
         }
-        // centre message
-        h.center?.let { c ->
-            val pop = remember(c.id) { Animatable(1.4f) }
-            LaunchedEffect(c.id) { pop.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 500f)) }
-            Column(Modifier.align(Alignment.Center).offset(y = (-60).dp).scale(pop.value), horizontalAlignment = Alignment.CenterHorizontally) {
-                c.small?.let { Text(it.uppercase(), style = Holo.label.copy(fontSize = 16.sp, letterSpacing = 6.sp)) }
-                if (c.big.isNotEmpty()) Text(
-                    c.big.uppercase(),
-                    style = Holo.heading.copy(
-                        fontSize = 64.sp, fontWeight = FontWeight.Black, letterSpacing = 6.sp,
-                        shadow = Shadow(Color(0xE6FF7A1A), Offset.Zero, 34f),
-                    ),
-                    textAlign = TextAlign.Center,
-                )
+        h.center?.let { CentreMessage(it, Modifier.align(Alignment.Center)) }
+        // on-screen buttons show the held item themselves
+        if (keyboard) h.item?.let { HeldItem(it, Color(h.itemColor), Modifier.align(Alignment.BottomEnd)) }
+        SpeedAndBoost(h, Modifier.align(Alignment.BottomCenter))
+    }
+    NameTags(h)
+}
+
+/** Top left: what's going on, the scores and the status line. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Scores(h: HudFrame, modifier: Modifier) {
+    Column(modifier.widthIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            h.title.uppercase(), style = Holo.heading.copy(fontSize = 22.sp, fontWeight = FontWeight.Black, shadow = glow),
+            modifier = Modifier.drawBehind { drawRect(Holo.cyan, size = Size(3.dp.toPx(), size.height)) }.padding(start = 10.dp),
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            for (c in h.chips) Row(Modifier.graphicsLayer { alpha = if (c.alive) 1f else 0.5f }
+                .background(Color(0xB3030914)).drawBehind { if (c.me) drawRect(Holo.cyan, style = Stroke(1.dp.toPx())) }
+                .padding(horizontal = 10.dp, vertical = 3.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Dot(Color(c.color)); Text("${c.name} ${c.value}".trim(), style = Holo.body.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold))
             }
         }
-        // bottom right, when there are no on-screen buttons to show it: the held item
-        if (keyboard) h.item?.let { Text(it.uppercase(), style = Holo.heading.copy(fontSize = 18.sp, fontWeight = FontWeight.Black, color = Color(h.itemColor)),
-            modifier = Modifier.align(Alignment.BottomEnd).background(Color(0xB3030914))
-                .drawBehind { drawRect(Color(h.itemColor), size = Size(3.dp.toPx(), size.height)) }
-                .padding(horizontal = 14.dp, vertical = 6.dp)) }
-        // bottom centre: speed and boost charge
-        Column(Modifier.align(Alignment.BottomCenter), horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("${h.speed}", style = Holo.heading.copy(fontSize = 34.sp, fontWeight = FontWeight.Black, shadow = glow))
-                Text("KM/H", style = Holo.hint.copy(fontSize = 11.sp, letterSpacing = 2.sp), modifier = Modifier.padding(bottom = 6.dp))
-                Box(Modifier.padding(bottom = 10.dp).width(180.dp).height(8.dp).background(Color(0x22FFFFFF))) {
-                    Box(Modifier.fillMaxWidth(h.charge).height(8.dp).background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Holo.cyan, Holo.orange))))
-                }
-            }
+        Text(h.status, style = Holo.body.copy(fontSize = 13.sp, fontWeight = FontWeight.Bold, color = if (h.warn) Holo.bad else Holo.dim))
+    }
+}
+
+/** A line of the kill feed. */
+@Composable
+private fun FeedLineView(f: FeedLine) = Text(
+    buildAnnotatedString {
+        append(f.text)
+        f.bold?.let { withStyle(SpanStyle(fontWeight = FontWeight.Black)) { append(" $it") } }
+    },
+    style = Holo.body.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold),
+    modifier = Modifier.background(Color(0xB3030914))
+        .drawBehind { drawRect(Color(f.color), size = Size(2.dp.toPx(), size.height)) }.padding(horizontal = 10.dp, vertical = 3.dp),
+)
+
+/** The big message in the middle, which pops in. */
+@Composable
+private fun CentreMessage(c: Center, modifier: Modifier) {
+    val pop = remember(c.id) { Animatable(1.4f) }
+    LaunchedEffect(c.id) { pop.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 500f)) }
+    Column(modifier.offset(y = (-60).dp).scale(pop.value), horizontalAlignment = Alignment.CenterHorizontally) {
+        c.small?.let { Text(it.uppercase(), style = Holo.label.copy(fontSize = 16.sp, letterSpacing = 6.sp)) }
+        if (c.big.isNotEmpty()) Text(
+            c.big.uppercase(),
+            style = Holo.heading.copy(
+                fontSize = 64.sp, fontWeight = FontWeight.Black, letterSpacing = 6.sp,
+                shadow = Shadow(Color(0xE6FF7A1A), Offset.Zero, 34f),
+            ),
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun HeldItem(name: String, colour: Color, modifier: Modifier) = Text(
+    name.uppercase(),
+    style = Holo.heading.copy(fontSize = 18.sp, fontWeight = FontWeight.Black, color = colour),
+    modifier = modifier.background(Color(0xB3030914))
+        .drawBehind { drawRect(colour, size = Size(3.dp.toPx(), size.height)) }.padding(horizontal = 14.dp, vertical = 6.dp),
+)
+
+/** Bottom centre: speed and boost charge. */
+@Composable
+private fun SpeedAndBoost(h: HudFrame, modifier: Modifier) {
+    Row(modifier, verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("${h.speed}", style = Holo.heading.copy(fontSize = 34.sp, fontWeight = FontWeight.Black, shadow = glow))
+        Text("KM/H", style = Holo.hint.copy(fontSize = 11.sp, letterSpacing = 2.sp), modifier = Modifier.padding(bottom = 6.dp))
+        Box(Modifier.padding(bottom = 10.dp).width(180.dp).height(8.dp).background(Color(0x22FFFFFF))) {
+            Box(Modifier.fillMaxWidth(h.charge).height(8.dp).background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Holo.cyan, Holo.orange))))
         }
     }
-    // name tags over other riders
+}
+
+/** Names over the other riders. */
+@Composable
+private fun NameTags(h: HudFrame) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val d = LocalDensity.current
         val kx = with(d) { maxWidth.toPx() } / h.bufW; val ky = with(d) { maxHeight.toPx() } / h.bufH
@@ -186,7 +223,8 @@ private fun MiniMapView(m: MiniMap) {
         else {
             drawPath(outline, Color(0xB3081830)); drawPath(outline, if (m.shrinking) Color(0xFFFF5A6A) else Color(0xCCFFB35C), style = Stroke(3f))
             for (i in 0 until m.shapes.size / 5) {
-                val k = m.shapes[i * 5].toInt(); val c = p(m.shapes[i * 5 + 1], m.shapes[i * 5 + 2]); val sw = m.shapes[i * 5 + 3] * w; val sh = m.shapes[i * 5 + 4] * w
+                val k = m.shapes[i * 5].toInt(); val c = p(m.shapes[i * 5 + 1], m.shapes[i * 5 + 2])
+                val sw = m.shapes[i * 5 + 3] * w; val sh = m.shapes[i * 5 + 4] * w
                 val col = when (k) { 2 -> Color(0x47FF7A1A); 3, 1 -> Color(0x3331D8FF); else -> Color(0x80FFBE8C) }
                 when (k) {
                     1, 5 -> drawCircle(col, sw / 2, c)
@@ -253,87 +291,118 @@ private fun ResultsPanel(app: AppModel) {
     val s = app.session ?: return
     val r = s.results ?: return
     val mine = r.rows.firstOrNull { it.id == s.myId }
-    val camp = s.campaign
+    LaunchedEffect(r) {
+        val won = if (r.teamScores != null) r.winningTeam == mine?.team else mine?.place == 1
+        if (won || s.reward?.eventCleared == true) app.audio.synth.sfx.win() else app.audio.synth.sfx.lose()
+    }
+    val centred = Modifier.fillMaxWidth()
+    Box(Modifier.fillMaxSize().background(Color(0x9901050C)).windowInsetsPadding(WindowInsets.safeDrawing), contentAlignment = Alignment.Center) {
+        Panel(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(16.dp).verticalScroll(rememberScrollState()).focusArea(dialog = true, grab = false)) {
+            Text(resultsTitle(s, r), style = Holo.heading.copy(fontSize = 40.sp, fontWeight = FontWeight.Black), modifier = centred, textAlign = TextAlign.Center)
+            s.campaign?.let { (e, mode, _) -> Text(goalText(mode, e), style = Holo.hint, modifier = centred, textAlign = TextAlign.Center) }
+            r.teamScores?.let { TeamScores(it.toMap()) }
+            Standings(r, s.myId)
+            r.champ?.let { ChampionshipStandings(it, s.myId) }
+            s.reward?.let { reward ->
+                reward.message?.let {
+                    Text(it, style = Holo.body.copy(color = Holo.good, fontWeight = FontWeight.ExtraBold), modifier = centred, textAlign = TextAlign.Center)
+                }
+                // the story moves on the first time an event is cleared
+                val event = s.campaign?.first
+                if (event != null && reward.firstClear) Story.AFTER[event.id]?.let { Dialogue(it, app.save.name) }
+            }
+            ResultsButtons(app, s)
+        }
+    }
+}
+
+private fun resultsTitle(s: Session, r: Results): String {
+    val mine = r.rows.firstOrNull { it.id == s.myId }
     val champ = r.champ
-    val title = when {
-        camp != null -> if (s.reward?.eventCleared == true) "EVENT CLEARED" else "EVENT FAILED"
-        champ != null && champ.index >= champ.events.size - 1 -> if (champ.points.maxByOrNull { it.value.pts }?.key == s.myId) "CHAMPION" else "CHAMPIONSHIP OVER"
+    return when {
+        s.campaign != null -> if (s.reward?.eventCleared == true) "EVENT CLEARED" else "EVENT FAILED"
+        champ != null && champ.done -> if (champ.points.maxByOrNull { it.value.pts }?.key == s.myId) "CHAMPION" else "CHAMPIONSHIP OVER"
         r.teamScores != null -> when (r.winningTeam) { 0 -> "DRAW"; mine?.team -> "VICTORY"; else -> "DEFEAT" }
         mine?.place == 1 -> "VICTORY"
         else -> "RESULTS"
     }
-    LaunchedEffect(r) {
-        if (s.reward?.eventCleared == true || (if (r.teamScores != null) r.winningTeam == mine?.team else mine?.place == 1)) app.audio.synth.sfx.win()
-            else app.audio.synth.sfx.lose()
+}
+
+@Composable
+private fun TeamScores(byTeam: Map<Int, Int>) {
+    Text(buildAnnotatedString {
+        withStyle(SpanStyle(color = rgb(Teams.rgb(1)))) { append("RED ${byTeam[1] ?: 0}") }
+        append("  ·  ")
+        withStyle(SpanStyle(color = rgb(Teams.rgb(2)))) { append("BLUE ${byTeam[2] ?: 0}") }
+    }, style = Holo.heading.copy(fontSize = 22.sp), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+}
+
+/** The table of riders, best first. */
+@Composable
+private fun Standings(r: Results, myId: String) {
+    val (score, other) = when { r.dm -> "Shatters" to "Deaths"; !r.race -> "Rounds" to "Shatters"; else -> "Time" to "Shatters" }
+    TableRow("#", "Rider", score, other, Holo.dim, Color.Transparent)
+    for (x in r.rows) {
+        val time = x.time
+        val main = when {
+            r.dm -> "${x.kills}"
+            !r.race -> "${x.wins}"
+            time != null -> Engine.fmt(time) + "." + ((time % 1) * 10).toInt()
+            else -> "DNF"
+        }
+        RiderRow(x.place, x.name, main, if (r.dm) "${x.deaths}" else "${x.kills}", x.trail, me = x.id == myId)
     }
-    Box(Modifier.fillMaxSize().background(Color(0x9901050C)).windowInsetsPadding(WindowInsets.safeDrawing), contentAlignment = Alignment.Center) {
-        Panel(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(16.dp).verticalScroll(rememberScrollState()).focusArea(dialog = true, grab = false)) {
-            Text(title, style = Holo.heading.copy(fontSize = 40.sp, fontWeight = FontWeight.Black), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
-            camp?.let { (e, mode, _) -> Text(goalText(mode, e), style = Holo.hint, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }
-            r.teamScores?.let { ts ->
-                val byTeam = ts.toMap()
-                Text(buildAnnotatedString {
-                    withStyle(SpanStyle(color = rgb(Teams.rgb(1)))) { append("RED ${byTeam[1] ?: 0}") }
-                    append("  ·  ")
-                    withStyle(SpanStyle(color = rgb(Teams.rgb(2)))) { append("BLUE ${byTeam[2] ?: 0}") }
-                }, style = Holo.heading.copy(fontSize = 22.sp), modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+}
+
+@Composable
+private fun ChampionshipStandings(champ: Championship, myId: String) {
+    Text("CHAMPIONSHIP · AFTER EVENT ${champ.index + 1} OF ${champ.events.size}", style = Holo.label, modifier = Modifier.padding(top = 8.dp))
+    champ.points.entries.sortedByDescending { it.value.pts }.forEachIndexed { i, (id, e) ->
+        RiderRow(i + 1, e.name, "${e.pts} pts", "", e.trail, me = id == myId)
+    }
+}
+
+@Composable
+private fun RiderRow(place: Int, name: String, main: String, other: String, trail: String, me: Boolean) =
+    TableRow("$place", name, main, other, Holo.text, if (me) Color(0x3331D8FF) else Holo.panel2, dot = rgb(Paints.rgb(trail)))
+
+@Composable
+private fun TableRow(place: String, name: String, main: String, other: String, colour: Color, background: Color, dot: Color? = null) {
+    val style = Holo.body.copy(fontWeight = FontWeight.Bold, color = colour)
+    Row(Modifier.fillMaxWidth().background(background).padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(place, style = style, modifier = Modifier.width(40.dp))
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (dot != null) Dot(dot)
+            Text(name, style = style)
+        }
+        Text(main, style = style, modifier = Modifier.width(80.dp))
+        Text(other, style = style, modifier = Modifier.width(70.dp))
+    }
+}
+
+/** What to do next, which depends on how the match was started. */
+@Composable
+private fun ResultsButtons(app: AppModel, s: Session) {
+    val camp = s.campaign
+    val champ = s.results?.champ
+    val offline = s.kind == Kind.OFFLINE
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+        when {
+            offline && camp != null -> {
+                HoloButton("Campaign") { app.campaignMode = camp.second; app.endSession(); app.go(Screen.CAMPAIGN) }
+                HoloButton(if (s.reward?.eventCleared == true) "Ride again" else "Retry", primary = true) { s.again(); app.startPlay() }
             }
-            val (h1, h2) = when { r.dm -> "Shatters" to "Deaths"; !r.race -> "Rounds" to "Shatters"; else -> "Time" to "Shatters" }
-            @Composable fun RowOf(a: String, b: String, c: String, d: String, me: Boolean, col: Color?, hdr: Boolean = false) =
-                Row(Modifier.fillMaxWidth()
-                    .background(if (hdr) Color.Transparent else if (me) Color(0x3331D8FF) else Holo.panel2)
-                    .padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(a, style = Holo.body.copy(fontWeight = FontWeight.Bold, color = if (hdr) Holo.dim else Holo.text), modifier = Modifier.width(40.dp))
-                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (col != null) Dot(col)
-                        Text(b, style = Holo.body.copy(fontWeight = FontWeight.Bold, color = if (hdr) Holo.dim else Holo.text))
-                    }
-                    Text(c, style = Holo.body.copy(fontWeight = FontWeight.Bold, color = if (hdr) Holo.dim else Holo.text), modifier = Modifier.width(80.dp))
-                    Text(d, style = Holo.body.copy(fontWeight = FontWeight.Bold, color = if (hdr) Holo.dim else Holo.text), modifier = Modifier.width(70.dp))
-                }
-            RowOf("#", "Rider", h1, h2, false, null, hdr = true)
-            for (x in r.rows) RowOf(
-                x.place.toString(), x.name,
-                when {
-                    r.dm -> "${x.kills}"
-                    !r.race -> "${x.wins}"
-                    x.time != null -> Engine.fmt(x.time!!) + "." + ((x.time!! % 1) * 10).toInt(); else -> "DNF"
-                },
-                if (r.dm) "${x.deaths}" else "${x.kills}", x.id == s.myId, rgb(Paints.rgb(x.trail)),
-            )
-            if (champ != null) {
-                Text("CHAMPIONSHIP · AFTER EVENT ${champ.index + 1} OF ${champ.events.size}", style = Holo.label, modifier = Modifier.padding(top = 8.dp))
-                champ.points.entries.sortedByDescending { it.value.pts }.forEachIndexed {
-                    i, (id, e) -> RowOf("${i + 1}", e.name, "${e.pts} pts", "", id == s.myId, rgb(Paints.rgb(e.trail)))
-                }
+            s.kind == Kind.CLIENT -> {
+                HoloButton("Leave room") { app.endSession(); app.go(Screen.MULTI) }
+                Text("Waiting for the host…", style = Holo.hint)
             }
-            s.reward?.let { rw ->
-                rw.message?.let {
-                    Text(
-                        it, style = Holo.body.copy(color = Holo.good, fontWeight = FontWeight.ExtraBold), modifier = Modifier.fillMaxWidth(),
-                        textAlign = TextAlign.Center,
-                    )
-                }
-                // the story moves on the first time an event is cleared
-                if (camp != null && rw.firstClear) io.github.lionblaze55.holotrace.core.data.Story.AFTER[camp.first.id]?.let { Dialogue(it, app.save.name) }
+            champ != null && !champ.done -> {
+                HoloButton("End championship") { s.endChampionship(); app.go(Screen.LOBBY) }
+                HoloButton("Next event", primary = true) { s.nextEvent(); app.startPlay() }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
-                when {
-                    s.kind == Kind.OFFLINE && camp != null -> {
-                        HoloButton("Campaign") { app.campaignMode = camp.second; app.endSession(); app.go(Screen.CAMPAIGN) }
-                        HoloButton(if (s.reward?.eventCleared == true) "Ride again" else "Retry", primary = true) { s.again(); app.startPlay() }
-                    }
-                    s.kind != Kind.CLIENT -> if (champ != null && champ.index < champ.events.size - 1) {
-                        HoloButton("End championship") { s.endChampionship(); app.go(Screen.LOBBY) }
-                        HoloButton("Next event", primary = true) { s.nextEvent(); app.startPlay() }
-                    } else {
-                        HoloButton(if (s.kind == Kind.OFFLINE) "Menu" else "Leave") {
-                            val k = s.kind; app.endSession(); app.go(if (k == Kind.OFFLINE) Screen.MAIN else Screen.MULTI)
-                        }
-                        HoloButton(if (s.kind == Kind.OFFLINE) "Play again" else "Back to lobby", primary = true) { s.backToLobby(); app.go(Screen.LOBBY) }
-                    }
-                    else -> { HoloButton("Leave room") { app.endSession(); app.go(Screen.MULTI) }; Text("Waiting for the host…", style = Holo.hint) }
-                }
+            else -> {
+                HoloButton(if (offline) "Menu" else "Leave") { app.endSession(); app.go(if (offline) Screen.MAIN else Screen.MULTI) }
+                HoloButton(if (offline) "Play again" else "Back to lobby", primary = true) { s.backToLobby(); app.go(Screen.LOBBY) }
             }
         }
     }

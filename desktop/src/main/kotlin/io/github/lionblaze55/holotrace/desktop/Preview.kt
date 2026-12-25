@@ -147,14 +147,20 @@ private fun glance(r: Renderer, deg: Double, frac: Double, w: Int, h: Int) {
     r.setVenue(g)
     var i = 0
     while (g.phase != io.github.lionblaze55.holotrace.core.sim.Phase.PLAY && i++ < 600) { g.step(); g.drainEvents() }
-    g.cycle("o")!!.let { it.x = 0.0; it.z = 150.0; it.lpx = it.x; it.lpz = it.z }
+    g.cycle("o")!!.let {
+        it.x = 0.0; it.z = 150.0
+        it.lpx = it.x; it.lpz = it.z
+    }
     // a wall of light along z = 0, and the rider coming at it from the -z side
     val wl = g.cycle("w")!!
-    wl.x = 70.0; wl.z = 0.0; wl.h = 0.0; wl.lpx = -60.0; wl.lpz = 0.0; wl.lpy = 0.0
+    wl.x = 70.0; wl.z = 0.0; wl.h = 0.0
+    wl.lpx = -60.0; wl.lpz = 0.0; wl.lpy = 0.0
     var x = -60.0; while (x < 68) { x += 1.6; g.pushSeg(wl, x, 0.0, 0.0) }
     val c = g.cycle("r")!!; val a = Math.toRadians(deg)
     c.v = c.stats.vmax * frac; c.h = a; c.invulnT = 0.0
-    c.x = -30.0; c.z = -kotlin.math.sin(a) * 30.0; c.px = c.x; c.pz = c.z; c.lpx = c.x; c.lpz = c.z
+    c.x = -30.0; c.z = -kotlin.math.sin(a) * 30.0
+    c.px = c.x; c.pz = c.z
+    c.lpx = c.x; c.lpz = c.z
     var hitAt = -1
     for (k in 0 until 240) {
         c.input.steer = 0.0
@@ -188,6 +194,10 @@ private fun road(r: Renderer, map: String, bi: Int?, back: Double, up: Double, w
     val t = g.track!!; val at = bi?.let { t.blocks[it].i } ?: 0; val n = t.n
     val e = t.s[((at - (back / t.step).toInt()) % n + n) % n]; val f = t.s[(at + 4) % n]
     r.fixedCamera = floatArrayOf(e.x.toFloat(), (e.y + up).toFloat(), e.z.toFloat(), f.x.toFloat(), f.y.toFloat(), f.z.toFloat())
-    for (i in 0 until 240) { g.step(); for (ev in g.drainEvents()) r.onEvent(ev, g); if (i % 6 == 0 || i > 236) { g.interpolate(1.0); r.frame(g, "b0", 1 / 60f, w, h) } }
+    for (i in 0 until 240) {
+        g.step()
+        for (ev in g.drainEvents()) r.onEvent(ev, g)
+        if (i % 6 == 0 || i > 236) { g.interpolate(1.0); r.frame(g, "b0", 1 / 60f, w, h) }
+    }
     r.fixedCamera = null
 }

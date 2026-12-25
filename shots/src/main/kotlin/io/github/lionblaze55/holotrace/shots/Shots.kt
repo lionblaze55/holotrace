@@ -29,19 +29,33 @@ import io.github.lionblaze55.holotrace.ui.MapVoteView
 import io.github.lionblaze55.holotrace.ui.VoteStage
 import org.jetbrains.skia.EncodedImageFormat
 import java.io.File
+import java.util.concurrent.ConcurrentLinkedQueue
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineDispatcher
 
 /** A phone in landscape: 800 × 360 dp at 2.5× (2000 × 900 pixels). Set SHOTS_W / SHOTS_H (in dp) for other screens. */
 private val W_DP = System.getenv("SHOTS_W")?.toInt() ?: 800
 private val H_DP = System.getenv("SHOTS_H")?.toInt() ?: 360
 private const val DENSITY = 2.5f
 
+/** Runs the screens' animations on the thread that draws them. Left to itself Compose uses another one, and the two can lock up. */
+private object OnThisThread : CoroutineDispatcher() {
+    private val waiting = ConcurrentLinkedQueue<Runnable>()
+    override fun dispatch(context: CoroutineContext, block: Runnable) { waiting += block }
+    fun runWaiting() { repeat(waiting.size) { waiting.poll()?.run() } }
+}
+
 /** Draws [content] after [ms] milliseconds of animation and saves it as shots/out/[name].png. */
 private fun shoot(name: String, ms: Long = 2500, content: @Composable () -> Unit) {
-    val scene = ImageComposeScene((W_DP * DENSITY).toInt(), (H_DP * DENSITY).toInt(), Density(DENSITY)) { HoloTheme { content() } }
+    val scene = ImageComposeScene((W_DP * DENSITY).toInt(), (H_DP * DENSITY).toInt(), Density(DENSITY), coroutineContext = OnThisThread) { HoloTheme { content() } }
     val name = if (W_DP != 800 || H_DP != 360) "$name-${W_DP}x$H_DP" else name
     // step the clock so springs and fades settle
     var t = 0L
-    while (t < ms * 1_000_000) { scene.render(t).close(); t += 16_000_000 }
+    while (t < ms * 1_000_000) {
+        OnThisThread.runWaiting()
+        scene.render(t).close()
+        t += 16_000_000
+    }
     val img = scene.render(t)
     val out = File("shots/out/$name.png").apply { parentFile.mkdirs() }
     out.writeBytes(img.encodeToData(EncodedImageFormat.PNG)!!.bytes)
@@ -70,7 +84,7 @@ fun main(args: Array<String>) {
     val arenas = listOf("narrows", "lens", "terrace", "causeway")
     // longest skyway names, to check they fit
     val tracks = listOf("switchback", "glasswater", "lattice", "trefoil")
-    if (on("menu")) shoot("menu") { MainMenuView("2.10.3", "◆ Rider", Holo.cyan, "Bastion") {} }
+    if (on("menu")) shoot("menu") { MainMenuView("1.2.3", "◆ Rider", Holo.cyan, "Bastion") {} }
     // the driving numbers for each cycle, as on the garage's Cycle tab
     if (on("cycles")) shoot("cycles") {
         androidx.compose.foundation.layout.Row(Modifier.fillMaxSize().background(Holo.bg).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

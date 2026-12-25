@@ -51,7 +51,13 @@ class StateCache(private val gl: Gl) {
     }
 
     /** Forgets what was set, after something outside this class changed GL state. */
-    fun reset() { blend = null; depthTest = null; depthWrite = null; cull = null; mirrored = null }
+    fun reset() {
+        blend = null
+        depthTest = null
+        depthWrite = null
+        cull = null
+        mirrored = null
+    }
 }
 
 /**

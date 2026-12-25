@@ -28,10 +28,20 @@ class WakeJumpTest {
         val g = Game(MatchConfig(Mode.ARENA, "basin", listOf("h", "p", "o").map { PlayerSlot(it, it, Design.DEFAULT) }, seed = 1, introSeconds = 0.0))
         while (g.phase != Phase.PLAY) { g.step(); g.drainEvents() }
         val me = g.cycle("p")!!; val wall = g.cycle("h")!!
-        for (c in g.cycles) if (c !== me) { c.x = 0.0; c.z = if (c === wall) 60.0 else -60.0; c.h = 0.0; c.v = 1.0; c.emitting = false }
-        me.x = -60.0; me.z = 0.0; me.px = me.x; me.pz = me.z; me.lpx = me.x; me.lpz = me.z; me.h = 0.0; me.v = me.stats.vmax * 0.8
+        for (c in g.cycles) if (c !== me) {
+            c.x = 0.0; c.z = if (c === wall) 60.0 else -60.0; c.h = 0.0; c.v = 1.0
+            c.emitting = false
+        }
+        me.x = -60.0; me.z = 0.0
+        me.px = me.x; me.pz = me.z
+        me.lpx = me.x; me.lpz = me.z
+        me.h = 0.0; me.v = me.stats.vmax * 0.8
         // the wake: straight across, with older pieces first so the part being jumped isn't its fading tail
-        for (i in 0 until 20) { val z = -16 + i * 1.6; val s = Seg(me.x + ahead, z, 0.0, me.x + ahead, z + 1.6, 0.0, "h", i, 1.6); wall.segs.addLast(s); g.grid.add(s) }
+        for (i in 0 until 20) {
+            val z = -16 + i * 1.6; val s = Seg(me.x + ahead, z, 0.0, me.x + ahead, z + 1.6, 0.0, "h", i, 1.6)
+            wall.segs.addLast(s)
+            g.grid.add(s)
+        }
         wall.segN = 30
         val w = ClientWorld(g.cfg, "p"); val sent = HashMap<String, Int>(); val inp = Input()
         var worst = 0.0; var bounced = false

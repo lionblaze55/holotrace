@@ -65,7 +65,10 @@ class Deck(
 
     /** True if (px, pz) is inside this deck's outline. */
     fun covers(px: Double, pz: Double): Boolean = when (kind) {
-        DeckKind.CIRCLE -> { val dx = px - x; val dz = pz - z; val d2 = dx * dx + dz * dz; d2 < r * r && d2 >= rIn * rIn }
+        DeckKind.CIRCLE -> {
+            val dx = px - x; val dz = pz - z; val d2 = dx * dx + dz * dz
+            d2 < r * r && d2 >= rIn * rIn
+        }
         DeckKind.DIAMOND -> Math.abs(px - x) / hx + Math.abs(pz - z) / hz < 1
         else -> Math.abs(px - x) < hx && Math.abs(pz - z) < hz
     }
@@ -422,7 +425,12 @@ object Arenas {
                 if (d.alongX) { d.x = top - d.dir * len; d.z *= k; d.hz *= k }
                 else { d.z = top - d.dir * len; d.x *= k; d.hx *= k }
             }
-            else -> { d.x *= k; d.z *= k; d.r *= k; d.rIn *= k; if (d.hx >= 4) d.hx *= k; if (d.hz >= 4) d.hz *= k }
+            else -> {
+                d.x *= k; d.z *= k; d.r *= k
+                d.rIn *= k
+                if (d.hx >= 4) d.hx *= k
+                if (d.hz >= 4) d.hz *= k
+            }
         }
     }
 

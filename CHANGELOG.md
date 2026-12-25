@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.10.4
+
+- Nothing new to play in this one. The code has been tidied so it's easier to look after, and matches, maps,
+  music and sounds come out exactly as they did in 2.10.3.
+- Everyone in a room still needs the same version, so update together.
+
 ## 2.10.3
 
 - **No more slow motion** when you shatter someone or crash. It only happened against bots, and it felt like

@@ -6,6 +6,7 @@
  */
 package io.github.lionblaze55.holotrace.core.sim
 
+import io.github.lionblaze55.holotrace.core.data.DeckKind
 import io.github.lionblaze55.holotrace.core.data.Arena
 import io.github.lionblaze55.holotrace.core.data.Obstacle
 import io.github.lionblaze55.holotrace.core.util.wrapAng
@@ -69,7 +70,8 @@ private class FirstHit(val x0: Double, val z0: Double, val x1: Double, val z1: D
  * the live piece behind every other cycle, which ends at ([endX], [endZ]).
  */
 private inline fun Game.offerWakes(c: Cycle, first: FirstHit, endX: (Cycle) -> Double, endZ: (Cycle) -> Double) {
-    val x0 = first.x0; val z0 = first.z0; val x1 = first.x1; val z1 = first.z1
+    val x0 = first.x0; val z0 = first.z0
+    val x1 = first.x1; val z1 = first.z1
     grid.query(min(x0, x1) - 0.1, min(z0, z1) - 0.1, max(x0, x1) + 0.1, max(z0, z1) + 0.1) { s ->
         val ownTail = s.owner == c.id && s.n >= c.segN - Physics.OWN_WAKE_FREE
         if (!ownTail && Physics.wakeBlocks(c.y, (s.ay + s.by) / 2, c.air)) {
@@ -124,13 +126,19 @@ internal fun Game.edgeHit(c: Cycle, a: Arena): Hit? {
     // once the deck is closing in, its edge is deadly: it's what ends a round. (Also, the edge
     // closing over a cycle leaves no way to glance.)
     if (shrink < 1.0 || !pointInPoly(c.px, c.pz, a.boundary, shrink)) return Hit("wall", 0.0, 0.0, c.x, c.z)
-    val b = a.boundary; var bd = 1e18; var hit: Hit? = null
+    val b = a.boundary
+    var bd = 1e18
+    var hit: Hit? = null
     for (i in b.indices) {
         val p = b[i]; val q = b[(i + 1) % b.size]
-        val ax = p.x * shrink; val az = p.z * shrink; val bx = q.x * shrink; val bz = q.z * shrink
-        val ex = bx - ax; val ez = bz - az; val l2 = ex * ex + ez * ez; if (l2 < 1e-9) continue
+        val ax = p.x * shrink; val az = p.z * shrink
+        val bx = q.x * shrink; val bz = q.z * shrink
+        val ex = bx - ax; val ez = bz - az
+        val l2 = ex * ex + ez * ez
+        if (l2 < 1e-9) continue
         val t = (((c.x - ax) * ex + (c.z - az) * ez) / l2).coerceIn(0.0, 1.0)
-        val mx = ax + ex * t; val mz = az + ez * t; val d = (c.x - mx) * (c.x - mx) + (c.z - mz) * (c.z - mz)
+        val mx = ax + ex * t; val mz = az + ez * t
+        val d = (c.x - mx) * (c.x - mx) + (c.z - mz) * (c.z - mz)
         if (d < bd) { bd = d; hit = lineHit("wall", ax, az, bx, bz, c.px, c.pz, mx, mz) }
     }
     return hit
@@ -140,7 +148,8 @@ internal fun Game.edgeHit(c: Cycle, a: Arena): Hit? {
 internal fun Game.obstacleHit(c: Cycle, o: Obstacle): Hit {
     val m = OBSTACLE_GAP
     if (o.circle) {
-        var nx = c.px - o.x; var nz = c.pz - o.z; val l = hypot(nx, nz).coerceAtLeast(1e-6); nx /= l; nz /= l
+        val l = hypot(c.px - o.x, c.pz - o.z).coerceAtLeast(1e-6)
+        val nx = (c.px - o.x) / l; val nz = (c.pz - o.z) / l
         return Hit("wall", nx, nz, o.x + nx * (o.r + m), o.z + nz * (o.r + m))
     }
     val dx = c.px - o.x; val dz = c.pz - o.z
@@ -160,8 +169,9 @@ internal fun Game.ledgeHit(c: Cycle): Hit? {
         val into = if (d.slab > 0) c.py < d.h - Arena.REACH && c.py + Arena.CLEAR > d.bottom
         else (d.layer == 0.0 || c.py >= d.layer - Arena.REACH) && d.heightAt(c.x, c.z) - c.py > Physics.STEP_UP
         if (!into) continue
-        if (d.kind == io.github.lionblaze55.holotrace.core.data.DeckKind.CIRCLE) {
-            var nx = c.px - d.x; var nz = c.pz - d.z; val l = hypot(nx, nz).coerceAtLeast(1e-6); nx /= l; nz /= l
+        if (d.kind == DeckKind.CIRCLE) {
+            val l = hypot(c.px - d.x, c.pz - d.z).coerceAtLeast(1e-6)
+            val nx = (c.px - d.x) / l; val nz = (c.pz - d.z) / l
             // a ring's inner edge faces the middle
             if (d.rIn > 0 && l < d.rIn) return Hit("wall", -nx, -nz, d.x + nx * d.rIn, d.z + nz * d.rIn)
             return Hit("wall", nx, nz, d.x + nx * d.r, d.z + nz * d.r)
@@ -191,6 +201,10 @@ internal fun Game.ledgeHit(c: Cycle): Hit? {
 // If the bike crosses the line anyway (it turned into the wall too late to see it coming),
 // glance() puts it back alongside and bounces it the same way.
 
+/** The heading along a surface that runs in the direction ([tx], [tz]), whichever way round is nearer to heading [h]. */
+internal fun headingAlong(tx: Double, tz: Double, h: Double): Double =
+    if (tx * cos(h) + tz * sin(h) < 0) atan2(-tz, -tx) else atan2(tz, tx)
+
 /**
  * Tries to glance cycle [c] off [hit] after it crossed it. Returns false if the hit was too
  * steep for its speed, and it should crash.
@@ -204,12 +218,10 @@ internal fun Game.glance(c: Cycle, hit: Hit): Boolean {
     val sev = if (c.arc == 1) max(into, c.arcInto) else into
     if (Math.asin(into.coerceIn(0.0, 1.0)) > Physics.glanceLimit(c.v / c.stats.vmax, c.stats.armor)) return false
     // alongside the surface, the way it was going, back on its own side
-    var tx = -hit.nz; var tz = hit.nx
-    if (tx * hx + tz * hz < 0) { tx = -tx; tz = -tz }
-    c.h = atan2(tz, tx)
+    c.h = headingAlong(-hit.nz, hit.nx, c.h)
     if (!hit.safeX.isNaN()) { c.x = hit.safeX; c.z = hit.safeZ }
     else { c.x = hit.px + hit.nx * 0.45; c.z = hit.pz + hit.nz * 0.45 }
-    if (c.x.isNaN() || c.z.isNaN()) { c.x = c.px; c.z = c.pz }
+    if (c.x.isNaN() || c.z.isNaN()) c.undoMove()
     // on its old level again (riding into a raised deck had lifted it onto it)
     if (!race && !c.air) { c.y = arena!!.groundAt(c.x, c.z, c.py); c.gy = c.y }
     bounce(c, hit.nx, hit.nz, hit.by, hit.px, hit.pz, sev, (c.v * 0.12).coerceIn(2.5, 8.0))
@@ -236,11 +248,14 @@ internal fun Game.bounce(c: Cycle, nx: Double, nz: Double, by: String, x: Double
     c.pushX += nx * push; c.pushZ += nz * push
     // curve out to the leaving angle: turning the heading towards the wall's normal
     val side = if (cos(c.h) * nz - sin(c.h) * nx > 0) 1.0 else -1.0
-    c.arc = 2; c.arcTo = c.h + side * out; c.arcNx = nx; c.arcNz = nz; c.arcBy = by; c.arcInto = into; c.arcT = 0.0; c.arcR = r
+    c.startArc(2, c.h + side * out, nx, nz, by, into, r)
     // the effect, scaled by how hard it hit
     val power = (0.15 + sinIn * 1.6 + c.v / c.stats.vmax * 0.2).coerceAtMost(1.0)
     // (a feather-light touch right after another one isn't worth another burst)
-    if (c.glanceT <= 0 || sinIn > 0.1) { emit(GameEvent.Glance(c.id, by, x, z, c.y, nx, nz, cos(c.arcTo), sin(c.arcTo), power)); c.glanceT = 0.15 }
+    if (c.glanceT <= 0 || sinIn > 0.1) {
+        emit(GameEvent.Glance(c.id, by, x, z, c.y, nx, nz, cos(c.arcTo), sin(c.arcTo), power))
+        c.glanceT = 0.15
+    }
 }
 
 /**
@@ -262,9 +277,7 @@ internal fun Game.seeWallComing(c: Cycle) {
     if (gap > Physics.GLANCE_SKIN + c.v * Physics.TICK * into) return
     // the arc that turns the heading alongside over exactly that distance
     val r = max(2.0, (gap - 0.15) / (1 - cos(angle)).coerceAtLeast(1e-6))
-    var tx = -hit.nz; var tz = hit.nx
-    if (tx * hx + tz * hz < 0) { tx = -tx; tz = -tz }
-    c.arc = 1; c.arcTo = atan2(tz, tx); c.arcNx = hit.nx; c.arcNz = hit.nz; c.arcBy = hit.by; c.arcInto = into; c.arcT = 0.0; c.arcR = r
+    c.startArc(1, headingAlong(-hit.nz, hit.nx, c.h), hit.nx, hit.nz, hit.by, into, r)
 }
 
 /** Turns cycle [c] along its arc; at the end of the curve in, the bounce, and at the end of the curve out, done. */
@@ -324,9 +337,10 @@ private fun offerPillar(first: FirstHit, o: Obstacle) {
  */
 internal fun Game.onHit(c: Cycle, by: String, ledge: Boolean, at: Hit? = null) {
     if (c.shield) {
-        c.shield = false; emit(GameEvent.ShieldHit(c.id))
+        c.shield = false
         c.phaseT = 0.7
-        if (ledge) { c.x = c.px; c.z = c.pz; c.h += PI; c.v *= 0.5 }
+        emit(GameEvent.ShieldHit(c.id))
+        if (ledge) { c.undoMove(); c.h += PI; c.v *= 0.5 }
         else if (by == "wall" && !race) { c.h = atan2(-c.z, -c.x); c.x = c.px * 0.97; c.z = c.pz * 0.97 }
         return
     }
@@ -344,21 +358,28 @@ internal fun Game.contact(a: Cycle, b: Cycle) {
     if (abs(a.y - b.y) > 1.3) return
     val far = a.stats.half + b.stats.half
     if (abs(b.x - a.x) > far || abs(b.z - a.z) > far) return
-    val ax = cos(a.h); val az = sin(a.h); val bx = cos(b.h); val bz = sin(b.h)
+    val ax = cos(a.h); val az = sin(a.h)
+    val bx = cos(b.h); val bz = sin(b.h)
     // each body is a line down its middle with half a cycle's width round it: find where the lines come closest
-    val w = Physics.BODY_HALF_WIDTH; val la = a.stats.half - w; val lb = b.stats.half - w
-    val (s, t) = closest(a.x, a.z, ax, az, la, b.x, b.z, bx, bz, lb)
-    val pax = a.x + ax * s; val paz = a.z + az * s; val pbx = b.x + bx * t; val pbz = b.z + bz * t
-    var nx = pbx - pax; var nz = pbz - paz; var d = hypot(nx, nz)
+    val w = Physics.BODY_HALF_WIDTH
+    val (s, t) = closest(a.x, a.z, ax, az, a.stats.half - w, b.x, b.z, bx, bz, b.stats.half - w)
+    val pax = a.x + ax * s; val paz = a.z + az * s
+    val pbx = b.x + bx * t; val pbz = b.z + bz * t
+    var nx = pbx - pax; var nz = pbz - paz
+    var d = hypot(nx, nz)
     if (d > w * 2) return
     val avx = ax * a.v + a.kx; val avz = az * a.v + a.kz
     val bvx = bx * b.v + b.kx; val bvz = bz * b.v + b.kz
     val side = abs((b.x - a.x) * az - (b.z - a.z) * ax)
-    if (ax * bx + az * bz < -0.75 && side < w * 2 && hypot(avx - bvx, avz - bvz) > 30 && !race && a.invulnT <= 0 && b.invulnT <= 0) { headOn(a, b); return }
+    if (ax * bx + az * bz < -0.75 && side < w * 2 && hypot(avx - bvx, avz - bvz) > 30 && !race && a.invulnT <= 0 && b.invulnT <= 0) {
+        headOn(a, b)
+        return
+    }
     if (d < 1e-3) {   // right on top of each other: part along the line between their middles
-        nx = b.x - a.x; nz = b.z - a.z; d = hypot(nx, nz)
-        if (d < 1e-3) { nx = -az; nz = ax; d = 1.0 }
-        nx /= d; nz /= d; d = 0.0
+        nx = b.x - a.x; nz = b.z - a.z
+        val apart = hypot(nx, nz)
+        if (apart < 1e-3) { nx = -az; nz = ax } else { nx /= apart; nz /= apart }
+        d = 0.0
     } else { nx /= d; nz /= d }
     if (!race && a.invulnT <= 0 && b.invulnT <= 0 && a.phaseT <= 0 && b.phaseT <= 0) {
         val byA = sideRam(a, b, nx, nz, s); val byB = sideRam(b, a, -nx, -nz, t)
@@ -366,16 +387,21 @@ internal fun Game.contact(a: Cycle, b: Cycle) {
         if (byA >= 1) { rammed(a, b, 1 / byA); onHit(b, a.id, ledge = false); return }
         if (byB >= 1) { rammed(b, a, 1 / byB); onHit(a, b.id, ledge = false); return }
     }
-    val ma = a.stats.mass; val mb = b.stats.mass; val shareA = mb / (ma + mb); val shareB = ma / (ma + mb)
+    // each takes the other's share of the weight, so the lighter one gives way more
+    val both = a.stats.mass + b.stats.mass
+    val shareA = b.stats.mass / both; val shareB = a.stats.mass / both
     val pen = w * 2 - d
-    a.x -= nx * pen * shareA; a.z -= nz * pen * shareA; b.x += nx * pen * shareB; b.z += nz * pen * shareB
+    a.x -= nx * pen * shareA; a.z -= nz * pen * shareA
+    b.x += nx * pen * shareB; b.z += nz * pen * shareB
     val rel = (avx - bvx) * nx + (avz - bvz) * nz          // closing speed
     if (rel <= 0) return
     val imp = rel * 1.25 + 6
-    a.kx -= nx * imp * shareA; a.kz -= nz * imp * shareA; b.kx += nx * imp * shareB; b.kz += nz * imp * shareB
+    a.kx -= nx * imp * shareA; a.kz -= nz * imp * shareA
+    b.kx += nx * imp * shareB; b.kz += nz * imp * shareB
     // they also drag each other along, which carries a cycle that hit square on clear of the wake behind the other
     val drag = ((bvx - avx) * -nz + (bvz - avz) * nx) * Physics.BUMP_DRAG
-    a.kx += -nz * drag * shareA; a.kz += nx * drag * shareA; b.kx -= -nz * drag * shareB; b.kz -= nx * drag * shareB
+    a.kx += -nz * drag * shareA; a.kz += nx * drag * shareA
+    b.kx -= -nz * drag * shareB; b.kz -= nx * drag * shareB
     a.v *= 1 - 0.18 * shareA; b.v *= 1 - 0.18 * shareB
     if (rel > 6) {
         redirect(a, -nx, -nz, b.id); redirect(b, nx, nz, a.id)
@@ -404,8 +430,7 @@ private fun redirect(c: Cycle, nx: Double, nz: Double, by: String) {
     val vx = cos(c.h) * c.v + c.kx; val vz = sin(c.h) * c.v + c.kz
     val turn = wrapAng(atan2(vz, vx) - c.h)
     if (abs(turn) > PI / 2 || hypot(vx, vz) < 4) return
-    c.arc = 2; c.arcTo = c.h + turn.coerceIn(-Physics.BUMP_TURN, Physics.BUMP_TURN)
-    c.arcNx = nx; c.arcNz = nz; c.arcBy = by; c.arcInto = 0.0; c.arcT = 0.0; c.arcR = (c.v * 0.12).coerceIn(2.5, 8.0)
+    c.startArc(2, c.h + turn.coerceIn(-Physics.BUMP_TURN, Physics.BUMP_TURN), nx, nz, by, into = 0.0, r = (c.v * 0.12).coerceIn(2.5, 8.0))
 }
 
 /**
@@ -414,7 +439,8 @@ private fun redirect(c: Cycle, nx: Double, nz: Double, by: String) {
  */
 private fun closest(ax: Double, az: Double, adx: Double, adz: Double, la: Double, bx: Double, bz: Double, bdx: Double, bdz: Double, lb: Double): Pair<Double, Double> {
     val rx = ax - bx; val rz = az - bz
-    val dot = adx * bdx + adz * bdz; val ra = adx * rx + adz * rz; val rb = bdx * rx + bdz * rz
+    val dot = adx * bdx + adz * bdz
+    val ra = adx * rx + adz * rz; val rb = bdx * rx + bdz * rz
     val den = 1 - dot * dot
     var s = if (den > 1e-6) ((dot * rb - ra) / den).coerceIn(-la, la) else (-ra).coerceIn(-la, la)
     val t = (dot * s + rb).coerceIn(-lb, lb)
@@ -440,7 +466,8 @@ internal fun Game.headOn(a: Cycle, b: Cycle) {
 /** [winner] rode through a ram with [other]; [share] 0..1 is how close it was. It loses speed and gets knocked back. */
 internal fun Game.rammed(winner: Cycle, other: Cycle, share: Double) {
     winner.v *= (0.85 - share * 0.45).coerceIn(0.3, 0.8)
-    val dx = winner.x - other.x; val dz = winner.z - other.z; val d = hypot(dx, dz).coerceAtLeast(1e-6)
+    val dx = winner.x - other.x; val dz = winner.z - other.z
+    val d = hypot(dx, dz).coerceAtLeast(1e-6)
     val kick = 6 + share * 14
     winner.pushX += dx / d * kick; winner.pushZ += dz / d * kick
     winner.phaseT = maxOf(winner.phaseT, 0.4)   // a moment to recover, so its wreck can't take it too

@@ -21,7 +21,12 @@ class RaceDiagTest {
         val total = HashMap<String, Int>()
         for (t in Tracks.ALL.filter { which == "all" || it.id in which.split(",") }) {
             val hits = HashMap<String, Int>(); val wins = HashMap<String, Int>(); val place = HashMap<String, Double>()
-            var time = 0.0; var leadChanges = 0; var gap4 = 0.0; var crashes = 0; var drafting = 0.0; var samples = 0
+            var time = 0.0
+            var leadChanges = 0
+            var gap4 = 0.0
+            var crashes = 0
+            var drafting = 0.0
+            var samples = 0
             for (m in 0 until races) {
                 val slots = ids.indices.map { k ->
                     val id = ids[(k + m) % ids.size]

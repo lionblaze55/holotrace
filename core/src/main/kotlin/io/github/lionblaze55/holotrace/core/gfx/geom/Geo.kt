@@ -182,7 +182,10 @@ class IndexedGeo(val pos: FloatArray, val nrm: FloatArray, val idx: IntArray) {
             for (i in 0 until g.count) {
                 val x = g.pos[i * 3]; val y = g.pos[i * 3 + 1]; val z = g.pos[i * 3 + 2]
                 val key = Triple((x / tolerance).roundToLong(), (y / tolerance).roundToLong(), (z / tolerance).roundToLong())
-                idx[i] = map.getOrPut(key) { vp.add(x); vp.add(y); vp.add(z); vp.size / 3 - 1 }
+                idx[i] = map.getOrPut(key) {
+                    vp.add(x); vp.add(y); vp.add(z)
+                    vp.size / 3 - 1
+                }
             }
             val pos = vp.toFloatArray()
             return IndexedGeo(pos, Geo.smoothNormals(pos, idx), idx)

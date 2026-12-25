@@ -56,9 +56,24 @@ import kotlin.math.roundToInt
 
 /** Message type names. */
 object MsgType {
-    const val HELLO = "hello"; const val CUST = "cust"; const val READY = "ready"; const val TEAM = "team"; const val IN = "in"; const val PING = "ping"; const val VOTE = "vote"
-    const val WELCOME = "welcome"; const val LOBBY = "lobby"; const val START = "start"; const val SNAP = "s"
-    const val RESULTS = "results"; const val TO_LOBBY = "toLobby"; const val KICK = "kick"; const val PONG = "pong"
+    // rider -> host
+    const val HELLO = "hello"
+    const val CUST = "cust"
+    const val READY = "ready"
+    const val TEAM = "team"
+    const val IN = "in"
+    const val PING = "ping"
+    // both ways
+    const val VOTE = "vote"
+    // host -> rider
+    const val WELCOME = "welcome"
+    const val LOBBY = "lobby"
+    const val START = "start"
+    const val SNAP = "s"
+    const val RESULTS = "results"
+    const val TO_LOBBY = "toLobby"
+    const val KICK = "kick"
+    const val PONG = "pong"
 }
 
 /** Small helpers for reading loosely typed JSON. */
@@ -79,33 +94,56 @@ object J {
     fun JsonArray.i(f: CycleField): Int = i(f.ordinal)
     fun JsonArray.s(f: CycleField): String? = s(f.ordinal)
     /** Rounds to [dp] decimal places, to keep messages short. */
-    fun r(v: Double, dp: Int): Double { val k = Math.pow(10.0, dp.toDouble()); return Math.round(v * k) / k }
+    fun r(v: Double, dp: Int): Double {
+        val k = Math.pow(10.0, dp.toDouble())
+        return Math.round(v * k) / k
+    }
+    /** A JSON object from its fields: text, numbers, true or false, null, or more JSON. */
+    fun of(vararg fields: Pair<String, Any?>): JsonObject = JsonObject(fields.associate { (name, v) ->
+        name to when (v) {
+            null -> JsonNull
+            is JsonElement -> v
+            is String -> JsonPrimitive(v)
+            is Number -> JsonPrimitive(v)
+            is Boolean -> JsonPrimitive(v)
+            else -> error("$name is a ${v::class}, which can't go in a message")
+        }
+    })
+    fun <T> list(items: Iterable<T>, each: (T) -> JsonElement) = JsonArray(items.map(each))
 }
 
 /** Encoding of lobbies, match setups and controls. */
 object Codec {
     /** The lobby, both ways: settings, people and bots. */
-    fun lobby(l: Lobby): JsonObject = buildJsonObject {
-        put("mode", l.mode.name); put("map", l.map); put("time", l.time); put("target", l.target); put("laps", l.laps)
-        put("trailLen", l.trailLen); put("trailEndless", l.trailEndless); put("speed", l.speed); put("pickups", l.pickups)
-        put("max", l.maxPlayers); put("format", l.format); put("teams", l.teams); put("pool", l.mapPool)
-        put("players", JsonArray(l.players.map { p -> buildJsonObject {
-            put("id", p.id); put("name", p.name); put("design", p.design.toJson()); put("host", p.host); put("ready", p.ready); put("team", p.team)
-        } }))
-        put("bots", JsonArray(l.bots.map { b ->
-            buildJsonObject {
-                put("id", b.id); put("name", b.name); put("design", b.design.toJson()); put("skill", b.skill); put("team", b.team)
-            }
-        }))
-    }
+    fun lobby(l: Lobby): JsonObject = J.of(
+        "mode" to l.mode.name, "map" to l.map, "pool" to l.mapPool,
+        "time" to l.time, "target" to l.target, "laps" to l.laps,
+        "trailLen" to l.trailLen, "trailEndless" to l.trailEndless,
+        "speed" to l.speed, "pickups" to l.pickups,
+        "max" to l.maxPlayers, "format" to l.format, "teams" to l.teams,
+        "players" to J.list(l.players) { p ->
+            J.of("id" to p.id, "name" to p.name, "design" to p.design.toJson(), "host" to p.host, "ready" to p.ready, "team" to p.team)
+        },
+        "bots" to J.list(l.bots) { b ->
+            J.of("id" to b.id, "name" to b.name, "design" to b.design.toJson(), "skill" to b.skill, "team" to b.team)
+        },
+    )
     fun lobby(o: JsonObject): Lobby = with(J) {
         val d = Lobby()
         Lobby(
-            mode = LobbyMode.entries.firstOrNull { it.name == o.s("mode") } ?: d.mode, map = o.s("map") ?: d.map, time = o.i("time", d.time).coerceIn(1, 10),
-            target = o.i("target", d.target).coerceIn(1, 9), laps = o.i("laps", d.laps).coerceIn(1, 9), trailLen = o.i("trailLen", d.trailLen).coerceIn(60, 2000),
-            trailEndless = o.b("trailEndless"), speed = o.s("speed") ?: d.speed, pickups = (o["pickups"] as? JsonPrimitive)?.booleanOrNull ?: true,
-            maxPlayers = o.i("max", d.maxPlayers).coerceIn(2, 8), format = o.i("format", 1).coerceIn(1, 9), teams = o.b("teams"),
+            mode = LobbyMode.entries.firstOrNull { it.name == o.s("mode") } ?: d.mode,
+            map = o.s("map") ?: d.map,
             mapPool = (o.s("pool") ?: d.mapPool).let { if (it.isEmpty() || it in Maps.POOLS) it else "all" },
+            time = o.i("time", d.time).coerceIn(1, 10),
+            target = o.i("target", d.target).coerceIn(1, 9),
+            laps = o.i("laps", d.laps).coerceIn(1, 9),
+            trailLen = o.i("trailLen", d.trailLen).coerceIn(60, 2000),
+            trailEndless = o.b("trailEndless"),
+            speed = o.s("speed") ?: d.speed,
+            pickups = (o["pickups"] as? JsonPrimitive)?.booleanOrNull ?: true,
+            maxPlayers = o.i("max", d.maxPlayers).coerceIn(2, 8),
+            format = o.i("format", 1).coerceIn(1, 9),
+            teams = o.b("teams"),
             players = (o["players"] as? JsonArray)?.mapNotNull { e -> (e as? JsonObject)?.let { p ->
                 LobbyPlayer(
                     p.s("id") ?: return@let null, (p.s("name") ?: "Rider").take(16), Design.fromJson(p["design"]), p.b("host"),
@@ -122,24 +160,36 @@ object Codec {
     }
 
     /** A match setup, sent with "start": everything a rider needs to set up the host's match locally. */
-    fun config(c: MatchConfig): JsonObject = buildJsonObject {
-        put("mode", c.mode.name); put("map", c.map); put("seed", c.seed); put("trail", c.trail); c.trailLen?.let { put("trailLen", it) }
-        put("laps", c.laps); put("pickups", c.pickups); put("speedMul", c.speedMul); put("target", c.target)
-        put("dm", c.dm); put("teams", c.teams); put("timeLimit", c.timeLimit); put("maxRounds", c.maxRounds); put("intro", c.introSeconds)
-        put("players", JsonArray(c.players.map { p -> buildJsonObject {
-            put("id", p.id); put("name", p.name); put("design", p.design.toJson()); put("bot", p.isBot); put("team", p.team)
-        } }))
-    }
+    fun config(c: MatchConfig): JsonObject = J.of(
+        "mode" to c.mode.name, "map" to c.map, "seed" to c.seed,
+        "trail" to c.trail, "trailLen" to c.trailLen,
+        "laps" to c.laps, "pickups" to c.pickups, "speedMul" to c.speedMul, "target" to c.target,
+        "dm" to c.dm, "teams" to c.teams,
+        "timeLimit" to c.timeLimit, "maxRounds" to c.maxRounds, "intro" to c.introSeconds,
+        "players" to J.list(c.players) { p ->
+            J.of("id" to p.id, "name" to p.name, "design" to p.design.toJson(), "bot" to p.isBot, "team" to p.team)
+        },
+    )
     /** The match setup back from JSON. */
     fun config(o: JsonObject): MatchConfig = with(J) {
         MatchConfig(
-            mode = if (o.s("mode") == Mode.RACE.name) Mode.RACE else Mode.ARENA, map = o.s("map") ?: "basin",
+            mode = if (o.s("mode") == Mode.RACE.name) Mode.RACE else Mode.ARENA,
+            map = o.s("map") ?: "basin",
             players = (o["players"] as? JsonArray)?.mapNotNull { e -> (e as? JsonObject)?.let { p ->
                 PlayerSlot(p.s("id") ?: return@let null, (p.s("name") ?: "Rider").take(16), Design.fromJson(p["design"]), isBot = p.b("bot"), team = p.i("team"))
             } } ?: emptyList(),
-            seed = o.d("seed").toLong(), trail = o.s("trail") ?: "medium", trailLen = (o["trailLen"] as? JsonPrimitive)?.doubleOrNull,
-            laps = o.i("laps"), pickups = o.b("pickups"), speedMul = o.d("speedMul", 1.0), target = o.i("target", 3),
-            dm = o.b("dm"), teams = o.b("teams"), timeLimit = o.d("timeLimit", 180.0), maxRounds = o.i("maxRounds", 99), introSeconds = o.d("intro", MatchConfig.INTRO_SECONDS),
+            seed = o.d("seed").toLong(),
+            trail = o.s("trail") ?: "medium",
+            trailLen = (o["trailLen"] as? JsonPrimitive)?.doubleOrNull,
+            laps = o.i("laps"),
+            pickups = o.b("pickups"),
+            speedMul = o.d("speedMul", 1.0),
+            target = o.i("target", 3),
+            dm = o.b("dm"),
+            teams = o.b("teams"),
+            timeLimit = o.d("timeLimit", 180.0),
+            maxRounds = o.i("maxRounds", 99),
+            introSeconds = o.d("intro", MatchConfig.INTRO_SECONDS),
         )
     }
 
@@ -147,81 +197,99 @@ object Codec {
      * Your controls, and [since]: the time on your own clock (ClientWorld.inputT) when you started
      * holding them. The host echoes it back so your cycle can be checked against the right moment.
      */
-    fun input(i: Input, since: Double = -1.0) = buildJsonObject {
-        put("t", MsgType.IN); put("s", J.r(i.steer, 3)); put("b", i.boost); put("k", i.brake); put("h", J.r(i.thr, 2))
-        put("j", i.jump); put("i", i.item); put("l", i.snapL); put("r", i.snapR)
+    fun input(i: Input, since: Double = -1.0): JsonObject = buildJsonObject {
+        put("t", MsgType.IN)
+        put("s", J.r(i.steer, 3)); put("h", J.r(i.thr, 2))
+        put("b", i.boost); put("k", i.brake)
+        put("j", i.jump); put("i", i.item)
+        put("l", i.snapL); put("r", i.snapR)
         if (since >= 0) put("c", J.r(since, 3))
     }
     /** The rider's clock time sent with controls (see [input]), or -1 if none. */
     fun inputSince(o: JsonObject) = with(J) { o.d("c", -1.0) }
     /** A rider's controls back from JSON, written over [into] so nothing new is allocated. */
     fun input(o: JsonObject, into: Input) = with(J) {
-        into.steer = o.d("s").coerceIn(-1.0, 1.0); into.boost = o.b("b"); into.brake = o.b("k"); into.thr = o.d("h").coerceIn(-1.0, 1.0)
-        into.jump = o.i("j"); into.item = o.i("i"); into.snapL = o.i("l"); into.snapR = o.i("r")
+        into.steer = o.d("s").coerceIn(-1.0, 1.0)
+        into.thr = o.d("h").coerceIn(-1.0, 1.0)
+        into.boost = o.b("b"); into.brake = o.b("k")
+        into.jump = o.i("j"); into.item = o.i("i")
+        into.snapL = o.i("l"); into.snapR = o.i("r")
     }
 
     /** Builds a message of type [t] with fields from [body]. */
     fun msg(t: String, body: (MutableMap<String, JsonElement>) -> Unit = {}): JsonObject {
-        val m = LinkedHashMap<String, JsonElement>(); m["t"] = JsonPrimitive(t); body(m); return JsonObject(m)
+        val fields = LinkedHashMap<String, JsonElement>()
+        fields["t"] = JsonPrimitive(t)
+        body(fields)
+        return JsonObject(fields)
     }
 }
 
 /** Events as JSON, so riders who joined hear and see the same things. */
 object Events {
-    /** A match event as JSON, for the snapshot it rides in; null for events riders don't need. */
-    fun encode(e: GameEvent): JsonObject? = buildJsonObject {
-        when (e) {
-            is GameEvent.Countdown -> { put("k", "cd"); put("n", e.n) }
-            GameEvent.Intro -> put("k", "intro")
-            GameEvent.Go -> put("k", "go")
-            is GameEvent.Round -> { put("k", "round"); put("r", e.r) }
-            is GameEvent.RoundEnd -> { put("k", "roundEnd"); put("w", e.winnerId); put("wn", e.winnerName) }
-            is GameEvent.MatchEnd -> { put("k", "matchEnd"); put("st", JsonArray(e.standings.map { JsonPrimitive(it) })) }
-            is GameEvent.TimeLeft -> { put("k", "tl"); put("s", e.secondsLeft) }
-            is GameEvent.Shatter -> {
-                put("k", "sh"); put("id", e.id); put("by", e.by); put("bn", e.byName); put("x", J.r(e.x, 2))
-                put("z", J.r(e.z, 2)); put("y", J.r(e.y, 2)); put("h", J.r(e.h, 3)); put("v", J.r(e.v, 1))
-            }
-            is GameEvent.Respawn -> { put("k", "resp"); put("id", e.id); put("x", J.r(e.x, 2)); put("z", J.r(e.z, 2)) }
-            is GameEvent.Jump -> { put("k", "jump"); put("id", e.id) }
-            is GameEvent.Land -> { put("k", "land"); put("id", e.id) }
-            is GameEvent.Launch -> { put("k", "ramp"); put("id", e.id) }
-            is GameEvent.BoostPad -> { put("k", "pad"); put("id", e.id) }
-            is GameEvent.Snap -> { put("k", "snap"); put("id", e.id) }
-            is GameEvent.Ram -> { put("k", "ram"); put("a", e.a); put("b", e.b); put("x", J.r(e.x, 2)); put("z", J.r(e.z, 2)); put("p", J.r(e.power, 2)) }
-            is GameEvent.Glance -> {
-                put("k", "gl"); put("id", e.id); put("by", e.by); put("x", J.r(e.x, 2)); put("z", J.r(e.z, 2))
-                put("y", J.r(e.y, 2)); put("nx", J.r(e.nx, 3)); put("nz", J.r(e.nz, 3)); put("tx", J.r(e.tx, 3))
-                put("tz", J.r(e.tz, 3)); put("p", J.r(e.power, 2))
-            }
-            is GameEvent.Scrape -> { put("k", "scrape"); put("id", e.id); put("x", J.r(e.x, 2)); put("z", J.r(e.z, 2)); put("y", J.r(e.y, 2)); put("sd", e.side) }
-            is GameEvent.Lap -> { put("k", "lap"); put("id", e.id); put("lap", e.lap) }
-            is GameEvent.Finish -> { put("k", "fin"); put("id", e.id); put("p", e.place) }
-            is GameEvent.ShieldHit -> { put("k", "shield"); put("id", e.id) }
-            is GameEvent.PickupSpawned -> { put("k", "pu+"); put("id", e.id); put("t", e.type); put("x", J.r(e.x, 2)); put("z", J.r(e.z, 2)); put("y", J.r(e.y, 2)) }
-            is GameEvent.PickupTaken -> { put("k", "pu-"); put("id", e.id); put("by", e.by); put("t", e.type) }
-            is GameEvent.PickupBack -> { put("k", "pu="); put("id", e.id) }
-            is GameEvent.Collapse -> { put("k", "col"); put("id", e.id); put("x", J.r(e.x, 2)); put("z", J.r(e.z, 2)); put("r", e.r)
-                put("rm", buildJsonArray { for ((o, n) in e.removed) add(buildJsonArray { add(JsonPrimitive(o)); add(JsonPrimitive(n)) }) }) }
-            is GameEvent.UseItem -> { put("k", "use"); put("id", e.id); put("t", e.type) }
-        }
+    /** A match event as JSON, for the snapshot it rides in. */
+    fun encode(e: GameEvent): JsonObject = when (e) {
+        is GameEvent.Countdown -> event("cd", "n" to e.n)
+        GameEvent.Intro -> event("intro")
+        GameEvent.Go -> event("go")
+        is GameEvent.Round -> event("round", "r" to e.r)
+        is GameEvent.RoundEnd -> event("roundEnd", "w" to e.winnerId, "wn" to e.winnerName)
+        is GameEvent.MatchEnd -> event("matchEnd", "st" to J.list(e.standings) { JsonPrimitive(it) })
+        is GameEvent.TimeLeft -> event("tl", "s" to e.secondsLeft)
+        is GameEvent.Shatter -> event("sh", "id" to e.id, "by" to e.by, "bn" to e.byName, "x" to cm(e.x), "z" to cm(e.z), "y" to cm(e.y), "h" to J.r(e.h, 3), "v" to J.r(e.v, 1))
+        is GameEvent.Respawn -> event("resp", "id" to e.id, "x" to cm(e.x), "z" to cm(e.z))
+        is GameEvent.Jump -> event("jump", "id" to e.id)
+        is GameEvent.Land -> event("land", "id" to e.id)
+        is GameEvent.Launch -> event("ramp", "id" to e.id)
+        is GameEvent.BoostPad -> event("pad", "id" to e.id)
+        is GameEvent.Snap -> event("snap", "id" to e.id)
+        is GameEvent.Ram -> event("ram", "a" to e.a, "b" to e.b, "x" to cm(e.x), "z" to cm(e.z), "p" to J.r(e.power, 2))
+        is GameEvent.Glance -> event(
+            "gl", "id" to e.id, "by" to e.by, "x" to cm(e.x), "z" to cm(e.z), "y" to cm(e.y),
+            "nx" to J.r(e.nx, 3), "nz" to J.r(e.nz, 3), "tx" to J.r(e.tx, 3), "tz" to J.r(e.tz, 3), "p" to J.r(e.power, 2),
+        )
+        is GameEvent.Scrape -> event("scrape", "id" to e.id, "x" to cm(e.x), "z" to cm(e.z), "y" to cm(e.y), "sd" to e.side)
+        is GameEvent.Lap -> event("lap", "id" to e.id, "lap" to e.lap)
+        is GameEvent.Finish -> event("fin", "id" to e.id, "p" to e.place)
+        is GameEvent.ShieldHit -> event("shield", "id" to e.id)
+        is GameEvent.PickupSpawned -> event("pu+", "id" to e.id, "t" to e.type, "x" to cm(e.x), "z" to cm(e.z), "y" to cm(e.y))
+        is GameEvent.PickupTaken -> event("pu-", "id" to e.id, "by" to e.by, "t" to e.type)
+        is GameEvent.PickupBack -> event("pu=", "id" to e.id)
+        is GameEvent.Collapse -> event(
+            "col", "id" to e.id, "x" to cm(e.x), "z" to cm(e.z), "r" to e.r,
+            "rm" to J.list(e.removed) { (owner, n) -> JsonArray(listOf(JsonPrimitive(owner), JsonPrimitive(n))) },
+        )
+        is GameEvent.UseItem -> event("use", "id" to e.id, "t" to e.type)
     }
+
+    private fun event(kind: String, vararg fields: Pair<String, Any?>) = J.of("k" to kind, *fields)
+
+    /** A position in metres, to the centimetre. */
+    private fun cm(v: Double) = J.r(v, 2)
 
     /** An event back from JSON; null for anything unknown (a newer version's event, say). */
     fun decode(o: JsonObject): GameEvent? = with(J) {
         val id = o.s("id") ?: ""
         when (o.s("k")) {
-            "cd" -> GameEvent.Countdown(o.i("n")); "intro" -> GameEvent.Intro; "go" -> GameEvent.Go; "round" -> GameEvent.Round(o.i("r"))
+            "cd" -> GameEvent.Countdown(o.i("n"))
+            "intro" -> GameEvent.Intro
+            "go" -> GameEvent.Go
+            "round" -> GameEvent.Round(o.i("r"))
             "roundEnd" -> GameEvent.RoundEnd(o.s("w"), o.s("wn"))
             "matchEnd" -> GameEvent.MatchEnd((o["st"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content } ?: emptyList())
             "tl" -> GameEvent.TimeLeft(o.i("s"))
             "sh" -> GameEvent.Shatter(id, o.s("by"), o.s("bn"), o.d("x"), o.d("z"), o.d("y"), o.d("h"), o.d("v"))
             "resp" -> GameEvent.Respawn(id, o.d("x"), o.d("z"))
-            "jump" -> GameEvent.Jump(id); "land" -> GameEvent.Land(id); "ramp" -> GameEvent.Launch(id); "pad" -> GameEvent.BoostPad(id); "snap" -> GameEvent.Snap(id)
+            "jump" -> GameEvent.Jump(id)
+            "land" -> GameEvent.Land(id)
+            "ramp" -> GameEvent.Launch(id)
+            "pad" -> GameEvent.BoostPad(id)
+            "snap" -> GameEvent.Snap(id)
             "ram" -> GameEvent.Ram(o.s("a") ?: "", o.s("b") ?: "", o.d("x"), o.d("z"), o.d("p"))
             "gl" -> GameEvent.Glance(id, o.s("by") ?: "wall", o.d("x"), o.d("z"), o.d("y"), o.d("nx"), o.d("nz"), o.d("tx"), o.d("tz"), o.d("p"))
             "scrape" -> GameEvent.Scrape(id, o.d("x"), o.d("z"), o.d("y"), o.d("sd"))
-            "lap" -> GameEvent.Lap(id, o.i("lap")); "fin" -> GameEvent.Finish(id, o.i("p"))
+            "lap" -> GameEvent.Lap(id, o.i("lap"))
+            "fin" -> GameEvent.Finish(id, o.i("p"))
             "shield" -> GameEvent.ShieldHit(id)
             "pu+" -> GameEvent.PickupSpawned(o.i("id"), o.s("t") ?: "surge", o.d("x"), o.d("z"), o.d("y"))
             "pu-" -> GameEvent.PickupTaken(o.i("id"), o.s("by") ?: "", o.s("t") ?: "surge")

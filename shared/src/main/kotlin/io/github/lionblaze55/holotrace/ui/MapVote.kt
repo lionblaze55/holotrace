@@ -96,31 +96,12 @@ fun MapVoteView(
     v: MapVote, maps: List<MapInfo?>, previews: List<MapPreview>, names: Map<String, String>, myId: String,
     poolLabel: String, leftMs: Long, stage: VoteStage, lit: Int, onVote: (String) -> Unit,
 ) {
-    val counts = v.counts()
-    val mine = v.votes[myId]
-    val canVote = myId in v.voters && !v.over
     val frac = (leftMs / (v.seconds * 1000f)).coerceIn(0f, 1f)
 
     Box(Modifier.fillMaxSize().background(Color(0xF0030814)).tapped().focusArea(dialog = true)) {
         GridBackdrop()
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 18.dp, vertical = 8.dp)) {
-            // header: title, pool and votes in, countdown
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        when (stage) { VoteStage.VOTING -> "VOTE FOR THE MAP"; VoteStage.SPINNING -> "IT'S A TIE"; VoteStage.LANDED -> "NEXT MAP" },
-                        style = Holo.heading.copy(fontSize = 19.sp, color = if (stage == VoteStage.SPINNING) Holo.orange else Holo.text),
-                    )
-                    val pool = poolLabel.uppercase() + " · " + (if (v.race) "SKYWAYS" else "ARENAS")
-                    val sub = when (stage) {
-                        VoteStage.VOTING -> "$pool · ${v.cands.size} maps · ${v.votes.size} of ${v.voters.size} voted" + if (!canVote && !v.over) " · you'll ride the one they pick" else ""
-                        VoteStage.SPINNING -> "Breaking the tie…"
-                        VoteStage.LANDED -> (maps.getOrNull(lit)?.name ?: "") + " · loading"
-                    }
-                    Text(sub, style = Holo.hint)
-                }
-                if (stage == VoteStage.VOTING) Countdown(ceil(leftMs / 1000.0).toInt(), frac)
-            }
+            VoteHeader(v, maps.getOrNull(lit)?.name ?: "", myId, poolLabel, leftMs, stage)
             // the time bar
             Box(Modifier.padding(top = 6.dp, bottom = 4.dp).fillMaxWidth().height(3.dp).background(Color(0x22FFFFFF))) {
                 if (stage == VoteStage.VOTING) Box(Modifier.fillMaxWidth(frac).height(3.dp).background(Brush.horizontalGradient(listOf(Holo.cyan, Holo.orange))))
@@ -144,34 +125,63 @@ fun MapVoteView(
                     Modifier.widthIn(max = 1100.dp).fillMaxWidth().verticalScroll(scroll).padding(horizontal = 8.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    v.cands.indices.chunked(cols).forEach { row -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        for (i in row) {
-                        val id = v.cands[i]
-                        val m = maps.getOrNull(i)
-                        MapCard(
-                            index = i,
-                            name = m?.name ?: id,
-                            mapSize = m?.size,
-                            tint = Color(0xFF000000 or (m?.tint ?: 0x31d8ff).toLong()),
-                            preview = previews[i],
-                            race = v.race,
-                            votes = counts[id] ?: 0,
-                            voters = v.votes.filterValues { it == id }.keys.map { if (it == myId) "You" else names[it] ?: "Rider" },
-                            mine = mine == id,
-                            lit = lit == i,
-                            tieCandidate = stage == VoteStage.SPINNING && id in v.tied,
-                            stage = stage,
-                            enabled = canVote,
-                            modifier = Modifier.weight(1f),
-                        ) { onVote(id) }
-                        }
+                    for (row in v.cands.indices.chunked(cols)) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        for (i in row) VoteCard(v, i, maps.getOrNull(i), previews[i], names, myId, stage, lit == i, Modifier.weight(1f)) { onVote(v.cands[i]) }
                         // an odd card out keeps its column's width
                         repeat(cols - row.size) { Box(Modifier.weight(1f)) }
-                    } }
+                    }
                 }
             }
         }
     }
+}
+
+/** The title, how many have voted, and the countdown. [litName] is the map that's lit. */
+@Composable
+private fun VoteHeader(v: MapVote, litName: String, myId: String, poolLabel: String, leftMs: Long, stage: VoteStage) {
+    val frac = (leftMs / (v.seconds * 1000f)).coerceIn(0f, 1f)
+    val watching = if (myId !in v.voters && !v.over) " · you'll ride the one they pick" else ""
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                when (stage) { VoteStage.VOTING -> "VOTE FOR THE MAP"; VoteStage.SPINNING -> "IT'S A TIE"; VoteStage.LANDED -> "NEXT MAP" },
+                style = Holo.heading.copy(fontSize = 19.sp, color = if (stage == VoteStage.SPINNING) Holo.orange else Holo.text),
+            )
+            val pool = poolLabel.uppercase() + " · " + (if (v.race) "SKYWAYS" else "ARENAS")
+            val sub = when (stage) {
+                VoteStage.VOTING -> "$pool · ${v.cands.size} maps · ${v.votes.size} of ${v.voters.size} voted$watching"
+                VoteStage.SPINNING -> "Breaking the tie…"
+                VoteStage.LANDED -> litName + " · loading"
+            }
+            Text(sub, style = Holo.hint)
+        }
+        if (stage == VoteStage.VOTING) Countdown(ceil(leftMs / 1000.0).toInt(), frac)
+    }
+}
+
+/** Candidate [i]'s card, with who has voted for it. */
+@Composable
+private fun VoteCard(
+    v: MapVote, i: Int, map: MapInfo?, preview: MapPreview, names: Map<String, String>, myId: String,
+    stage: VoteStage, lit: Boolean, modifier: Modifier, onVote: () -> Unit,
+) {
+    val id = v.cands[i]
+    MapCard(
+        index = i,
+        name = map?.name ?: id,
+        mapSize = map?.size,
+        tint = Color(0xFF000000 or (map?.tint ?: 0x31d8ff).toLong()),
+        preview = preview,
+        race = v.race,
+        voters = v.votes.filterValues { it == id }.keys.map { if (it == myId) "You" else names[it] ?: "Rider" },
+        mine = v.votes[myId] == id,
+        lit = lit,
+        tieCandidate = stage == VoteStage.SPINNING && id in v.tied,
+        stage = stage,
+        enabled = myId in v.voters && !v.over,
+        modifier = modifier,
+        onClick = onVote,
+    )
 }
 
 /** A slowly drifting floor grid behind the cards, like the decks. */
@@ -210,7 +220,7 @@ private fun Countdown(secs: Int, frac: Float) {
 @Composable
 private fun MapCard(
     index: Int, name: String, mapSize: MapSize?, tint: Color, preview: MapPreview, race: Boolean,
-    votes: Int, voters: List<String>, mine: Boolean, lit: Boolean, tieCandidate: Boolean, stage: VoteStage,
+    voters: List<String>, mine: Boolean, lit: Boolean, tieCandidate: Boolean, stage: VoteStage,
     enabled: Boolean, modifier: Modifier, onClick: () -> Unit,
 ) {
     // slide up and fade in, one card after another (quickly, with a big pool)
@@ -219,7 +229,13 @@ private fun MapCard(
     val landed = stage == VoteStage.LANDED
     val src = remember { MutableInteractionSource() }
     val scale by animateFloatAsState(
-        when { landed && lit -> 1.07f; landed -> 0.93f; lit -> 1.04f; mine && stage == VoteStage.VOTING -> 1.03f; else -> 1f },
+        when {
+            landed && lit -> 1.07f
+            landed -> 0.93f
+            lit -> 1.04f
+            mine && stage == VoteStage.VOTING -> 1.03f
+            else -> 1f
+        },
         spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMedium), label = "scale",
     )
     val fade by animateFloatAsState(
@@ -238,15 +254,12 @@ private fun MapCard(
     Column(
         modifier
             .bringIntoViewRequester(seen)
-            .graphicsLayer { alpha = enter.value * fade; translationY = (1f - enter.value) * 60.dp.toPx(); scaleX = scale; scaleY = scale }
-            .drawBehind {
-                // outer glow: a few widening, fading copies of the card's outline
-                if (glow.alpha > 0f) for (k in 1..10) {
-                    val g = k * 1.3f * density
-                    val f = 1f - k / 11f
-                    drawRect(glow.copy(alpha = glow.alpha * f * f), Offset(-g, -g), Size(size.width + 2 * g, size.height + 2 * g), style = Stroke(1.5f * density))
-                }
+            .graphicsLayer {
+                alpha = enter.value * fade
+                translationY = (1f - enter.value) * 60.dp.toPx()
+                scaleX = scale; scaleY = scale
             }
+            .outerGlow(glow)
             .background(Holo.panel)
             .border(if (frame.alpha > 0.5f) 2.dp else 1.dp, frame)
             .focusOutline(src)
@@ -260,14 +273,28 @@ private fun MapCard(
             if (mapSize != null) Box(Modifier.align(Alignment.TopStart).padding(4.dp)) { SizeChip(mapSize) }
         }
         Text(name.uppercase(), style = Holo.heading.copy(fontSize = 12.sp, lineHeight = 14.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
-        // votes: a pip per vote and who cast them
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            repeat(votes.coerceAtMost(8)) { Box(Modifier.size(8.dp, 8.dp).background(if (mine) Holo.cyan else tint)) }
-            Text(
-                if (voters.isEmpty()) "No votes" else voters.take(2).joinToString(", ") + if (voters.size > 2) " +${voters.size - 2}" else "",
-                style = Holo.hint.copy(fontSize = 10.sp), maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-        }
+        VotesLine(voters, if (mine) Holo.cyan else tint)
+    }
+}
+
+/** A pip per vote, and who cast them. */
+@Composable
+private fun VotesLine(voters: List<String>, colour: Color) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        repeat(voters.size.coerceAtMost(8)) { Box(Modifier.size(8.dp, 8.dp).background(colour)) }
+        Text(
+            if (voters.isEmpty()) "No votes" else voters.take(2).joinToString(", ") + if (voters.size > 2) " +${voters.size - 2}" else "",
+            style = Holo.hint.copy(fontSize = 10.sp), maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** A few widening, fading copies of a box's outline, so it seems to shine. */
+private fun Modifier.outerGlow(glow: Color) = drawBehind {
+    if (glow.alpha > 0f) for (k in 1..10) {
+        val g = k * 1.3f * density
+        val f = 1f - k / 11f
+        drawRect(glow.copy(alpha = glow.alpha * f * f), Offset(-g, -g), Size(size.width + 2 * g, size.height + 2 * g), style = Stroke(1.5f * density))
     }
 }
 
@@ -342,7 +369,11 @@ private fun DrawScope.drawDeck(p: MapPreview, side: Float, px: (Float) -> Float,
             3 -> { drawRect(Color(0xFF0E2A48), tl, Size(w, h)); drawRect(line.copy(alpha = 0.7f), tl, Size(w, h), style = Stroke(1.2f)) }
             4 -> drawRect(Color(0xFFBFE9FF), tl, Size(maxOf(w, 1.5f), maxOf(h, 1.5f)))
             6 -> {
-                val dm = Path().apply { moveTo(cx - w / 2, cy); lineTo(cx, cy - h / 2); lineTo(cx + w / 2, cy); lineTo(cx, cy + h / 2); close() }
+                val dm = Path().apply {
+                    moveTo(cx - w / 2, cy)
+                    lineTo(cx, cy - h / 2); lineTo(cx + w / 2, cy); lineTo(cx, cy + h / 2)
+                    close()
+                }
                 drawPath(dm, Color(0xFF0E2A48)); drawPath(dm, line.copy(alpha = 0.7f), style = Stroke(1.2f))
             }
             5 -> drawCircle(Color(0xFFBFE9FF), maxOf(w / 2, 1.5f), Offset(cx, cy))
@@ -371,7 +402,8 @@ private fun DrawScope.drawRoad(p: MapPreview, side: Float, px: (Float) -> Float,
     drawPath(road, line, style = Stroke(1.6f, join = StrokeJoin.Round))
     // the start line
     if (p.outline.size >= 4) {
-        val x0 = px(p.outline[0]); val y0 = py(p.outline[1]); val x1 = px(p.outline[2]); val y1 = py(p.outline[3])
+        val x0 = px(p.outline[0]); val y0 = py(p.outline[1])
+        val x1 = px(p.outline[2]); val y1 = py(p.outline[3])
         val ang = Math.toDegrees(kotlin.math.atan2((y1 - y0).toDouble(), (x1 - x0).toDouble())).toFloat()
         rotate(ang, Offset(x0, y0)) { drawRect(Color.White, Offset(x0 - 1.5f, y0 - w * 0.7f), Size(3f, w * 1.4f)) }
     }

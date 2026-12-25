@@ -15,7 +15,14 @@ import org.junit.Test
 
 class ArenaDiagTest {
     private class Tally {
-        var wins = 0.0; var kills = 0; var deaths = 0; var glances = 0; var snaps = 0; var rams = 0; var v = 0.0; var ticks = 0
+        var wins = 0.0
+        var kills = 0
+        var deaths = 0
+        var glances = 0
+        var snaps = 0
+        var rams = 0
+        var v = 0.0
+        var ticks = 0
         val best = HashMap<String, Double>()
     }
 

@@ -113,8 +113,11 @@ class Sky(private val gl: Gl, size: Int) {
             for (y in 0 until size) for (x in 0 until size) {
                 var a = 0.5; var sum = 0.0
                 for (o in 0 until 4) {
-                    val fq = 4 shl o; val px = x.toDouble() / size * fq; val py = y.toDouble() / size * fq; val ix = floor(px).toInt(); val iy = floor(py).toInt()
-                    var fx = px - ix; var fy = py - iy; fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy)
+                    val fq = 4 shl o
+                    val px = x.toDouble() / size * fq; val py = y.toDouble() / size * fq
+                    val ix = floor(px).toInt(); val iy = floor(py).toInt()
+                    var fx = px - ix; var fy = py - iy
+                    fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy)
                     val x1 = (ix + 1) % fq; val y1 = (iy + 1) % fq
                     val top = h(ix, iy) + (h(x1, iy) - h(ix, iy)) * fx; val bot = h(ix, y1) + (h(x1, y1) - h(ix, y1)) * fx
                     sum += a * (top + (bot - top) * fy); a *= 0.5

@@ -102,7 +102,12 @@ private fun buildRider(ch: ChassisModel, o: Design, key: String): RiderModel {
 
 /** This mesh made [size] times as big and tilted by [tilt] radians, then scaled by [sc] and moved to ([dx], [dy]). */
 private fun ModelMesh.scaled(sc: Float, dx: Float = 0f, dy: Float = 0f, size: Float = 1f, tilt: Float = 0f): ModelMesh {
-    fun fit(g: Geo) = g.apply { scale(size, size, size); if (tilt != 0f) rotateZ(tilt); scale(sc, sc, sc); translate(dx, dy, 0f) }
+    fun fit(g: Geo) = g.apply {
+        scale(size, size, size)
+        if (tilt != 0f) rotateZ(tilt)
+        scale(sc, sc, sc)
+        translate(dx, dy, 0f)
+    }
     fun fit(m: MeshData?) = m?.let { val g = fit(Geo(it.pos, it.nrm)); MeshData(g.pos, g.nrm, it.slot) }
     return ModelMesh(fit(lit), fit(unlit), fit(holo), outline?.let { val g = fit(Geo(it.pos, it.nrm)); IndexedGeo(g.pos, g.nrm, it.idx) })
 }
@@ -317,9 +322,13 @@ private class HelmetShell(private val p: Parts) {
 
     /** The station at [u]. x runs straight between stations; the section sizes follow a smooth curve through them. */
     private fun ring(u: Float): FloatArray {
-        val fi = u.coerceIn(0f, 1f) * n; val i = min(n - 1, floor(fi).toInt()); val t = fi - i; val a = st[i]; val b = st[i + 1]
+        val fi = u.coerceIn(0f, 1f) * n
+        val i = min(n - 1, floor(fi).toInt())
+        val t = fi - i
+        val a = st[i]; val b = st[i + 1]
         if (i < 2 || i > n - 3) return FloatArray(5) { k -> a[k] + (b[k] - a[k]) * t }
-        val z = st[i - 1]; val c = st[i + 2]; val t2 = t * t; val t3 = t2 * t
+        val z = st[i - 1]; val c = st[i + 2]
+        val t2 = t * t; val t3 = t2 * t
         return FloatArray(5) { k ->
             if (k == 0) a[k] + (b[k] - a[k]) * t
             else 0.5f * (2 * a[k] + (b[k] - z[k]) * t + (2 * z[k] - 5 * a[k] + 4 * b[k] - c[k]) * t2 + (3 * a[k] - z[k] - 3 * b[k] + c[k]) * t3)
@@ -343,13 +352,15 @@ private class HelmetShell(private val p: Parts) {
         val q = on(u, a)
         if (e != 0f) {
             // the normal, from the shell's slope along and round it
-            val p1 = on(min(1f, u + 0.02f), a); val p2 = on(max(0f, u - 0.02f), a); val p3 = on(u, a + 0.06f); val p4 = on(u, a - 0.06f)
+            val p1 = on(min(1f, u + 0.02f), a); val p2 = on(max(0f, u - 0.02f), a)
+            val p3 = on(u, a + 0.06f); val p4 = on(u, a - 0.06f)
             val dux = p1[0] - p2[0]; val duy = p1[1] - p2[1]; val duz = p1[2] - p2[2]
             val dax = p3[0] - p4[0]; val day = p3[1] - p4[1]; val daz = p3[2] - p4[2]
             var nx = duy * daz - duz * day; var ny = duz * dax - dux * daz; var nz = dux * day - duy * dax
             val l2 = nx * nx + ny * ny + nz * nz
             if (l2 > 1e-12f) {
-                val l = sqrt(l2); nx /= l; ny /= l; nz /= l
+                val l = sqrt(l2)
+                nx /= l; ny /= l; nz /= l
                 if (nx * q[0] + ny * q[1] + nz * q[2] < 0) { nx = -nx; ny = -ny; nz = -nz }
                 q[0] += nx * e; q[1] += ny * e; q[2] += nz * e
             }
