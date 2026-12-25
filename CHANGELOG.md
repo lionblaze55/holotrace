@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.10.3
+
+- **No more slow motion** when you shatter someone or crash. It only happened against bots, and it felt like
+  losing speed. Matches now run at the same speed against bots and people.
+
 ## 2.10.2
 
 - **Your wake no longer flashes through your back wheel.** It could show inside the wheel for a frame or two

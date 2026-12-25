@@ -89,7 +89,6 @@ class Engine(private val platform: Platform, private val audio: Sound, private v
 
     /** Offline matches can pause. */
     var paused = false; private set
-    private var slowT = 0.0
     private var acc = 0.0
 
     /** A rider on another phone's latest controls, with the time on their clock when they began them (see Codec.input). */
@@ -124,7 +123,7 @@ class Engine(private val platform: Platform, private val audio: Sound, private v
     }
 
     private fun beginCommon(race: Boolean, map: String) {
-        paused = false; slowT = 0.0; acc = 0.0; centre = null; feed.clear(); flash = null
+        paused = false; acc = 0.0; centre = null; feed.clear(); flash = null
         renderer?.exitShowroom()
         // two pieces for each kind of match: which one a map gets is fixed by its name
         audio.synth.music((if (race) "race" else "arena") + if (Math.floorMod(map.hashCode(), 2) == 1) "2" else "")
@@ -225,14 +224,12 @@ class Engine(private val platform: Platform, private val audio: Sound, private v
 
     // ------------------------------------------------------------------ simulation
 
-    private fun simulate(dt0: Double): SceneState? {
-        var dt = dt0
+    private fun simulate(dt: Double): SceneState? {
         local?.let { l ->
             val g = l.game
             val me = g.cycles.firstOrNull { it.id == l.localId }
             val inp = if (!paused) controls.poll(dt) else Input()
             me?.input?.set(inp)
-            if (l.host == null && slowT > 0) { slowT -= dt; dt *= 0.3 }
             if (!paused) {
                 acc += dt; var n = 0
                 while (acc >= Physics.TICK && n < 12) {
@@ -253,7 +250,7 @@ class Engine(private val platform: Platform, private val audio: Sound, private v
             }
             g.interpolate(if (paused) 1.0 else min(1.0, acc / Physics.TICK))
             if (g.phase == Phase.MATCH_END && !l.reported) {
-                l.overT += dt0
+                l.overT += dt
                 if (l.overT > 2.2) { l.reported = true; val res = Results.of(g, l.champ); platform.post { onMatchOver(res) } }
             }
             return g
@@ -318,10 +315,10 @@ class Engine(private val platform: Platform, private val audio: Sound, private v
                 }
                 sy.shatter(near(e.x, e.z))
                 if (e.id == lid) {
-                    flash = Triple(0xffffffff.toInt(), 0.7f, ms()); slowT = 0.5
+                    flash = Triple(0xffffffff.toInt(), 0.7f, ms())
                     centreMsg("SHATTERED", if (dm) "Respawning" else null, if (dm) 2.2 else 1.6); haptics.buzz(140); renderer?.shake(1.6f)
                 } else if (e.by == lid) {
-                    centreMsg(nm, "YOU SHATTERED", 1.2); haptics.buzz(40); sy.kill(); flash = Triple(col(c), 0.25f, ms()); slowT = 0.22
+                    centreMsg(nm, "YOU SHATTERED", 1.2); haptics.buzz(40); sy.kill(); flash = Triple(col(c), 0.25f, ms())
                 } else if (near(e.x, e.z) > 0.7f) renderer?.shake(0.5f)
             }
             is GameEvent.RoundEnd -> {
