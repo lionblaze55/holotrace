@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -45,7 +46,7 @@ enum class MenuItem { MULTIPLAYER, CAMPAIGN, QUICK_PLAY, GARAGE, SETTINGS, HOW_T
  * if the screen is shorter than the menu, which a phone's isn't.
  */
 @Composable
-fun MainMenuView(version: String, rider: String, riderColour: Color, cycle: String, modifier: Modifier = Modifier, onPick: (MenuItem) -> Unit) {
+fun MainMenuView(version: String, rider: AnnotatedString, riderColour: Color, cycle: String, modifier: Modifier = Modifier, onPick: (MenuItem) -> Unit) {
     Box(modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 12.dp)) {
         HoloButton("Quit", Modifier.align(Alignment.TopEnd), small = true) { onPick(MenuItem.QUIT) }
         Column(Modifier.align(Alignment.CenterStart).widthIn(300.dp, 470.dp).verticalScroll(rememberScrollState()).focusArea(), verticalArrangement = Arrangement.spacedBy(8.dp)) {

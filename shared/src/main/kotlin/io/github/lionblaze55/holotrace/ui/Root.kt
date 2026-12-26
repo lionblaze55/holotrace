@@ -33,7 +33,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun HolotraceUi(app: AppModel) {
-    HoloTheme {
+    HoloTheme(app.platform.emblemFont) {
         // for getting round the menus with keys or a controller (see Focus.kt)
         val focus = LocalFocusManager.current
         DisposableEffect(focus) { Nav.manager = focus; onDispose { if (Nav.manager === focus) Nav.manager = null } }

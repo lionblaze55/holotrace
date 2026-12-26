@@ -185,7 +185,7 @@ private fun RiderTab(app: AppModel, d: Design, set: (String, Any?) -> Unit) {
     ) { v -> set(sl.key, v.toDouble()) }
     Text("EMBLEM", style = Holo.label)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        for (e in DesignSchema.EMBLEMS) HoloButton(e, small = true, primary = d.emblem == e) { set("emblem", e) }
+        for (e in DesignSchema.EMBLEMS) HoloButton(e, small = true, primary = d.emblem == e, emblem = true) { set("emblem", e) }
     }
 }
 

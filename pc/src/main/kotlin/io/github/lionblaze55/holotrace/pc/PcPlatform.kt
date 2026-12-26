@@ -3,6 +3,8 @@
  */
 package io.github.lionblaze55.holotrace.pc
 
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.platform.Font
 import io.github.lionblaze55.holotrace.platform.Buzzer
 import io.github.lionblaze55.holotrace.platform.Platform
 import io.github.lionblaze55.holotrace.platform.Release
@@ -47,6 +49,7 @@ class PcPlatform(private val win: Long) : Platform {
 
     override val rtc get() = PcRtc
 
+    override val emblemFont = FontFamily(Font("emblems.ttf"))
     override val version: String = System.getProperty("jpackage.app-version") ?: "dev"
 
     private val updater = Updater.forThisGame()

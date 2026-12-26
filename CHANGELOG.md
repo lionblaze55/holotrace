@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.10.7
+
+- **Emblems look the same on every device.** Some phones drew the spade (and could draw the lightning bolt)
+  as a colour emoji that didn't match the rest. The game now draws all twelve emblems itself.
+
 ## 2.10.6
 
 - **Steadier edge lines on phones.** The glowing bands along deck edges and the outlines on ramps and

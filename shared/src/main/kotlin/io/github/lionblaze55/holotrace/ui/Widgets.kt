@@ -48,6 +48,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -61,7 +62,7 @@ private val darkGradient = Brush.linearGradient(listOf(Color(0xEB06121F), Color(
 @Composable
 fun HoloButton(
     text: String, modifier: Modifier = Modifier, primary: Boolean = false, sub: String? = null, big: Boolean = false, small: Boolean = false,
-    enabled: Boolean = true, onClick: () -> Unit,
+    enabled: Boolean = true, emblem: Boolean = false, onClick: () -> Unit,
 ) {
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
@@ -77,7 +78,7 @@ fun HoloButton(
     ) {
         Column {
             Text(
-                text.uppercase(),
+                if (emblem) emblemText(text) else AnnotatedString(text.uppercase()),
                 style = Holo.heading.copy(
                     fontSize = if (big) 19.sp else if (small) 12.sp else 14.sp,
                     color = if (!enabled) Holo.dim else if (primary) Color(0xFF04101C) else Holo.text,

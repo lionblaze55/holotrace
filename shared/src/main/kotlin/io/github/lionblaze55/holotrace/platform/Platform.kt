@@ -6,6 +6,7 @@
  */
 package io.github.lionblaze55.holotrace.platform
 
+import androidx.compose.ui.text.font.FontFamily
 import io.github.lionblaze55.holotrace.core.audio.Synth
 import io.github.lionblaze55.holotrace.core.input.Binds
 import io.github.lionblaze55.holotrace.core.match.Settings
@@ -41,6 +42,9 @@ interface Platform {
 
     /** Lets broadcasts from other devices on the network through until closed (phones filter them out to save power). */
     fun hearBroadcasts(): AutoCloseable = AutoCloseable { }
+
+    /** The game's own font for rider emblems (shared/src/main/assets/emblems.ttf), so they look the same on every device. */
+    val emblemFont: FontFamily
 
     /** WebRTC, for rooms over the internet. */
     val rtc: Rtc

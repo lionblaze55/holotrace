@@ -192,7 +192,7 @@ private fun Seat(teams: Boolean, name: String, design: Design, team: Int, sub: S
 ) {
     Dot(rgb(if (teams) Teams.rgb(team) else Paints.rgb(design.trail)))
     Column(Modifier.weight(1f)) {
-        Text("${design.emblem} $name", style = Holo.body.copy(fontWeight = FontWeight.ExtraBold))
+        Text(emblemText(design.emblem, name), style = Holo.body.copy(fontWeight = FontWeight.ExtraBold))
         Text(sub, style = Holo.hint)
     }
     right()

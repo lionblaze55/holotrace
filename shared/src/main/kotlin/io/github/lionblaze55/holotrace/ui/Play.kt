@@ -200,7 +200,7 @@ private fun NameTags(h: HudFrame) {
         val d = LocalDensity.current
         val kx = with(d) { maxWidth.toPx() } / h.bufW; val ky = with(d) { maxHeight.toPx() } / h.bufH
         for (t in h.tags) {
-            Text("${t.emblem} ${t.name}", style = Holo.body.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold, color = rgb(t.color)),
+            Text(emblemText(t.emblem, t.name), style = Holo.body.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold, color = rgb(t.color)),
                 modifier = Modifier.offset { IntOffset((t.x * kx).roundToInt() - 40.dp.roundToPx(), (t.y * ky).roundToInt() - 14.dp.roundToPx()) }
                     .background(Color(0x8C030914), CircleShape).padding(horizontal = 10.dp, vertical = 2.dp))
         }

@@ -9,10 +9,14 @@ package io.github.lionblaze55.holotrace.shots
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.platform.Font
 import androidx.compose.ui.unit.Density
+import io.github.lionblaze55.holotrace.core.data.DesignSchema
 import io.github.lionblaze55.holotrace.core.data.Maps
 import io.github.lionblaze55.holotrace.core.match.MapVote
 import io.github.lionblaze55.holotrace.ui.Holo
+import io.github.lionblaze55.holotrace.ui.HoloButton
 import io.github.lionblaze55.holotrace.ui.HoloTheme
 import io.github.lionblaze55.holotrace.ui.MainMenuView
 import io.github.lionblaze55.holotrace.ui.CycleSheet
@@ -27,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.lionblaze55.holotrace.ui.MapVoteView
 import io.github.lionblaze55.holotrace.ui.VoteStage
+import io.github.lionblaze55.holotrace.ui.emblemText
 import org.jetbrains.skia.EncodedImageFormat
 import java.io.File
 import java.util.concurrent.ConcurrentLinkedQueue
@@ -45,9 +50,12 @@ private object OnThisThread : CoroutineDispatcher() {
     fun runWaiting() { repeat(waiting.size) { waiting.poll()?.run() } }
 }
 
+/** The game's emblem font, as the game itself loads it. */
+private val emblems = FontFamily(Font(File("shared/src/main/assets/emblems.ttf")))
+
 /** Draws [content] after [ms] milliseconds of animation and saves it as shots/out/[name].png. */
 private fun shoot(name: String, ms: Long = 2500, content: @Composable () -> Unit) {
-    val scene = ImageComposeScene((W_DP * DENSITY).toInt(), (H_DP * DENSITY).toInt(), Density(DENSITY), coroutineContext = OnThisThread) { HoloTheme { content() } }
+    val scene = ImageComposeScene((W_DP * DENSITY).toInt(), (H_DP * DENSITY).toInt(), Density(DENSITY), coroutineContext = OnThisThread) { HoloTheme(emblems) { content() } }
     val name = if (W_DP != 800 || H_DP != 360) "$name-${W_DP}x$H_DP" else name
     // step the clock so springs and fades settle
     var t = 0L
@@ -84,7 +92,13 @@ fun main(args: Array<String>) {
     val arenas = listOf("narrows", "lens", "terrace", "causeway")
     // longest skyway names, to check they fit
     val tracks = listOf("switchback", "glasswater", "lattice", "trefoil")
-    if (on("menu")) shoot("menu") { MainMenuView("1.2.3", "◆ Rider", Holo.cyan, "Bastion") {} }
+    if (on("menu")) shoot("menu") { MainMenuView("1.2.3", emblemText("♠", "Rider"), Holo.cyan, "Bastion") {} }
+    // every emblem, as the garage's picker shows them
+    if (on("emblems")) shoot("emblems") {
+        androidx.compose.foundation.layout.Row(Modifier.fillMaxSize().background(Holo.bg).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (e in DesignSchema.EMBLEMS) HoloButton(e, small = true, primary = e == "♠", emblem = true) {}
+        }
+    }
     // the driving numbers for each cycle, as on the garage's Cycle tab
     if (on("cycles")) shoot("cycles") {
         androidx.compose.foundation.layout.Row(Modifier.fillMaxSize().background(Holo.bg).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

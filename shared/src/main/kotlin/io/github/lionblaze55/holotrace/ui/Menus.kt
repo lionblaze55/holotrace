@@ -62,7 +62,7 @@ import kotlin.math.roundToInt
 @Composable
 fun MainMenu(app: AppModel) {
     val s = app.save
-    MainMenuView(app.platform.version, "${s.design.emblem} ${s.name}", rgb(Paints.rgb(s.design.trail)), Cycles.byId(s.design.chassis).name,
+    MainMenuView(app.platform.version, emblemText(s.design.emblem, s.name), rgb(Paints.rgb(s.design.trail)), Cycles.byId(s.design.chassis).name,
         Modifier.turnsCycle(app).windowInsetsPadding(WindowInsets.safeDrawing)) {
         when (it) {
             MenuItem.MULTIPLAYER -> app.go(Screen.MULTI)
@@ -317,7 +317,7 @@ fun CampaignScreen(app: AppModel) {
                 }
             }
             if (rv != null) Column(Modifier.fillMaxWidth().background(Holo.panel2).padding(12.dp)) {
-                Text("${rv.emblem} ${rv.name}", style = Holo.heading.copy(color = rgb(Paints.rgb(rv.trail)), fontSize = 15.sp))
+                Text(emblemText(rv.emblem, rv.name), style = Holo.heading.copy(color = rgb(Paints.rgb(rv.trail)), fontSize = 15.sp))
                 Text(rv.intro, style = Holo.body, modifier = Modifier.padding(vertical = 6.dp))
                 Text("“${rv.taunt}”", style = Holo.hint.copy(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic))
             }

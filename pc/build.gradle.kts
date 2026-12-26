@@ -19,6 +19,8 @@ kotlin {
     // the screens, match loop and networking, which the Android app is built from too
     sourceSets["main"].kotlin.srcDir("../shared/src/main/kotlin")
 }
+// files both versions ship (the emblem font)
+sourceSets["main"].resources.srcDir("../shared/src/main/assets")
 
 dependencies {
     implementation(project(":core"))

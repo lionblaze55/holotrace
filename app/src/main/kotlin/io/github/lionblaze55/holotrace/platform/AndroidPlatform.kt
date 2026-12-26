@@ -11,6 +11,8 @@ import android.content.Intent
 import android.net.wifi.WifiManager
 import android.os.Handler
 import android.os.Looper
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.core.content.FileProvider
 import io.github.lionblaze55.holotrace.BuildConfig
 import io.github.lionblaze55.holotrace.net.AndroidRtc
@@ -43,6 +45,8 @@ class AndroidPlatform(private val ctx: Activity, private val onRefreshRate: (hig
         lock?.setReferenceCounted(false); lock?.acquire()
         return AutoCloseable { lock?.release() }
     }
+
+    override val emblemFont = FontFamily(Font("emblems.ttf", ctx.assets))
 
     override val rtc = AndroidRtc(ctx)
 

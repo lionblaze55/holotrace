@@ -53,4 +53,5 @@ If you enjoy Holotrace, you can support its development on [Ko-fi](https://ko-fi
 
 ## License
 
-GPL-3.0. See [LICENSE](LICENSE).
+GPL-3.0. See [LICENSE](LICENSE). The rider emblems are twelve symbols from DejaVu Sans Bold, which has its own free
+licence: see [emblems-license.txt](shared/src/main/assets/emblems-license.txt).

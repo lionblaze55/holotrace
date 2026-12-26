@@ -21,6 +21,12 @@ in them. It can't use anything that only Android or only a computer has. When it
 the device (the clipboard, a delay, vibration), it asks through the interfaces in
 `platform/Platform.kt`, which each side implements.
 
+`shared/src/main/assets/` holds files both versions ship. For now that's one small font,
+`emblems.ttf`, with the twelve rider emblems. Text in the menus uses the device's own fonts, and some
+phones draw symbols like the spade as colour emoji, so emblems are drawn with `emblemText` (in
+`ui/Theme.kt`), which uses this font. To add an emblem, add its symbol to `DesignSchema.EMBLEMS` and
+to the font; `./gradlew :shots:run --args="emblems"` draws them all to check.
+
 ## Where things are
 
 ```

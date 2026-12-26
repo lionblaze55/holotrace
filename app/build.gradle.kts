@@ -14,8 +14,8 @@ android {
         applicationId = "io.github.lionblaze55.holotrace"
         minSdk = 26
         targetSdk = 35
-        versionCode = 35
-        versionName = "2.10.6"
+        versionCode = 36
+        versionName = "2.10.7"
         // phones are arm; the WebRTC library ships native code for each of these
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
@@ -48,6 +48,8 @@ android {
     kotlinOptions { jvmTarget = "17" }
     // the screens, match loop and networking, which the Linux version is built from too
     sourceSets["main"].kotlin.srcDir("../shared/src/main/kotlin")
+    // files both versions ship (the emblem font)
+    sourceSets["main"].assets.srcDir("../shared/src/main/assets")
     buildFeatures { compose = true; buildConfig = true }
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
 }

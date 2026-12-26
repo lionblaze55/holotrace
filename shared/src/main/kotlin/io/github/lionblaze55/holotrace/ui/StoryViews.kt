@@ -34,7 +34,7 @@ fun Portrait(id: String, size: Int = 34) {
     val col = rgb(Paints.rgb(Story.speaker(id).second))
     Box(Modifier.size(size.dp), contentAlignment = Alignment.Center) {
         Dot(col.copy(alpha = 0.3f), size.dp)
-        Text(c?.emblem ?: "◆", style = Holo.heading.copy(color = col, fontSize = (size * 0.45f).sp))
+        Text(emblemText(c?.emblem ?: "◆"), style = Holo.heading.copy(color = col, fontSize = (size * 0.45f).sp))
     }
 }
 
