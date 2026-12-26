@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Controls · Holotrace wiki</title>
+<meta name="description" content="A free, open-source light-cycle game for Android and Linux: deathmatch, arena and races, a campaign with a story, and multiplayer for up to eight.">
+<meta name="theme-color" content="#030814">
+<meta property="og:title" content="Controls · Holotrace wiki">
+<meta property="og:description" content="A free, open-source light-cycle game for Android and Linux: deathmatch, arena and races, a campaign with a story, and multiplayer for up to eight.">
+<meta property="og:image" content="https://lionblaze55.github.io/holotrace/assets/shots/wakes.webp">
+<link rel="icon" href="../assets/favicon.png" type="image/png">
+<link rel="stylesheet" href="../assets/style.css">
+
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../index.html"><img src="../assets/icon.png" alt="" width="30" height="30"><span>Holotrace</span></a>
+    <nav class="top-nav" aria-label="Main">
+      <a href="../index.html#features">Features</a>
+      <a href="../wiki/index.html" aria-current="page">Wiki</a>
+      <a href="../changelog.html">Changelog</a>
+      <a href="../download.html">Download</a>
+      <a class="gh" href="https://github.com/lionblaze55/holotrace" aria-label="Source code on GitHub"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
+    </nav>
+  </div>
+</header>
+<main>
+
+<div class="wrap wiki">
+  <nav class="wiki-nav" aria-label="Wiki pages">
+    <p class="eyebrow">Wiki</p>
+    <a href="index.html">Overview</a>
+<a href="Getting-started.html">Getting started</a>
+<a href="Controls.html" aria-current="page">Controls</a>
+<a href="Modes-and-maps.html">Modes and maps</a>
+<a href="Campaign.html">Campaign</a>
+<a href="Garage.html">Garage</a>
+<a href="Multiplayer.html">Multiplayer</a>
+<a href="Settings-and-performance.html">Settings and performance</a>
+<a href="Linux.html">Linux</a>
+<a href="Troubleshooting.html">Troubleshooting</a>
+<a href="Architecture.html">Architecture</a>
+<a href="Building-and-testing.html">Building and testing</a>
+<a href="Desktop-preview.html">Desktop preview</a>
+<a href="Releasing.html">Releasing</a>
+  </nav>
+  <article class="prose">
+    <h1 id="controls">Controls<a class="headerlink" href="#controls" title="Permanent link">#</a></h1>
+<p>All of these are in <strong>Settings</strong>. Changes apply right away, even mid-match from the pause menu.</p>
+<h2 id="steering">Steering<a class="headerlink" href="#steering" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>How it works</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Joystick (default)</td>
+<td>Put your thumb down on the left half and a stick appears under it. Left and right steer; pull back to slow down, all the way back to brake.</td>
+</tr>
+<tr>
+<td>Touch wheel</td>
+<td>Drag left and right anywhere on the left half of the screen. How far you drag is how hard you turn.</td>
+</tr>
+<tr>
+<td>Tilt</td>
+<td>Hold the phone like a steering wheel. Tilt is calibrated when you pick it; tap <strong>Calibrate tilt</strong> if it drifts, or <strong>Invert tilt</strong> if it steers the wrong way.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Steering sensitivity</strong> scales how much the cycle turns for a given drag or tilt.
+<strong>Left-handed layout</strong> mirrors the screen: steer with your right thumb, buttons on the left.</p>
+<h2 id="speed">Speed<a class="headerlink" href="#speed" title="Permanent link">#</a></h2>
+<p>You ride at top speed by yourself, so you only have to think about slowing down:</p>
+<ul>
+<li><strong>Ease off</strong> by pulling the joystick back, or a controller's left stick or left trigger. The further
+  you pull, the slower you go, and all the way brakes hard. The first bit does nothing, so your thumb
+  can sag while you steer. On a keyboard, tap S to ease off and hold it to brake.</li>
+<li><strong>Brake at once</strong> by holding the BRAKE button or the open right side of the screen. With tilt, the
+  left side brakes too. Braking also tightens your turn.</li>
+</ul>
+<p>Easing off pauses your boost, which charges meanwhile and picks up again when you let go. Braking
+switches it off.</p>
+<h2 id="buttons">Buttons<a class="headerlink" href="#buttons" title="Permanent link">#</a></h2>
+<ul>
+<li><strong>JUMP</strong> hops over walls. You can jump again the moment you land. Your wake follows you through
+  the air, so a jump leaves an arch other riders can ride under. Turn on <strong>Shake to jump</strong> in
+  Settings and a quick shake of the phone jumps too, whatever steering you use.</li>
+<li><strong>BOOST</strong> burns the charge bar for a kick past top speed. It lets go by itself when the bar runs out.</li>
+<li><strong>ITEM</strong> uses the pickup you're holding. It only shows when you have one.</li>
+<li><strong>Sharp turns:</strong> swipe sideways with your other hand for an instant 90° turn that leaves a
+  square corner in your wake. Turn <strong>Swipe to turn</strong> off in Settings if you trigger it by accident.</li>
+</ul>
+<p><strong>Button size</strong> scales every on-screen button. <strong>Vibration</strong> buzzes on crashes, hits and pickups.</p>
+<h2 id="keyboard">Keyboard<a class="headerlink" href="#keyboard" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A / D or ← / →</td>
+<td>Steer</td>
+</tr>
+<tr>
+<td>Q / E</td>
+<td>Sharp turn left / right</td>
+</tr>
+<tr>
+<td>W, ↑ or Shift</td>
+<td>Boost</td>
+</tr>
+<tr>
+<td>S or ↓</td>
+<td>Slow down; hold to brake</td>
+</tr>
+<tr>
+<td>Space</td>
+<td>Jump</td>
+</tr>
+<tr>
+<td>F</td>
+<td>Use item</td>
+</tr>
+<tr>
+<td>Esc or P</td>
+<td>Pause</td>
+</tr>
+</tbody>
+</table>
+<h2 id="controllers">Controllers<a class="headerlink" href="#controllers" title="Permanent link">#</a></h2>
+<p>Any Bluetooth or USB controller Android recognises works. <a href="Linux.html#controllers">On Linux</a> you can also
+change the buttons.</p>
+<table>
+<thead>
+<tr>
+<th>Control</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Left stick or D-pad</td>
+<td>Steer; pull back to slow down</td>
+</tr>
+<tr>
+<td>L1 / R1</td>
+<td>Sharp turn left / right</td>
+</tr>
+<tr>
+<td>B or R2</td>
+<td>Boost</td>
+</tr>
+<tr>
+<td>L2</td>
+<td>Slow down; all the way brakes</td>
+</tr>
+<tr>
+<td>A</td>
+<td>Jump</td>
+</tr>
+<tr>
+<td>X or Y</td>
+<td>Use item</td>
+</tr>
+<tr>
+<td>Start</td>
+<td>Pause</td>
+</tr>
+</tbody>
+</table>
+<h2 id="camera">Camera<a class="headerlink" href="#camera" title="Permanent link">#</a></h2>
+<p><strong>Camera distance</strong> moves the chase camera closer or further back. <strong>Name tags over riders</strong>
+shows riders' names above their cycles.</p>
+    <p class="edit"><a href="https://github.com/lionblaze55/holotrace/edit/main/docs/Controls.md">Edit this page on GitHub</a></p>
+  </article>
+</div>
+</main>
+<footer class="foot">
+  <div class="wrap foot-row">
+    <p>Holotrace is free software under the <a href="https://github.com/lionblaze55/holotrace/blob/main/LICENSE">GPL-3.0</a>.</p>
+    <p><a href="https://github.com/lionblaze55/holotrace">Source</a> · <a href="https://github.com/lionblaze55/holotrace/issues">Report a bug</a> · <a href="../privacy.html">Privacy</a> · <a href="https://ko-fi.com/lionblaze55">Support on Ko-fi</a></p>
+  </div>
+</footer>
+<script src="../assets/site.js" defer></script>
+</body>
+</html>

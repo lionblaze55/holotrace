@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Architecture · Holotrace wiki</title>
+<meta name="description" content="A free, open-source light-cycle game for Android and Linux: deathmatch, arena and races, a campaign with a story, and multiplayer for up to eight.">
+<meta name="theme-color" content="#030814">
+<meta property="og:title" content="Architecture · Holotrace wiki">
+<meta property="og:description" content="A free, open-source light-cycle game for Android and Linux: deathmatch, arena and races, a campaign with a story, and multiplayer for up to eight.">
+<meta property="og:image" content="https://lionblaze55.github.io/holotrace/assets/shots/wakes.webp">
+<link rel="icon" href="../assets/favicon.png" type="image/png">
+<link rel="stylesheet" href="../assets/style.css">
+
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../index.html"><img src="../assets/icon.png" alt="" width="30" height="30"><span>Holotrace</span></a>
+    <nav class="top-nav" aria-label="Main">
+      <a href="../index.html#features">Features</a>
+      <a href="../wiki/index.html" aria-current="page">Wiki</a>
+      <a href="../changelog.html">Changelog</a>
+      <a href="../download.html">Download</a>
+      <a class="gh" href="https://github.com/lionblaze55/holotrace" aria-label="Source code on GitHub"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
+    </nav>
+  </div>
+</header>
+<main>
+
+<div class="wrap wiki">
+  <nav class="wiki-nav" aria-label="Wiki pages">
+    <p class="eyebrow">Wiki</p>
+    <a href="index.html">Overview</a>
+<a href="Getting-started.html">Getting started</a>
+<a href="Controls.html">Controls</a>
+<a href="Modes-and-maps.html">Modes and maps</a>
+<a href="Campaign.html">Campaign</a>
+<a href="Garage.html">Garage</a>
+<a href="Multiplayer.html">Multiplayer</a>
+<a href="Settings-and-performance.html">Settings and performance</a>
+<a href="Linux.html">Linux</a>
+<a href="Troubleshooting.html">Troubleshooting</a>
+<a href="Architecture.html" aria-current="page">Architecture</a>
+<a href="Building-and-testing.html">Building and testing</a>
+<a href="Desktop-preview.html">Desktop preview</a>
+<a href="Releasing.html">Releasing</a>
+  </nav>
+  <article class="prose">
+    <h1 id="architecture">Architecture<a class="headerlink" href="#architecture" title="Permanent link">#</a></h1>
+<p>Holotrace is plain Kotlin all the way down. There's no game engine. The game logic, the renderer and
+the sound synthesiser are ordinary Kotlin with no Android code, so they build and test on any
+computer. The menus, match loop and networking are written once in <code>shared/</code>, and the Android app and
+the Linux version each wrap it all in a window, controls and sound of their own.</p>
+<h2 id="modules">Modules<a class="headerlink" href="#modules" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Module</th>
+<th>What's in it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>:core</code></td>
+<td>The game: data (cycles, maps, campaign, story), the simulation, bots, match setup and results, the multiplayer protocol, the OpenGL ES 3 renderer and the synthesiser. JVM only, no Android.</td>
+</tr>
+<tr>
+<td><code>:app</code></td>
+<td>The Android app: the activity, touch and controller input, sound output and WebRTC.</td>
+</tr>
+<tr>
+<td><code>:pc</code></td>
+<td>The Linux version: the window, keyboard and mouse, sound output and updating itself. See <a href="Linux.html">Linux</a>.</td>
+</tr>
+<tr>
+<td><code>:desktop</code></td>
+<td>Draws game scenes with the real renderer to PNG files on a computer. See <a href="Desktop-preview.html">Desktop preview</a>.</td>
+</tr>
+<tr>
+<td><code>:shots</code></td>
+<td>Draws some of the menus to PNG files on a computer with Compose for Desktop.</td>
+</tr>
+</tbody>
+</table>
+<p><code>shared/</code> isn't a module. It's a folder of code that <code>:app</code>, <code>:pc</code> and <code>:shots</code> each compile
+themselves, because Android's Compose and the desktop one are different libraries with the same names
+in them. It can't use anything that only Android or only a computer has. When it needs something from
+the device (the clipboard, a delay, vibration), it asks through the interfaces in
+<code>platform/Platform.kt</code>, which each side implements.</p>
+<p><code>shared/src/main/assets/</code> holds files both versions ship. For now that's one small font,
+<code>emblems.ttf</code>, with the twelve rider emblems. Text in the menus uses the device's own fonts, and some
+phones draw symbols like the spade as colour emoji, so emblems are drawn with <code>emblemText</code> (in
+<code>ui/Theme.kt</code>), which uses this font. To add an emblem, add its symbol to <code>DesignSchema.EMBLEMS</code> and
+to the font; <code>./gradlew :shots:run --args="emblems"</code> draws them all to check.</p>
+<h2 id="where-things-are">Where things are<a class="headerlink" href="#where-things-are" title="Permanent link">#</a></h2>
+<pre><code>core/src/main/kotlin/io/github/lionblaze55/holotrace/core/
+  data/      cycles, paints, designs, arenas, skyways, map sizes, campaign events, the story
+  input/     Controls: sticks, keys, triggers and buttons in, what the game rides by out;
+             Binds: which key does what, and changing it
+  sim/       Game (rounds, the tick, movement, respawns, pickups), Walls (hits, glancing, rams),
+             Bots (bot steering), Cycle, Motion (physics constants and one cycle's movement),
+             Track (skyway geometry), Geometry (wake segments and the grid), events
+  match/     Lobby and Setup (lobby → match config), Teams, Results and Rewards, Save, MapVote
+  net/       Protocol (JSON messages), ClientWorld (a joined rider's copy of the match)
+  gfx/       Renderer and everything it draws; gfx/world (decks, skyways, sky), gfx/model (cycles, riders)
+  audio/     Synth (voices, motor, mixer), Sfx (every effect), Music and Songs (the soundtrack),
+             Dsp (oscillators, filters, echo, reverb)
+shared/src/main/kotlin/io/github/lionblaze55/holotrace/
+  platform/  Platform: everything the shared code asks of the device
+  game/      Engine (the game loop), Hud (the numbers the HUD shows)
+  session/   Session: one offline match, a hosted room or a joined room
+  net/       Transport (what carries a room's messages), Online (room codes), Rtc (what Online needs
+             from WebRTC), Lan (TCP and UDP discovery) and Updates (newer releases
+             on GitHub)
+  ui/        every screen, in Compose
+  store/     SaveStore (the save file)
+app/src/main/kotlin/io/github/lionblaze55/holotrace/
+  MainActivity.kt   the three layers: game view, Compose UI, touch controls
+  platform/  AndroidPlatform
+  game/      ControlsView, Tilt, Shake, Haptics
+  net/       AndroidRtc (WebRTC on Android)
+  audio/     AudioOut (plays the synthesiser through AudioTrack)
+pc/src/main/kotlin/io/github/lionblaze55/holotrace/pc/
+  Main       the window and the loop
+  Keyboard   which key does what
+  UiLayer    draws the menus over the game, and sends them the mouse and keyboard
+  GameTarget the picture the game draws into, which can be smaller than the window
+  PcRtc      WebRTC on Linux
+  JavaSound, PcPlatform
+</code></pre>
+<h2 id="how-a-frame-runs">How a frame runs<a class="headerlink" href="#how-a-frame-runs" title="Permanent link">#</a></h2>
+<p><code>Engine.frame</code> does everything below, once per display frame. On Android a <code>GLSurfaceView</code> calls it on
+the GL thread; on Linux the main loop does:</p>
+<ol>
+<li>Commands posted from the UI thread (start a match, pause, skip the intro) run first.</li>
+<li><strong>Simulate.</strong> The match advances in fixed steps of 1/60 s, however long the frame was, so the
+   game plays the same on a 60 Hz and a 120 Hz screen. Bots think inside these steps.</li>
+<li><strong>Interpolate.</strong> Positions are blended between the last two steps for smooth motion.</li>
+<li><strong>Draw.</strong> <code>Renderer.frame</code> draws the scene (see below).</li>
+<li><strong>Sound.</strong> The motor sound follows your speed; events from the step (crashes, pickups) queue
+   sounds on the synthesiser, which renders on its own audio thread.</li>
+<li><strong>HUD.</strong> A small <code>HudFrame</code> is published for Compose to draw over the game.</li>
+<li><strong>Resolution.</strong> <code>ResolutionGovernor</code> watches frame times and asks for a smaller picture to draw
+   (<code>Engine.onScale</code>) if the device is falling behind.</li>
+</ol>
+<p>Compose never touches the game directly. It reads <code>Engine.hud</code> once per frame and posts commands.</p>
+<p>The menus can be worked without a mouse or a finger: <code>ui/Focus.kt</code> draws the highlight, says where it
+starts on each screen and dialog, and keeps it inside a dialog. On Linux, <code>UiLayer</code> turns arrow keys
+nothing else wanted into moves of the highlight, and <code>Gamepad</code> presses those keys for a controller.
+On Android the system moves it for a D-pad by itself.</p>
+<p>Changing keys (Linux only) goes through <code>PlayerControls.rebindable</code>: each device names its keys and hands
+over the next press, <code>ui/Keys.kt</code> shows them, and <code>Settings.binds</code> keeps what was changed.</p>
+<p>On Android, Compose draws in a view of its own above the game. On Linux both draw into one window with
+one OpenGL context, one after the other, and each leaves OpenGL set up its own way. <code>UiLayer.draw</code> puts
+that right both ways: it tells Skia (which Compose draws with) to forget what it knew before drawing,
+and resets what the game's renderer relies on afterwards.</p>
+<h2 id="the-renderer">The renderer<a class="headerlink" href="#the-renderer" title="Permanent link">#</a></h2>
+<p>The renderer draws with OpenGL ES 3.0 through a small <code>Gl</code> interface, so the same code runs on a
+phone (<code>AndroidGl</code>) and a computer (<code>LwjglGl</code>). To be fast on budget phones it:</p>
+<ul>
+<li><strong>bakes</strong> each deck or skyway into a handful of big meshes grouped by look, so a venue is a few
+  draw calls rather than hundreds;</li>
+<li><strong>bakes the sky</strong> into a cube map once per venue;</li>
+<li>draws glows, sparks, voxels and stars <strong>instanced</strong>: one draw call for all of each kind;</li>
+<li>keeps every wake in a <strong>ring buffer</strong> of slots on the GPU and only uploads the slots that changed;</li>
+<li>caches shader uniforms and GL state so nothing is set twice.</li>
+</ul>
+<p>Draw order is: reflections (High only), solid things, clouds and sky, then see-through things.</p>
+<h2 id="multiplayer">Multiplayer<a class="headerlink" href="#multiplayer" title="Permanent link">#</a></h2>
+<p>The host runs the real match. Riders who joined run <code>ClientWorld</code>, which shows the host's snapshots
+slightly in the past (110 ms) so other riders move smoothly, and predicts their own cycle so it
+responds instantly. Messages are small JSON objects; every type is listed at the top of
+<code>core/.../net/Protocol.kt</code>. A snapshot describes each cycle as a plain list of numbers to stay small;
+<code>CycleField</code>, in the same file, gives every place in the list its name, and both ends use only the names.
+To send something new about a cycle, add a field there, fill it in <code>Snapshots.cycle</code> and read it in
+<code>ClientWorld.readCycle</code>.</p>
+<p>Everyone in a room must have the same version of the game, since each side works out maps and physics
+from its own code. The rider sends its version in its hello and the host turns away any other
+(<code>versionMismatch</code> in <code>session/Session.kt</code>), so rules and messages can change freely between versions.</p>
+<p>Two transports carry the messages, both behind the same interfaces (<code>net/Transport.kt</code>):</p>
+<ul>
+<li><strong>Online</strong> (<code>net/Online.kt</code>): PeerJS's public server introduces the players, then they talk over
+  a WebRTC data channel, through a TURN relay if needed. Android and Linux have different WebRTC
+  libraries, so <code>Online</code> goes through the small <code>Rtc</code> interface, which each side implements.</li>
+<li><strong>LAN</strong> (<code>net/Lan.kt</code>): TCP on port 47730, one JSON message per line, and UDP broadcast on port
+  47731 so rooms can be found. Each connection writes on a thread of its own: Android refuses
+  network work on the UI thread, where most of a lobby's messages come from.</li>
+</ul>
+<h2 id="hitting-things">Hitting things<a class="headerlink" href="#hitting-things" title="Permanent link">#</a></h2>
+<p><code>sim/Walls.kt</code> holds everything a cycle can run into. Each tick, after every cycle has moved,
+<code>Game.moveAll</code> checks each cycle's path for the first thing it crossed: the deck edge, a raised
+deck's side, or a wake. A shallow enough hit glances (the limit depends on speed and armor, see
+<code>Physics.glanceLimit</code>); anything steeper shatters the cycle, unless an Aegis shield takes it.</p>
+<p>A glance is a bounce, not a corner: a cycle that sees a wall coming within its body's width starts
+curving in along an arc, touches alongside it, bounces off (the speed into the wall comes back out
+halved, friction scrubs speed along it) and curves out again. Wakes are laid only after every hit
+is settled, so a bounced cycle's own wake never pokes through the wall it hit.</p>
+<p>A wake is laid from the middle of the cycle but only counts from the back tyre: <code>Cycle.wakeStart</code> is
+that point, worked out each tick from the cycle's length (<code>Chassis.half</code>), and both the hits
+(<code>Game.solid</code>) and the drawing (<code>Trails</code>) stop there. A test keeps the lengths matching the models.
+Walls are drawn 1.15 m tall (<code>TrailKit.WALL_H</code>), about the height of a back wheel, so they run level
+into the tyre; behind a smaller tyre they slope down to it over 10 m. That's only the look: for hits a
+wake is the same height all along, on every cycle. How high you must be to clear one is
+<code>Physics.wakeBlocks</code>, which the host, riders who joined and the bots all use.</p>
+<p>Ahead of that point is the cycle, and <code>contact</code> settles two of them touching. Each is a line down its
+middle with half a cycle's width round it. In an arena a head-on ram is won by whoever hits harder,
+weight times speed (<code>headOn</code>), and a nose driven into a side shatters it if it's hard enough
+(<code>sideRam</code>, <code>Physics.SIDE_RAM</code>). Anything else is a shove: they're knocked apart by weight, drag each
+other along a little, and curve onto their new line like a glance (<code>redirect</code>).</p>
+<h2 id="raised-decks-and-jumping">Raised decks and jumping<a class="headerlink" href="#raised-decks-and-jumping" title="Permanent link">#</a></h2>
+<p>Arenas are flat floors with raised decks on them: boxes, discs, rings, ramps, diamond jumps and
+bridges (<code>data/Arenas.kt</code>). Floors are layered: <code>Arena.groundAt(x, z, y)</code> is the tallest surface
+under a cycle that it can be on from its height, so a bridge (a deck with a <code>slab</code> thickness) and
+anything sitting on one (<code>lift</code>) only count for cycles up at that level, and cycles below ride
+underneath. <code>Arena.slabAt</code> finds a cycle inside a bridge's slab: coming from outside it's a hit on
+its side (<code>ledgeHit</code>), from below it bumps its head (<code>Game.underBridge</code>). On a deck, a cycle keeps
+the upward speed the ground gave it, so riding over a crest or off a ramp top at speed throws it
+into the air. Launch pads throw it about 11 m up. A rise in the ground is a wall only if it's taller
+than a cycle can step up (<code>Physics.STEP_UP</code>) and steeper than any slope (<code>Physics.CLIMB</code>), measured
+over the distance the cycle covered that tick; the steep top of a jump taken fast is neither.
+A ramp's sloping sides throw a cycle up (<code>Arena.bankSlope</code>, <code>bankLaunch</code>), and they carry on a little
+past the top of the ramp, so riding up along a side lands you on the deck instead of in its edge.</p>
+<h2 id="the-map-vote">The map vote<a class="headerlink" href="#the-map-vote" title="Permanent link">#</a></h2>
+<p><code>core/.../match/MapVote.kt</code> holds the rules. The host's <code>Session</code> puts every map in the pool to
+the vote, counts votes, and ends the vote when everyone has voted or the clock runs out. On a tie the host picks
+the winner, and every phone plays the same tie spin, worked out by <code>TieSpin</code> from the tied maps and
+the winner. <code>ui/MapVote.kt</code> draws it; <code>ui/MapVoteScreen.kt</code> connects it to the session.</p>
+<h2 id="adding-a-map">Adding a map<a class="headerlink" href="#adding-a-map" title="Permanent link">#</a></h2>
+<p><strong>An arena</strong> is one entry in <code>Arenas.build()</code> (<code>core/.../data/Arenas.kt</code>): an id, a name, a line
+of description, the edge as a polygon (<code>circle</code>, <code>rect</code>, <code>capsule</code>, <code>hex</code>, <code>star</code>, <code>ellipse</code>), a
+rough radius, a light colour, and any raised decks and launch pads. Lay it out at the compact size
+the others use; <code>openOut</code> scales positions and deck sizes up for its size, but keeps ramps,
+kickers and diamonds their real size so they're as steep everywhere. Then give it a size in
+<code>Arenas.SIZES</code>.</p>
+<ul>
+<li>Raised decks: <code>deckBox</code>, <code>deckCircle</code>, <code>ring</code>, <code>bridge</code>, <code>diamond</code>, <code>kicker</code>, and <code>up</code> for a
+  ramp onto a deck. <code>up</code> takes the middle of the ramp's top edge (where it meets the deck) and works
+  out its length from the height; a ramp between two levels sets <code>base</code> to the lower one, and one
+  on a bridge sets <code>lift</code> too.</li>
+<li>Anything taller than a jump (about 2.6 m) needs a ramp up to it, or a launch pad that clears it.
+  Jumps under a bridge must throw nobody into its underside, and no jump should throw riders off
+  the edge. <code>LevelsTest</code> checks all of this: it rides up every ramp, over every diamond from all
+  four sides, and under every bridge.</li>
+<li>Check it with <code>./gradlew :desktop:run --args="view:&lt;id&gt;:50:34:0.95@high"</code> (from above) and
+  <code>./gradlew :shots:run --args="cards:&lt;id&gt;"</code> (its vote card), then run the tests: <code>MatchTest</code>
+  plays bot matches on every arena.</li>
+</ul>
+<p><strong>A skyway</strong> is a <code>TrackDef</code> in <code>Tracks.ALL</code>, laid out with a <code>Course</code> (<code>data/Course.kt</code>): you describe
+the road piece by piece (<code>straight(220.0)</code>, <code>left(180.0, 14.0)</code> for a hairpin, <code>right(45.0, 26.0)</code>)
+with climbs and drops, drop named marks along the way, and <code>close()</code> finds the turn, straight, turn
+back to the start. Marks place the boost strips, gaps, tunnels, width changes and blockades
+(<code>block</code>, <code>gate</code>, <code>chicane</code>, <code>tall = true</code> for ones you can't jump). Then run:</p>
+<ul>
+<li><code>TrackLayoutTest</code>: the road never meets itself at the same height, no corner folds the road, and
+  every blockade fits and leaves a way past. <code>-Pholotrace.trackdump=&lt;folder&gt;</code> writes the layouts
+  out as JSON for plotting.</li>
+<li><code>MatchTest</code>: bots finish every track without falling into gaps or hitting too many blockades.</li>
+<li><code>RaceDiagTest</code> with <code>-Pholotrace.racediag=&lt;id&gt;</code> (or <code>all</code>): wins and places per bike, lead
+  changes, crashes per lap and where they happen, slipstream use, and each bike's solo lap time.</li>
+</ul>
+<h2 id="sound">Sound<a class="headerlink" href="#sound" title="Permanent link">#</a></h2>
+<p>All sound is synthesised in <code>core/.../audio</code>; nothing is a recording.</p>
+<ul>
+<li><code>Synth.kt</code> has the voices (a note is a few oscillators or noise, a filter and an envelope), the
+  motor, and the stereo mixer: an echo in time with the music, a reverb, a compressor.</li>
+<li><code>Sfx.kt</code> has every sound effect, each a few layers of <code>tone</code>, <code>noise</code> and <code>fm</code>. Pitched parts
+  come from <code>note()</code>, which returns notes in the key of the music that's playing.</li>
+<li><code>Songs.kt</code> is the soundtrack as data: chords, one-bar patterns for drums, bass, chord stabs and
+  arpeggio, melodies, and a form (which layers play in which section, and how the sweep filter
+  moves). The top of the file explains the notation. <code>Music.kt</code> is the sequencer that plays it
+  and its instruments.</li>
+<li>The kick ducks the bass and chords (the "pump"), and a low-pass filter over them opens through
+  a build-up. <code>Synth.drop()</code> jumps a piece to its first drop; the game calls it on GO.</li>
+<li>Match music is written to hold steady once it has dropped. Two layers do that: the undertow (<code>u</code>),
+  a deep pulse on its own bus that the filter and the pump leave alone, and the tick (<code>t</code>), a light
+  click on every sixteenth. A piece also has a loop point (<code>Song.loop</code>): after the first time
+  through it goes round from there, so the opening written for the flyover isn't heard mid-match.
+  <code>SynthTest.matchMusicHoldsSteady</code> fails if a piece goes quiet for a couple of seconds.</li>
+<li>Each effect asks for its own amount of echo and room; <code>Synth.SFX_SPACE</code> scales all of those at
+  once, and is the one number to change if effects sound too wet or too dry. The motor is a low
+  buzz over a deep hum (<code>Synth.Motor</code>).</li>
+</ul>
+<p>To hear a change without a phone, run the tests with a folder to write to:</p>
+<pre><code class="language-sh">./gradlew :core:test --tests '*SynthTest*' -Pholotrace.audio=/tmp/audio
+</code></pre>
+<p>Every piece of music and every effect lands there as a WAV file.</p>
+<h2 id="cycle-models">Cycle models<a class="headerlink" href="#cycle-models" title="Permanent link">#</a></h2>
+<p><code>gfx/model/Chassis.kt</code> builds each chassis from a list of hull sections (<code>Spec.b</code>), its wheels, a
+pattern of colour on the flanks and one signature part; <code>Rider.kt</code> sits the rider on it. The
+result is cached per design. Two-wheel cycles lean into turns (<code>CycleAnim</code> in <code>gfx/CycleRender.kt</code>).
+The Bastion stays flat. Its front wheels sit out beside the nose, and the body reaches each one
+with a pod that sweeps up over the back of the tyre the way a bike's shell does, joined to the
+nose by a short arm of hull that stays behind the tyre (<code>pod</code>). Check a change with the <code>cycle:</code> preview scene.</p>
+<h2 id="saving">Saving<a class="headerlink" href="#saving" title="Permanent link">#</a></h2>
+<p><code>SaveStore</code> keeps one JSON file in the app's private storage (on Linux, <code>~/.local/share/holotrace</code>), written atomically (to a temporary
+file, then renamed) so a crash can't corrupt it. <code>core/.../match/Save.kt</code> defines what's in it.</p>
+<h2 id="conventions">Conventions<a class="headerlink" href="#conventions" title="Permanent link">#</a></h2>
+<ul>
+<li>Every file starts with a comment saying what it's for. Public classes and functions have KDoc.</li>
+<li>Distances are metres, angles radians, times seconds, unless a name says otherwise (<code>ms</code>, <code>deg</code>).</li>
+<li>Colours are <code>0xRRGGBB</code> ints in data and <code>#rrggbb</code> strings in designs.</li>
+<li>Nothing in <code>:core</code> or <code>shared/</code> may import Android. The build would fail anyway: <code>:core</code> is a plain
+  JVM module, and <code>shared/</code> is compiled for Linux too.</li>
+</ul>
+    <p class="edit"><a href="https://github.com/lionblaze55/holotrace/edit/main/docs/Architecture.md">Edit this page on GitHub</a></p>
+  </article>
+</div>
+</main>
+<footer class="foot">
+  <div class="wrap foot-row">
+    <p>Holotrace is free software under the <a href="https://github.com/lionblaze55/holotrace/blob/main/LICENSE">GPL-3.0</a>.</p>
+    <p><a href="https://github.com/lionblaze55/holotrace">Source</a> · <a href="https://github.com/lionblaze55/holotrace/issues">Report a bug</a> · <a href="../privacy.html">Privacy</a> · <a href="https://ko-fi.com/lionblaze55">Support on Ko-fi</a></p>
+  </div>
+</footer>
+<script src="../assets/site.js" defer></script>
+</body>
+</html>

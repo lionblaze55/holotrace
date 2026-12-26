@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Releasing · Holotrace wiki</title>
+<meta name="description" content="A free, open-source light-cycle game for Android and Linux: deathmatch, arena and races, a campaign with a story, and multiplayer for up to eight.">
+<meta name="theme-color" content="#030814">
+<meta property="og:title" content="Releasing · Holotrace wiki">
+<meta property="og:description" content="A free, open-source light-cycle game for Android and Linux: deathmatch, arena and races, a campaign with a story, and multiplayer for up to eight.">
+<meta property="og:image" content="https://lionblaze55.github.io/holotrace/assets/shots/wakes.webp">
+<link rel="icon" href="../assets/favicon.png" type="image/png">
+<link rel="stylesheet" href="../assets/style.css">
+
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../index.html"><img src="../assets/icon.png" alt="" width="30" height="30"><span>Holotrace</span></a>
+    <nav class="top-nav" aria-label="Main">
+      <a href="../index.html#features">Features</a>
+      <a href="../wiki/index.html" aria-current="page">Wiki</a>
+      <a href="../changelog.html">Changelog</a>
+      <a href="../download.html">Download</a>
+      <a class="gh" href="https://github.com/lionblaze55/holotrace" aria-label="Source code on GitHub"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
+    </nav>
+  </div>
+</header>
+<main>
+
+<div class="wrap wiki">
+  <nav class="wiki-nav" aria-label="Wiki pages">
+    <p class="eyebrow">Wiki</p>
+    <a href="index.html">Overview</a>
+<a href="Getting-started.html">Getting started</a>
+<a href="Controls.html">Controls</a>
+<a href="Modes-and-maps.html">Modes and maps</a>
+<a href="Campaign.html">Campaign</a>
+<a href="Garage.html">Garage</a>
+<a href="Multiplayer.html">Multiplayer</a>
+<a href="Settings-and-performance.html">Settings and performance</a>
+<a href="Linux.html">Linux</a>
+<a href="Troubleshooting.html">Troubleshooting</a>
+<a href="Architecture.html">Architecture</a>
+<a href="Building-and-testing.html">Building and testing</a>
+<a href="Desktop-preview.html">Desktop preview</a>
+<a href="Releasing.html" aria-current="page">Releasing</a>
+  </nav>
+  <article class="prose">
+    <h1 id="releasing">Releasing<a class="headerlink" href="#releasing" title="Permanent link">#</a></h1>
+<p>Releases are built from a commit, published on GitHub, and picked up by the app's built-in
+updater.</p>
+<h2 id="making-a-release">Making a release<a class="headerlink" href="#making-a-release" title="Permanent link">#</a></h2>
+<ol>
+<li>Add a section for the new version at the top of <code>CHANGELOG.md</code> (<code>## 2.1.0</code>, then the notes).</li>
+<li>Bump <code>versionCode</code> and <code>versionName</code> in <code>app/build.gradle.kts</code> and push to <code>main</code>.</li>
+<li>Publish it, in one of two ways:</li>
+</ol>
+<p><strong>From a signed build on your computer.</strong> Run <code>tools/drop-release.sh</code>. It builds the signed
+release APK and force-pushes it to the <code>apk-drop</code> branch together with its version and the
+<code>main</code> commit it was built from. The <strong>Publish APK</strong> workflow on that branch
+(<code>tools/publish-apk.yml</code>, copied there by the script) creates the tag <code>v&lt;version&gt;</code> and a GitHub
+release with that version's changelog section and the APK. It also builds the Linux version from the
+same commit (<code>tools/pack-linux.sh</code>) and attaches that, then rebuilds the website.</p>
+<p><strong>Fully on GitHub.</strong> If the signing key is in the repository secrets (below), the <strong>Release</strong>
+workflow does all of it whenever <code>versionName</code> changes on <code>main</code>. Without the secrets it skips
+quietly.</p>
+<p>A version that already has a release is never published twice.</p>
+<h2 id="the-built-in-updater">The built-in updater<a class="headerlink" href="#the-built-in-updater" title="Permanent link">#</a></h2>
+<p><code>net/Updates.kt</code> asks <code>api.github.com/repos/lionblaze55/holotrace/releases/latest</code> for the newest release
+and downloads the file for this device: the one ending in <code>.apk</code>, or in <code>-linux-x64.tar.gz</code>
+(<code>Platform.updateFile</code>). For that to keep working:</p>
+<ul>
+<li>tag releases <code>v&lt;versionName&gt;</code>, like <code>v2.1.0</code>;</li>
+<li>attach one APK, signed with the same key as before, and one Linux build, each with its <code>.sha256</code> next
+  to it: a download that doesn't match its checksum is thrown away;</li>
+<li>the release text becomes the popup's notes (the <code>**Install:**</code> footer is dropped).</li>
+</ul>
+<p>It checks when the app opens (at most every 6 hours) if Settings › Check for updates when the
+app opens is on, and whenever you tap Check for updates now.</p>
+<p>Installing is different on each. Android downloads to the app's cache and hands the APK to the system's
+installer through the FileProvider. Linux (<code>:pc</code>, <code>Updater.kt</code>) unpacks into <code>.update</code> inside the game's
+folder, closes, and a short shell script swaps <code>bin</code> and <code>lib</code> for the new ones and starts the game. If the
+swap fails, the old ones go back. So those two folders must stay the only things in the Linux download.</p>
+<p>To try it, set <code>versionName</code> to something old, build with <code>./gradlew :pc:createDistributable</code>, and run
+the result: it should offer the latest release.</p>
+<h2 id="signing">Signing<a class="headerlink" href="#signing" title="Permanent link">#</a></h2>
+<p>Every release must be signed with the same key, or Android refuses to install it as an update.
+Keep a backup of the keystore.</p>
+<table>
+<thead>
+<tr>
+<th>Secret / variable</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>HOLOTRACE_KEYSTORE_BASE64</code> (secret)</td>
+<td>The keystore, base64-encoded</td>
+</tr>
+<tr>
+<td><code>HOLOTRACE_KEYSTORE_PASSWORD</code></td>
+<td>Keystore password</td>
+</tr>
+<tr>
+<td><code>HOLOTRACE_KEY_ALIAS</code></td>
+<td>Key alias</td>
+</tr>
+<tr>
+<td><code>HOLOTRACE_KEY_PASSWORD</code></td>
+<td>Key password</td>
+</tr>
+</tbody>
+</table>
+<p>Locally, <code>./gradlew assembleRelease</code> reads the same names from environment variables, with
+<code>HOLOTRACE_KEYSTORE</code> as the path to the file. Without them, release builds use the debug key.</p>
+<p>The Linux version isn't signed.</p>
+<h2 id="the-website">The website<a class="headerlink" href="#the-website" title="Permanent link">#</a></h2>
+<p><code>site/build.py</code> builds the site and the <strong>Website</strong> workflow publishes it to the <code>gh-pages</code> branch, which GitHub Pages serves,
+whenever <code>site/</code>, <code>docs/</code>, <code>CHANGELOG.md</code> or <code>README.md</code> change, and after each release.</p>
+<ul>
+<li>Landing page: <code>site/pages/index.html</code>; shared header and footer: <code>site/template.html</code>.</li>
+<li>Styles: <code>site/assets/style.css</code>. Screenshots: <code>site/assets/shots/</code>, rendered with the
+  <a href="Desktop-preview.html">desktop preview</a> and saved as WebP.</li>
+<li>Wiki pages are the files in <code>docs/</code>; add new ones to the <code>WIKI</code> list in <code>site/build.py</code>.</li>
+</ul>
+<p>Preview locally:</p>
+<pre><code>pip install markdown
+python site/build.py
+python -m http.server -d _site
+</code></pre>
+<p>To refresh the screenshots, render them with the desktop preview (<code>desktop/out/</code>) or the menu shots
+(<code>shots/out/</code>) and save them into <code>site/assets/shots/</code> as WebP.</p>
+<p>Don't commit films. Every version of a file stays in the repository's history for good, and three films
+already make up most of its size. Put a new one on YouTube or attach it to a GitHub release, and link to
+it from <code>site/pages/index.html</code>.</p>
+    <p class="edit"><a href="https://github.com/lionblaze55/holotrace/edit/main/docs/Releasing.md">Edit this page on GitHub</a></p>
+  </article>
+</div>
+</main>
+<footer class="foot">
+  <div class="wrap foot-row">
+    <p>Holotrace is free software under the <a href="https://github.com/lionblaze55/holotrace/blob/main/LICENSE">GPL-3.0</a>.</p>
+    <p><a href="https://github.com/lionblaze55/holotrace">Source</a> · <a href="https://github.com/lionblaze55/holotrace/issues">Report a bug</a> · <a href="../privacy.html">Privacy</a> · <a href="https://ko-fi.com/lionblaze55">Support on Ko-fi</a></p>
+  </div>
+</footer>
+<script src="../assets/site.js" defer></script>
+</body>
+</html>

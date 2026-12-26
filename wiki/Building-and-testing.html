@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Building and testing · Holotrace wiki</title>
+<meta name="description" content="A free, open-source light-cycle game for Android and Linux: deathmatch, arena and races, a campaign with a story, and multiplayer for up to eight.">
+<meta name="theme-color" content="#030814">
+<meta property="og:title" content="Building and testing · Holotrace wiki">
+<meta property="og:description" content="A free, open-source light-cycle game for Android and Linux: deathmatch, arena and races, a campaign with a story, and multiplayer for up to eight.">
+<meta property="og:image" content="https://lionblaze55.github.io/holotrace/assets/shots/wakes.webp">
+<link rel="icon" href="../assets/favicon.png" type="image/png">
+<link rel="stylesheet" href="../assets/style.css">
+
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../index.html"><img src="../assets/icon.png" alt="" width="30" height="30"><span>Holotrace</span></a>
+    <nav class="top-nav" aria-label="Main">
+      <a href="../index.html#features">Features</a>
+      <a href="../wiki/index.html" aria-current="page">Wiki</a>
+      <a href="../changelog.html">Changelog</a>
+      <a href="../download.html">Download</a>
+      <a class="gh" href="https://github.com/lionblaze55/holotrace" aria-label="Source code on GitHub"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
+    </nav>
+  </div>
+</header>
+<main>
+
+<div class="wrap wiki">
+  <nav class="wiki-nav" aria-label="Wiki pages">
+    <p class="eyebrow">Wiki</p>
+    <a href="index.html">Overview</a>
+<a href="Getting-started.html">Getting started</a>
+<a href="Controls.html">Controls</a>
+<a href="Modes-and-maps.html">Modes and maps</a>
+<a href="Campaign.html">Campaign</a>
+<a href="Garage.html">Garage</a>
+<a href="Multiplayer.html">Multiplayer</a>
+<a href="Settings-and-performance.html">Settings and performance</a>
+<a href="Linux.html">Linux</a>
+<a href="Troubleshooting.html">Troubleshooting</a>
+<a href="Architecture.html">Architecture</a>
+<a href="Building-and-testing.html" aria-current="page">Building and testing</a>
+<a href="Desktop-preview.html">Desktop preview</a>
+<a href="Releasing.html">Releasing</a>
+  </nav>
+  <article class="prose">
+    <h1 id="building-and-testing">Building and testing<a class="headerlink" href="#building-and-testing" title="Permanent link">#</a></h1>
+<h2 id="what-you-need">What you need<a class="headerlink" href="#what-you-need" title="Permanent link">#</a></h2>
+<ul>
+<li>JDK 17 or newer (the build uses 21 if you have it, and targets 17).</li>
+<li>The Android SDK with platform 35 and build-tools 35. Android Studio installs these, or use the
+  command-line tools. Point Gradle at the SDK with <code>ANDROID_HOME</code> or a <code>local.properties</code> file
+  containing <code>sdk.dir=/path/to/sdk</code>.</li>
+</ul>
+<p>Gradle itself comes with the project (<code>./gradlew</code>).</p>
+<h2 id="building">Building<a class="headerlink" href="#building" title="Permanent link">#</a></h2>
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Builds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>./gradlew assembleDebug</code></td>
+<td>A debug APK in <code>app/build/outputs/apk/debug/</code></td>
+</tr>
+<tr>
+<td><code>./gradlew assembleRelease</code></td>
+<td>A minified release APK in <code>app/build/outputs/apk/release/</code> (signing below)</td>
+</tr>
+<tr>
+<td><code>./gradlew installDebug</code></td>
+<td>Builds and installs on a phone connected over USB</td>
+</tr>
+<tr>
+<td><code>./gradlew :pc:run</code></td>
+<td>Builds and runs the Linux version</td>
+</tr>
+<tr>
+<td><code>./gradlew :pc:createDistributable</code></td>
+<td>The Linux version with Java inside it, in <code>pc/build/compose/binaries/main/app/</code></td>
+</tr>
+<tr>
+<td><code>./gradlew :pc:packageUberJarForCurrentOS</code></td>
+<td>The Linux version as one jar that needs Java 17 or newer, in <code>pc/build/compose/jars/</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>createDistributable</code> packs the Java it was built with, and that decides which systems the result runs
+on. Use <a href="https://adoptium.net">Temurin</a>, which runs on old distributions; a distribution's own Java
+only runs on that release or newer.</p>
+<p>Release builds are signed with the key named by these environment variables. Without them they're
+signed with the debug key, which is fine for testing but can't update a release install.</p>
+<table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>HOLOTRACE_KEYSTORE</code></td>
+<td>Path to the keystore file</td>
+</tr>
+<tr>
+<td><code>HOLOTRACE_KEYSTORE_PASSWORD</code></td>
+<td>Keystore password</td>
+</tr>
+<tr>
+<td><code>HOLOTRACE_KEY_ALIAS</code></td>
+<td>Key alias</td>
+</tr>
+<tr>
+<td><code>HOLOTRACE_KEY_PASSWORD</code></td>
+<td>Key password</td>
+</tr>
+</tbody>
+</table>
+<h2 id="testing">Testing<a class="headerlink" href="#testing" title="Permanent link">#</a></h2>
+<pre><code>./gradlew :core:test
+</code></pre>
+<p>runs the tests in <code>core/src/test/</code>. They need no phone and take about a minute:</p>
+<ul>
+<li><strong>MatchTest</strong> plays bot matches on every arena and skyway at two skill levels and checks they
+  finish properly: no one stuck, no one falling through the world, rounds and laps counted.</li>
+<li><strong>GlanceTest</strong> rides a cycle into a wake at different angles, speeds and weights and checks it
+  glances or shatters as it should, stays on its own side, and leaves at an angle (and speed) that
+  follows from how it hit; throws riders into a corner from every angle to check nobody gets
+  through a wall; and checks head-on rams go to the harder hitter.</li>
+<li><strong>BumpTest</strong> checks that wakes start at the back tyre, and what a shove, a side ram and riding into
+  a wake each do.</li>
+<li><strong>LevelsTest</strong> checks the Oval's diamond throws you into the air, launch pads reach the tallest
+  decks, and every raised deck has a way up.</li>
+<li><strong>ProtocolTest</strong> sends a lobby and a match across the protocol and checks a rider who joined sees
+  what the host sees.</li>
+<li><strong>WakeJumpTest</strong> jumps a wake in someone else's room from many distances and checks a jump that clears
+  for the host clears on your screen too.</li>
+<li><strong>MapVoteTest</strong> checks map sizes, pools, vote counting, ties, and that the tie spin lands on the
+  winner.</li>
+<li><strong>SynthTest</strong> renders every sound and piece of music and checks it's audible, doesn't clip, that
+  each piece's patterns are whole bars, and that it renders faster than
+  real time.</li>
+<li><strong>DesignTest</strong> checks designs survive being shared as JSON.</li>
+<li><strong>DocsTest</strong> checks the README and wiki still say the right number of maps, their sizes and every
+  cycle's stats.</li>
+<li><strong>WheelClearTest</strong> builds every cycle at several lengths, widths and wheel sizes and checks no
+  part of the body sits inside the open middle of a wheel, where it would show through.</li>
+</ul>
+<p><code>./gradlew :pc:test</code> runs the tests of the Linux version and of the networking it shares with the
+Android app:</p>
+<ul>
+<li><strong>KeyboardTest</strong> checks what each key does.</li>
+<li><strong>UpdateTest</strong> finds a newer release, turns down a damaged download, and swaps a new version in.</li>
+<li><strong>LanTest</strong> opens a LAN room and joins it over real sockets.</li>
+<li><strong>RoomTest</strong> joins a room with a whole session on each side, and checks a different version is turned away
+  with the reason.</li>
+<li><strong>OnlineTest</strong> hosts and joins with a room code over real WebRTC, with a stand-in for the public
+  room server.</li>
+</ul>
+<p>The GitHub <strong>Build</strong> workflow runs <code>assembleDebug</code> and every test on each push and keeps the debug
+APK as a download.</p>
+<h2 id="checking-how-things-look-without-a-phone">Checking how things look without a phone<a class="headerlink" href="#checking-how-things-look-without-a-phone" title="Permanent link">#</a></h2>
+<ul>
+<li><code>./gradlew :desktop:run --args="arena:basin:8"</code> draws a game scene to a PNG. See
+  <a href="Desktop-preview.html">Desktop preview</a>.</li>
+<li><code>./gradlew :shots:run</code> draws the main menu, the cycle stats and the map vote to PNGs in <code>shots/out/</code>.</li>
+</ul>
+<h2 id="code-style">Code style<a class="headerlink" href="#code-style" title="Permanent link">#</a></h2>
+<p>Kotlin, four spaces, lines up to about 160 characters (the menus' help text runs longer). One statement per
+line, except for short ones that belong together, like <code>c.x = x; c.z = z</code>. A function that
+needs comments to mark its stages is better split into one function per stage; most fit on a screen. Every file starts with a comment saying what
+it's for, and public classes and functions have KDoc. Keep <code>:core</code> and <code>shared/</code> free of Android imports.</p>
+<h2 id="tidying-the-code-without-changing-the-game">Tidying the code without changing the game<a class="headerlink" href="#tidying-the-code-without-changing-the-game" title="Permanent link">#</a></h2>
+<p><code>SameGameTest</code> tells you whether a change made any difference. It plays bot matches on many maps, both as
+the host and as a rider who joined, builds every map and every cycle, and takes a fingerprint of each.
+Record them before you start, then check after each step:</p>
+<pre><code>./gradlew :core:test --tests '*SameGame*' -Pholotrace.same=record
+./gradlew :core:test --tests '*SameGame*' -Pholotrace.same=check
+</code></pre>
+<p>It takes under a minute, and lists whatever changed. If you meant to change something, look for anything on
+the list that you didn't expect, then record again. It doesn't cover sound, the menus or how the renderer
+draws: for those, listen and look.</p>
+<h2 id="balance-check">Balance check<a class="headerlink" href="#balance-check" title="Permanent link">#</a></h2>
+<p><code>BalanceTest</code> puts two bots on each cycle, all at the same skill, and plays many races and arena
+matches, then prints how each cycle did. It only runs when asked for:</p>
+<pre><code>./gradlew :core:test --tests '*BalanceTest*' -Pholotrace.balance=40
+</code></pre>
+<p>Add <code>-Pholotrace.balance.races=1</code> to skip the arena matches. The aim isn't
+even wins everywhere: each cycle should have maps it's the best pick on and none should be hopeless.
+Run it after changing any stat, the driving model or a track.</p>
+<p><code>ArenaDiagTest</code> does the same for the arena in more detail: wins, shatters and average speed per
+cycle, in deathmatch and arena rounds, on every deck. Bots flatter the Bastion in arena rounds,
+because a cycle that turns wide doesn't box itself in; people don't have that trouble.</p>
+<pre><code>./gradlew :core:test --tests '*ArenaDiagTest*' -Pholotrace.arenadiag=8
+</code></pre>
+<h2 id="network-check">Network check<a class="headerlink" href="#network-check" title="Permanent link">#</a></h2>
+<p><code>NetSimTest</code> plays whole matches as they'd go online: a host, two riders on other phones each
+running their own copy of the match from the snapshots they receive, and bots. Every message goes
+through a simulated connection (LAN, Wi-Fi, mobile with lag spikes, or bad). For each match it
+prints how far riders' own cycles and other riders were drawn from the truth, how often anything
+jumped, how far behind other riders were shown, crashes per minute for riders against the host,
+deaths from a wake not yet on the rider's screen, bandwidth, and whether every event and the
+results arrived. A quick mobile check always runs with the other tests; the full set is opt-in:</p>
+<pre><code>./gradlew :core:test --tests '*NetSimTest*every*' -Pholotrace.net=arena -i
+</code></pre>
+<p>Use <code>=1</code> for everything, <code>=race</code> for races, <code>=dm</code> for deathmatch on each connection, or a map name
+for that map on LAN. <code>-Pholotrace.netdebug=1</code> prints each crash, jump and snap as it happens.
+Run it after changing the protocol, prediction, smoothing or anything that moves cycles.</p>
+<h2 id="timings">Timings<a class="headerlink" href="#timings" title="Permanent link">#</a></h2>
+<p><code>PerfTest</code> times the work done each frame on the CPU: a simulation tick with eight bots, encoding
+and reading a snapshot, the rider's prediction and one second of sound:</p>
+<pre><code>./gradlew :core:test --tests '*PerfTest*' -Pholotrace.perf=1 -i
+</code></pre>
+    <p class="edit"><a href="https://github.com/lionblaze55/holotrace/edit/main/docs/Building-and-testing.md">Edit this page on GitHub</a></p>
+  </article>
+</div>
+</main>
+<footer class="foot">
+  <div class="wrap foot-row">
+    <p>Holotrace is free software under the <a href="https://github.com/lionblaze55/holotrace/blob/main/LICENSE">GPL-3.0</a>.</p>
+    <p><a href="https://github.com/lionblaze55/holotrace">Source</a> · <a href="https://github.com/lionblaze55/holotrace/issues">Report a bug</a> · <a href="../privacy.html">Privacy</a> · <a href="https://ko-fi.com/lionblaze55">Support on Ko-fi</a></p>
+  </div>
+</footer>
+<script src="../assets/site.js" defer></script>
+</body>
+</html>

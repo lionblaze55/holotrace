@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modes and maps · Holotrace wiki</title>
+<meta name="description" content="A free, open-source light-cycle game for Android and Linux: deathmatch, arena and races, a campaign with a story, and multiplayer for up to eight.">
+<meta name="theme-color" content="#030814">
+<meta property="og:title" content="Modes and maps · Holotrace wiki">
+<meta property="og:description" content="A free, open-source light-cycle game for Android and Linux: deathmatch, arena and races, a campaign with a story, and multiplayer for up to eight.">
+<meta property="og:image" content="https://lionblaze55.github.io/holotrace/assets/shots/wakes.webp">
+<link rel="icon" href="../assets/favicon.png" type="image/png">
+<link rel="stylesheet" href="../assets/style.css">
+
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../index.html"><img src="../assets/icon.png" alt="" width="30" height="30"><span>Holotrace</span></a>
+    <nav class="top-nav" aria-label="Main">
+      <a href="../index.html#features">Features</a>
+      <a href="../wiki/index.html" aria-current="page">Wiki</a>
+      <a href="../changelog.html">Changelog</a>
+      <a href="../download.html">Download</a>
+      <a class="gh" href="https://github.com/lionblaze55/holotrace" aria-label="Source code on GitHub"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg></a>
+    </nav>
+  </div>
+</header>
+<main>
+
+<div class="wrap wiki">
+  <nav class="wiki-nav" aria-label="Wiki pages">
+    <p class="eyebrow">Wiki</p>
+    <a href="index.html">Overview</a>
+<a href="Getting-started.html">Getting started</a>
+<a href="Controls.html">Controls</a>
+<a href="Modes-and-maps.html" aria-current="page">Modes and maps</a>
+<a href="Campaign.html">Campaign</a>
+<a href="Garage.html">Garage</a>
+<a href="Multiplayer.html">Multiplayer</a>
+<a href="Settings-and-performance.html">Settings and performance</a>
+<a href="Linux.html">Linux</a>
+<a href="Troubleshooting.html">Troubleshooting</a>
+<a href="Architecture.html">Architecture</a>
+<a href="Building-and-testing.html">Building and testing</a>
+<a href="Desktop-preview.html">Desktop preview</a>
+<a href="Releasing.html">Releasing</a>
+  </nav>
+  <article class="prose">
+    <h1 id="modes-and-maps">Modes and maps<a class="headerlink" href="#modes-and-maps" title="Permanent link">#</a></h1>
+<h2 id="modes">Modes<a class="headerlink" href="#modes" title="Permanent link">#</a></h2>
+<p><strong>Deathmatch</strong> (the default). Everyone respawns a couple of seconds after shattering. Whoever has
+shattered the most riders when the clock runs out wins.</p>
+<p><strong>Arena.</strong> Last rider standing wins the round. Win enough rounds to take the match. After 70
+seconds the edge of the deck starts closing in, so rounds can't drag on.</p>
+<p><strong>Race.</strong> Laps around a skyway high over the city. Riding into a wake shatters you, and you respawn
+a moment later. Bump rivals into the barriers, ride the blue chevrons for a burst of speed and the
+orange ramps for big air. In a race your wake is short, so it's about racing lines, not boxing in.</p>
+<p>Races are built to stay close, whatever cycle you ride:</p>
+<ul>
+<li><strong>Same bikes as the arena.</strong> Speed, boost, acceleration and turning work exactly as they do in
+  the arena. Nothing smashes through anything.</li>
+<li><strong>Slipstream.</strong> Ride close behind another rider and you get pulled along faster (up to 12% in
+  their tow). Race wakes are short (6 m unless you change it in the lobby), and the pull is
+  strongest just past the end of one, so you can sit right on someone's tail. A halo bubble in
+  your colour shows while you're in it. A leader can't simply ride away.</li>
+<li><strong>Hairpins and switchbacks.</strong> Every track has tight 14 m hairpins where the road narrows, plus
+  S-bends and sweepers. Brake for them or run wide.</li>
+<li><strong>Rails.</strong> The barriers along the edges work like arena walls: scrape along one at a shallow
+  angle and you lose a little speed, ride into it too steeply and you shatter. Armor lets you take
+  it more directly, so the Bastion survives bumps that would crash a Razor.</li>
+<li><strong>Blockades.</strong> Glowing barriers grow out of the rails part way across the road: single ones,
+  gates down the middle and chicanes you weave through. Low ones can be jumped; tall ones can't, so
+  you have to ride round. Hit one and you crash and respawn.</li>
+<li><strong>Catch-up surges.</strong> A Surge lasts 2 seconds for the leader and up to 4.5 seconds for last place.</li>
+<li><strong>Pickups</strong> sit in four rows each lap.</li>
+</ul>
+<p>Any mode can be played in <strong>teams</strong>, Red against Blue (see <a href="Multiplayer.html#teams">Multiplayer</a>).</p>
+<h2 id="glancing-off-walls">Glancing off walls<a class="headerlink" href="#glancing-off-walls" title="Permanent link">#</a></h2>
+<p>Clip a wall of light, a deck edge or the side of a raised deck at a shallow angle and you
+don't shatter: you bounce off it, the way a bike glances off a barrier.</p>
+<ul>
+<li><strong>How you hit it decides how you leave it.</strong> Half of your speed into the wall comes back out of
+  it, and friction against it scrubs off speed along it. A skim barely changes your line; a steep
+  hit throws you well away from the wall and costs you a lot of speed.</li>
+<li><strong>It's a curve, not a corner.</strong> Your bike's body touches before its centre gets there, so it rounds
+  in to meet the wall, bounces, and curves out again.</li>
+<li><strong>You feel it.</strong> Sparks fly off the contact, there's a metallic zing, and the phone gives a thump
+  sized to the hit (if <strong>Vibration</strong> is on in Settings).</li>
+</ul>
+<p>How shallow is shallow enough depends on your speed and your armor. These are for an average
+cycle. A heavy one can take a wall at a steeper angle (a Bastion gets about 30° at top speed) and a
+light one has to be gentler (a Razor gets about 17°):</p>
+<table>
+<thead>
+<tr>
+<th>Speed</th>
+<th>Steepest angle you can glance off</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A crawl</td>
+<td>60°</td>
+</tr>
+<tr>
+<td>Half speed</td>
+<td>about 50°</td>
+</tr>
+<tr>
+<td>Most of top speed</td>
+<td>about 33°</td>
+</tr>
+<tr>
+<td>Top speed</td>
+<td>about 22°</td>
+</tr>
+<tr>
+<td>Boosting</td>
+<td>about 12°</td>
+</tr>
+</tbody>
+</table>
+<p>Anything steeper than that, and anything over 70° at any speed, shatters you (unless an Aegis
+shield takes the hit). Armor never absorbs a hit. Race rails follow the same angles.</p>
+<p>Once an arena round's deck starts closing in, its edge no longer bounces you: touching it
+shatters you. That's what makes sure every round ends.</p>
+<h2 id="cycles">Cycles<a class="headerlink" href="#cycles" title="Permanent link">#</a></h2>
+<p>Every cycle has <strong>Top speed</strong>, <strong>Acceleration</strong>, <strong>Handling</strong> (how tightly it turns), <strong>Armor</strong> (its weight), <strong>Boost</strong> and <strong>Recharge</strong>. Jump hops
+over walls; your wake follows you through the air, so a jump leaves an arch other riders can pass
+under. Ride off an edge to drop down a level. Riding into the side of a raised level is like hitting
+a wall.</p>
+<p>Your wake starts at your back tyre. Everything ahead of that is the cycle itself, and touching a
+cycle isn't like touching a wake:</p>
+<ul>
+<li><strong>Shove.</strong> Brush against someone, or run into them gently, and you bounce apart and turn onto a new
+  line. Nobody shatters, but the lighter cycle is thrown further, so you can push someone into a wake
+  or off an edge.</li>
+<li><strong>Side ram.</strong> Drive your nose hard into someone's side and they shatter, and you ride on, slowed
+  down. What counts is your speed straight into them, times how much heavier you are. Between two of
+  the same weight that's about 45 degrees flat out, or 60 at an ordinary pace. A Bastion can do it to
+  a Razor at 30; a Razor needs boost and close to a right angle to do it to a Bastion.</li>
+<li><strong>Head-on.</strong> Whoever hits harder, weight times speed, rides through and shatters the other. A heavy
+  cycle wins at the same speed, but a light one coming in much faster can still beat a slow heavy
+  one. Two even hits shatter both.</li>
+</ul>
+<p>To get out of a side ram, jump, turn away so it only glances you, or turn into it and make it a
+head-on. An Aegis takes the hit for you. In races cycles only ever shove each other.</p>
+<p>Brake to tighten a turn. Boost burns the charge bar, which refills as you ride.</p>
+<h2 id="pickups">Pickups<a class="headerlink" href="#pickups" title="Permanent link">#</a></h2>
+<p>Pickups float over the deck (and sit in rows on skyways) when the lobby has them on.</p>
+<table>
+<thead>
+<tr>
+<th>Pickup</th>
+<th>Does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Surge</td>
+<td>Full boost and a burst of speed (in races, longer the further back you are)</td>
+</tr>
+<tr>
+<td>Phase</td>
+<td>Pass through walls of light for 3 seconds</td>
+</tr>
+<tr>
+<td>Aegis</td>
+<td>Absorbs one hit</td>
+</tr>
+<tr>
+<td>Collapse</td>
+<td>Shatters every wake near you</td>
+</tr>
+<tr>
+<td>Long Wake</td>
+<td>Your wake grows twice as long for 10 seconds</td>
+</tr>
+</tbody>
+</table>
+<h2 id="maps">Maps<a class="headerlink" href="#maps" title="Permanent link">#</a></h2>
+<p>Every map has a size. In a room the leader can pick one map or a pool of maps to vote from; see
+<a href="Multiplayer.html#the-map-vote">Multiplayer</a>.</p>
+<h3 id="arenas-deathmatch-and-arena-rounds">Arenas (deathmatch and arena rounds)<a class="headerlink" href="#arenas-deathmatch-and-arena-rounds" title="Permanent link">#</a></h3>
+<table>
+<thead>
+<tr>
+<th>Deck</th>
+<th>Size</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Fourfold</td>
+<td>Small</td>
+<td>Square deck with four high blocks, each with a steep ramp from the middle, and a diamond between them.</td>
+</tr>
+<tr>
+<td>Twin Lens</td>
+<td>Small</td>
+<td>Long capsule for duels, with three diamond jumps down the middle.</td>
+</tr>
+<tr>
+<td>The Narrows</td>
+<td>Small</td>
+<td>Three lanes split by low rails; jump the rails to switch lanes. Diamonds in every lane.</td>
+</tr>
+<tr>
+<td>Steps</td>
+<td>Small</td>
+<td>A ridge of terraces up the middle: climb the steep ramps, drop off the edges.</td>
+</tr>
+<tr>
+<td>Glass Basin (small)</td>
+<td>Small</td>
+<td>The Basin, pulled in tight.</td>
+</tr>
+<tr>
+<td>Halo</td>
+<td>Medium</td>
+<td>A ring round a high plateau with a diamond on top; pads and two ramps take you up.</td>
+</tr>
+<tr>
+<td>Hive</td>
+<td>Medium</td>
+<td>A hexagonal deck covered in diamond jumps.</td>
+</tr>
+<tr>
+<td>Starfall</td>
+<td>Medium</td>
+<td>Star-shaped deck. Diamonds throw you out into the points, which are traps.</td>
+</tr>
+<tr>
+<td>Terraces</td>
+<td>Medium</td>
+<td>A high centre deck with a steep ramp on every side and a diamond on top.</td>
+</tr>
+<tr>
+<td>The Oval</td>
+<td>Medium</td>
+<td>A flat oval with three diamonds down the middle.</td>
+</tr>
+<tr>
+<td>Overpass</td>
+<td>Medium</td>
+<td>Two bridges you can ride over or under, joined by a higher crossing.</td>
+</tr>
+<tr>
+<td>Glass Basin</td>
+<td>Large</td>
+<td>A huge open disc with four launch pads.</td>
+</tr>
+<tr>
+<td>Causeway</td>
+<td>Large</td>
+<td>A high road on a bridge, with jumps underneath and low decks either side.</td>
+</tr>
+<tr>
+<td>Ziggurat</td>
+<td>Large</td>
+<td>Two stacked tiers with steep ramps and a diamond on the very top.</td>
+</tr>
+<tr>
+<td>Citadel</td>
+<td>Large</td>
+<td>A high walkway round a sunken yard full of jumps, and a tall keep in the middle.</td>
+</tr>
+<tr>
+<td>Spire</td>
+<td>Large</td>
+<td>A wide mid tier and a tall spire top you reach from the launch pads.</td>
+</tr>
+<tr>
+<td>Undercroft</td>
+<td>Large</td>
+<td>A high square rim round a sunken bowl, crossed by a great bridge, with jumps under it and all over the bowl.</td>
+</tr>
+<tr>
+<td>Halo (large)</td>
+<td>Large</td>
+<td>The ring, opened right out.</td>
+</tr>
+</tbody>
+</table>
+<p>Most decks come at one size. Glass Basin and Halo also have a second version at another size.</p>
+<h3 id="getting-up-and-down">Getting up and down<a class="headerlink" href="#getting-up-and-down" title="Permanent link">#</a></h3>
+<p>There are three heights: low decks about 4.5 m up, then 8 m, then 12 to 15 m. Anything you can't
+jump onto has a ramp up to it, or a launch pad that throws you about 11 m into the air. Ride off
+any edge to drop back down.</p>
+<ul>
+<li><strong>Ramps</strong> are straight and steep (about 21°). Hit one at speed and you'll fly off the top onto the
+  deck. Their sides slope down too, so you can cut across the foot of one, and ride into a side
+  higher up and it throws you up like a quarter-pipe: the steeper the bank and the more square-on
+  you hit it, the more you go up and the less you keep going forward. Ride up along a side and it
+  throws you onto the deck at the top.</li>
+<li><strong>Diamonds</strong> are four-sided jumps. Ride over one from any side and it throws you; ride across a
+  face at an angle and you bank off it.</li>
+<li><strong>Bridges</strong> are decks you can ride under as well as over. Your wake stays on the level you laid it
+  on, so riders up top and riders underneath don't touch. Jump into one from below and you just
+  bounce off its underside.</li>
+<li><strong>Kickers</strong> on the rim of Undercroft are short steep ramps that end in a drop: they throw you out
+  over the bowl.</li>
+<li>Anything you can crash into has a thick outline along its edge.</li>
+</ul>
+<h3 id="skyways-races">Skyways (races)<a class="headerlink" href="#skyways-races" title="Permanent link">#</a></h3>
+<p>Skyways are sorted by the length of their lap.</p>
+<table>
+<thead>
+<tr>
+<th>Skyway</th>
+<th>Size</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ember Coil</td>
+<td>Small</td>
+<td>A technical knot of esses and climbs. Never straight for long.</td>
+</tr>
+<tr>
+<td>Trefoil</td>
+<td>Small</td>
+<td>Three fast lobes, each cut by a hairpin the other way.</td>
+</tr>
+<tr>
+<td>Lattice Eight</td>
+<td>Small</td>
+<td>A figure of eight that bridges over itself.</td>
+</tr>
+<tr>
+<td>Cirrus Switchback</td>
+<td>Medium</td>
+<td>Three hairpins stacked up a hill, then a hole in the road on the way down.</td>
+</tr>
+<tr>
+<td>Breaker</td>
+<td>Medium</td>
+<td>Flat out with three holes in the road, each landing you into a corner.</td>
+</tr>
+<tr>
+<td>Serpentine</td>
+<td>Medium</td>
+<td>Four rows joined by tight switchbacks: three down, then the last climbs back up.</td>
+</tr>
+<tr>
+<td>Sunfall Loop</td>
+<td>Medium</td>
+<td>Broad sweepers, an S-bend and one pair of hairpins. Learn it here.</td>
+</tr>
+<tr>
+<td>Meridian</td>
+<td>Large</td>
+<td>The championship skyway. Everything at once.</td>
+</tr>
+<tr>
+<td>Glasswater Run</td>
+<td>Large</td>
+<td>Long straights and two flying gaps, cut up by chicanes and hairpins.</td>
+</tr>
+<tr>
+<td>Updraft</td>
+<td>Large</td>
+<td>Two turns up a helix, a bridge out over it, then hairpins down.</td>
+</tr>
+</tbody>
+</table>
+    <p class="edit"><a href="https://github.com/lionblaze55/holotrace/edit/main/docs/Modes-and-maps.md">Edit this page on GitHub</a></p>
+  </article>
+</div>
+</main>
+<footer class="foot">
+  <div class="wrap foot-row">
+    <p>Holotrace is free software under the <a href="https://github.com/lionblaze55/holotrace/blob/main/LICENSE">GPL-3.0</a>.</p>
+    <p><a href="https://github.com/lionblaze55/holotrace">Source</a> · <a href="https://github.com/lionblaze55/holotrace/issues">Report a bug</a> · <a href="../privacy.html">Privacy</a> · <a href="https://ko-fi.com/lionblaze55">Support on Ko-fi</a></p>
+  </div>
+</footer>
+<script src="../assets/site.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,150 @@
+/*
+ * Holotrace website. Dark only, in the game's colours (app/.../ui/Theme.kt): deep navy, cyan
+ * light, orange accents, heavy italic capitals for headings, and the game's straight-edged panels
+ * and buttons with a strip of light down the left.
+ */
+:root {
+  --bg: #030814; --s1: #06101f; --s2: #0a1a2e; --line: rgba(80, 225, 255, .18); --line2: rgba(255, 255, 255, .07);
+  --text: #eef6ff; --dim: #8ea4bc; --cyan: #31d8ff; --orange: #ff7a1a; --gold: #ffd24a; --green: #5effc1;
+}
+* { box-sizing: border-box; }
+html { background: var(--bg); color: var(--text); }
+body {
+  margin: 0; font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* the deck grid, fading out down the page */
+  background:
+    linear-gradient(180deg, rgba(3, 8, 20, 0) 0, var(--bg) 900px),
+    repeating-linear-gradient(0deg, rgba(49, 216, 255, .05) 0 1px, transparent 1px 64px),
+    repeating-linear-gradient(90deg, rgba(49, 216, 255, .05) 0 1px, transparent 1px 64px);
+}
+a { color: var(--cyan); text-decoration: none; }
+a:hover { text-decoration: underline; }
+img { max-width: 100%; display: block; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 22px; }
+.narrow { max-width: 780px; }
+.muted { color: var(--dim); }
+.small { font-size: 14px; }
+
+/* the game's heading style: heavy italic capitals */
+h1, h2, h3, .brand, .btn, .eyebrow { font-style: italic; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
+.eyebrow { color: var(--cyan); font-size: 13px; letter-spacing: .22em; margin: 0 0 10px; }
+
+/* panels with a cyan edge, like the in-game ones */
+.panel, .feat, .steps li, .support, .release-card {
+  background: linear-gradient(180deg, var(--s2), var(--s1)); border: 1px solid var(--line2); border-left: 2px solid var(--cyan); position: relative;
+}
+
+/* header and footer */
+.top { position: sticky; top: 0; z-index: 5; background: rgba(3, 8, 20, .82); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+.top-row { display: flex; align-items: center; justify-content: space-between; height: 62px; }
+.brand { display: flex; align-items: center; gap: 10px; color: var(--text); font-size: 19px; letter-spacing: .08em; }
+.brand img { border-radius: 7px; box-shadow: 0 0 18px rgba(49, 216, 255, .35); }
+.brand:hover { text-decoration: none; }
+.top-nav { display: flex; align-items: center; gap: 22px; }
+.top-nav a { color: var(--dim); font-size: 14px; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; }
+.top-nav a[aria-current], .top-nav a:hover { color: var(--text); text-decoration: none; }
+.top-nav a[aria-current] { box-shadow: 0 2px 0 var(--orange); }
+.foot { border-top: 1px solid var(--line); margin-top: 90px; padding: 26px 0 40px; color: var(--dim); font-size: 14px; }
+/* phones: keep Wiki, Download and GitHub in the bar; the brand shrinks, then drops its name */
+@media (max-width: 640px) {
+  .top-nav { gap: 16px; }
+  .top-nav a:nth-child(1), .top-nav a:nth-child(3) { display: none; }
+  .brand { font-size: 16px; gap: 8px; }
+}
+@media (max-width: 380px) { .brand span { display: none; } }
+
+/* buttons: a thin outline and a strip of light on the left; bright cyan when primary */
+.btn {
+  display: inline-block; padding: 13px 26px; font-size: 15px; color: var(--text); background: var(--s2);
+  border: 1px solid rgba(80, 225, 255, .28); border-left: 3px solid var(--cyan);
+  transition: transform .12s, filter .12s;
+}
+.btn:hover { text-decoration: none; filter: brightness(1.2); transform: translateY(-1px); }
+.btn.primary { background: linear-gradient(90deg, var(--cyan), #bff2ff); color: #04101c; border-color: transparent; border-left-color: #fff; }
+.btn small { white-space: nowrap; font-size: 12px; font-weight: 600; opacity: .7; letter-spacing: 0; margin-left: 6px; }
+.btn.ghost { background: rgba(10, 26, 46, .7); }
+
+/* landing page: a full-width game shot behind the title */
+.hero { position: relative; padding: 110px 0 90px; overflow: hidden; border-bottom: 1px solid var(--line); }
+.hero-bg { position: absolute; inset: 0; z-index: -1; }
+.hero-bg img { width: 100%; height: 100%; object-fit: cover; opacity: .55; }
+.hero-bg::after { content: ""; position: absolute; inset: 0;
+  background: linear-gradient(90deg, rgba(3, 8, 20, .96) 0, rgba(3, 8, 20, .75) 45%, rgba(3, 8, 20, .2) 100%), linear-gradient(0deg, var(--bg) 0, transparent 40%); }
+.hero h1 {
+  font-size: clamp(40px, 12.5vw, 84px); line-height: 1; margin: 0 0 18px; letter-spacing: .02em;
+  padding-right: .08em;   /* room for the italic's last letter */
+  background: linear-gradient(90deg, #fff 30%, var(--cyan) 75%, var(--orange)); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 0 22px rgba(49, 216, 255, .35));
+}
+.lede { font-size: 19px; color: #c9d8ea; max-width: 31em; }
+.cta { display: flex; gap: 12px; flex-wrap: wrap; margin: 28px 0 12px; }
+.meta { color: var(--dim); font-size: 14px; }
+@media (max-width: 760px) { .hero { padding: 64px 0 56px; } .lede { font-size: 17px; } }
+@media (max-width: 460px) { .cta .btn { flex: 1 1 100%; text-align: center; } section h2 { font-size: 24px; } }
+
+section h2 { font-size: 30px; margin: 0 0 18px; display: flex; align-items: center; gap: 14px; }
+section h2::after { content: ""; flex: 1; height: 2px; background: linear-gradient(90deg, var(--orange), transparent 60%); opacity: .7; }
+.section { padding-top: 64px; }   /* only the top: .wrap gives the sides */
+.features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.feat { padding: 20px 22px; }
+.feat h3 { margin: 0 0 6px; font-size: 16px; color: var(--text); }
+.feat p { margin: 0; color: var(--dim); font-size: 15px; }
+.feat:nth-child(3n+2) { border-left-color: var(--orange); }
+@media (max-width: 880px) { .features { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 560px) { .features { grid-template-columns: 1fr; } }
+
+.shots { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.shots figure { margin: 0; }
+.shots .wide { grid-column: span 2; }
+.shots img, .film { width: 100%; height: auto; border: 1px solid var(--line); }
+.film { display: block; }
+.shots figcaption { color: var(--dim); font-size: 13px; text-transform: uppercase; letter-spacing: .14em; font-weight: 700; margin-top: 10px; }
+@media (max-width: 680px) { .shots { grid-template-columns: 1fr; } .shots .wide { grid-column: auto; } }
+
+.steps { counter-reset: s; list-style: none; padding: 0; display: grid; gap: 12px; }
+.steps li { counter-increment: s; padding: 16px 18px 16px 62px; }
+.steps li::before { content: counter(s); position: absolute; left: 18px; top: 14px; width: 28px; height: 28px;
+  background: var(--orange); color: #04101c; font-weight: 800; font-style: italic; display: grid; place-items: center; font-size: 15px; }
+.support { padding: 24px; display: flex; gap: 20px; align-items: center; justify-content: space-between; flex-wrap: wrap; border-left-color: var(--orange); }
+
+/* prose pages, release cards, wiki */
+.prose-page { padding-top: 44px; }
+.prose h1 { font-size: 36px; margin: 0 0 18px; }
+.prose h2 { font-size: 22px; margin: 36px 0 10px; color: var(--cyan); }
+.prose h3 { font-size: 17px; margin: 26px 0 8px; }
+.prose code { background: var(--s2); border: 1px solid var(--line2); border-radius: 4px; padding: 1px 6px; font-size: .92em; overflow-wrap: anywhere; }
+.prose pre { background: var(--s1); border: 1px solid var(--line2); border-left: 2px solid var(--cyan); padding: 14px 16px; overflow-x: auto; }
+.prose pre code { background: none; border: 0; padding: 0; }
+.prose table { border-collapse: collapse; width: 100%; font-size: 15px; }
+.prose th { color: var(--cyan); font-size: 12px; text-transform: uppercase; letter-spacing: .12em; }
+.prose th, .prose td { border-bottom: 1px solid var(--line2); padding: 8px 10px; text-align: left; vertical-align: top; }
+.prose blockquote { margin: 0; padding: 4px 16px; border-left: 3px solid var(--orange); color: #c9d8ea; background: var(--s1); }
+.prose .headerlink { opacity: 0; margin-left: 6px; color: var(--dim); font-style: normal; }
+.prose h2:hover .headerlink, .prose h3:hover .headerlink { opacity: 1; }
+.prose img { border: 1px solid var(--line); }
+.release-card { padding: 18px 22px; margin: 14px 0; }
+.release-card summary { display: flex; justify-content: space-between; cursor: pointer; }
+.release-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+.release-head h2 { margin: 0; }
+.release-head .cta { margin: 0; }
+.release-head h2::after { display: none; }
+.wiki { display: grid; grid-template-columns: 230px 1fr; gap: 44px; padding-top: 40px; }
+.wiki-nav { position: sticky; top: 86px; align-self: start; display: flex; flex-direction: column; gap: 2px; }
+.wiki-nav .eyebrow { margin-left: 12px; }
+.wiki-nav a { color: var(--dim); padding: 6px 12px; font-size: 15px; border-left: 2px solid transparent; }
+.wiki-nav a[aria-current] { color: var(--text); background: var(--s1); border-left-color: var(--cyan); }
+.wiki-nav a:hover { color: var(--text); text-decoration: none; }
+.wiki article { min-width: 0; }
+.edit { margin-top: 40px; font-size: 14px; }
+/* phones: the wiki's page list becomes one row you can swipe along */
+@media (max-width: 780px) {
+  .wiki { grid-template-columns: 1fr; gap: 20px; padding-top: 20px; }
+  .wiki-nav { position: static; flex-direction: row; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
+    margin: 0 -22px; padding: 0 22px 6px; border-bottom: 1px solid var(--line2); }
+  .wiki-nav::-webkit-scrollbar { display: none; }
+  .wiki-nav .eyebrow { display: none; }
+  .wiki-nav a { white-space: nowrap; border-left: 0; border-bottom: 2px solid transparent; }
+  .wiki-nav a[aria-current] { border-bottom-color: var(--cyan); background: none; }
+  .prose h1 { font-size: 28px; }
+  .prose table { display: block; overflow-x: auto; }
+}
