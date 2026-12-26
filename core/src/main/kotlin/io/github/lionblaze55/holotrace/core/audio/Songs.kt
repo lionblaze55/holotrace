@@ -100,7 +100,7 @@ internal object Songs {
             Section(8, "pag", lp = 6000f, lpTo = 500f),
         ), duck = 0.55f, kickGain = 0.55f)
 
-    /** Arena: filtered-house. A chopped chord loop opens up over a pumping kick into an octave-jumping bass. A minor, at Battle Grids' 128. */
+    /** Arena: filtered-house. A chopped chord loop opens up over a pumping kick into an octave-jumping bass. A minor, 128 beats a minute. */
     private val derez = Song(128, 45, 0.12f, 1,
         listOf(Chord(0, 3, 7, 10, 14), Chord(-4, 4, 7, 11, 14), Chord(-7, 3, 7, 10, 14), Chord(-5, 4, 7, 10, 16)),
         kick = FOUR, clap = BACKBEAT, hat = "c.o.c.o.c.o.c.oc",
