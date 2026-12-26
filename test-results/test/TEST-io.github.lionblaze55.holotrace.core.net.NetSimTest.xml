@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="io.github.lionblaze55.holotrace.core.net.NetSimTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-26T03:39:19.843Z" hostname="runnervmee2he" time="10.04">
+  <properties/>
+  <testcase name="everyConnectionAndMode" classname="io.github.lionblaze55.holotrace.core.net.NetSimTest" time="0.001"/>
+  <testcase name="mobileConnectionBasics" classname="io.github.lionblaze55.holotrace.core.net.NetSimTest" time="10.039"/>
+  <system-out><![CDATA[race sunfall           Mobile   own p95  2.09 m, snaps  0.0/min | others p95  1.53 m, jumps  0.0/min, shown 181 ms behind | crashes/min remote 0.76 host 0.00 unseen 0.00 | snaps 0 | down  312 kbit/s up  11 | events ok results ok
+arena basin            Mobile   own p95  2.14 m, snaps  0.0/min | others p95  1.38 m, jumps  0.0/min, shown 179 ms behind | crashes/min remote 0.12 host 0.50 unseen 0.00 | snaps 5 | down  244 kbit/s up   7 | events ok results ok
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

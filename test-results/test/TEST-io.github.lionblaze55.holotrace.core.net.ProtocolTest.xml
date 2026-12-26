@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="io.github.lionblaze55.holotrace.core.net.ProtocolTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-26T03:39:29.884Z" hostname="runnervmee2he" time="0.025">
+  <properties/>
+  <testcase name="lobbyRoundTripsExactly" classname="io.github.lionblaze55.holotrace.core.net.ProtocolTest" time="0.006"/>
+  <testcase name="clientMirrorsHost" classname="io.github.lionblaze55.holotrace.core.net.ProtocolTest" time="0.018"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

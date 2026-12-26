@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="io.github.lionblaze55.holotrace.core.sim.MatchTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-26T03:39:32.877Z" hostname="runnervmee2he" time="9.844">
+  <properties/>
+  <testcase name="snapTurnIsAQuarterTurnWithOneCorner" classname="io.github.lionblaze55.holotrace.core.sim.MatchTest" time="0.001"/>
+  <testcase name="slowRiderFallsIntoAGapAndRespawnsBeforeIt" classname="io.github.lionblaze55.holotrace.core.sim.MatchTest" time="0.002"/>
+  <testcase name="deathmatchRespawnsAndScores" classname="io.github.lionblaze55.holotrace.core.sim.MatchTest" time="0.738"/>
+  <testcase name="introThenCountdownThenPlay" classname="io.github.lionblaze55.holotrace.core.sim.MatchTest" time="0.001"/>
+  <testcase name="winnersStayInsideAfterARound" classname="io.github.lionblaze55.holotrace.core.sim.MatchTest" time="0.587"/>
+  <testcase name="everyTrackCanBeFinished" classname="io.github.lionblaze55.holotrace.core.sim.MatchTest" time="1.515"/>
+  <testcase name="everyArenaFinishesAMatch" classname="io.github.lionblaze55.holotrace.core.sim.MatchTest" time="7.0"/>
+  <system-out><![CDATA[deathmatch terrace: 31 respawns, kills 20
+deathmatch fourfold: 39 respawns, kills 18
+deathmatch causeway: 21 respawns, kills 11
+race sunfall skill 0.3: 89 s, finishers 8/8, falls 0, blockades hit 0, launches 0
+race sunfall skill 0.8: 85 s, finishers 8/8, falls 0, blockades hit 1, launches 0
+race switchback skill 0.3: 79 s, finishers 8/8, falls 0, blockades hit 2, launches 16
+race switchback skill 0.8: 75 s, finishers 8/8, falls 0, blockades hit 0, launches 16
+race glasswater skill 0.3: 108 s, finishers 8/8, falls 0, blockades hit 1, launches 32
+race glasswater skill 0.8: 101 s, finishers 8/8, falls 0, blockades hit 3, launches 31
+race ember skill 0.3: 64 s, finishers 8/8, falls 0, blockades hit 0, launches 0
+race ember skill 0.8: 60 s, finishers 8/8, falls 0, blockades hit 2, launches 0
+race lattice skill 0.3: 69 s, finishers 8/8, falls 0, blockades hit 1, launches 16
+race lattice skill 0.8: 65 s, finishers 8/8, falls 0, blockades hit 3, launches 18
+race updraft skill 0.3: 119 s, finishers 8/8, falls 0, blockades hit 1, launches 16
+race updraft skill 0.8: 115 s, finishers 8/8, falls 0, blockades hit 2, launches 16
+race breaker skill 0.3: 81 s, finishers 8/8, falls 0, blockades hit 1, launches 53
+race breaker skill 0.8: 67 s, finishers 8/8, falls 0, blockades hit 0, launches 51
+race meridian skill 0.3: 107 s, finishers 8/8, falls 0, blockades hit 3, launches 16
+race meridian skill 0.8: 100 s, finishers 8/8, falls 0, blockades hit 1, launches 16
+race serpent skill 0.3: 88 s, finishers 8/8, falls 0, blockades hit 1, launches 0
+race serpent skill 0.8: 93 s, finishers 8/8, falls 0, blockades hit 4, launches 0
+race trefoil skill 0.3: 74 s, finishers 8/8, falls 0, blockades hit 1, launches 16
+race trefoil skill 0.8: 74 s, finishers 8/8, falls 0, blockades hit 4, launches 16
+arena basin skill 0.3: rounds 2, 58 s, shatters 10 (into walls, ledges or the edge 0)
+arena basin skill 0.9: rounds 3, 208 s, shatters 15 (into walls, ledges or the edge 0)
+arena causeway skill 0.3: rounds 4, 241 s, shatters 20 (into walls, ledges or the edge 0)
+arena causeway skill 0.9: rounds 5, 595 s, shatters 25 (into walls, ledges or the edge 2)
+arena ziggurat skill 0.3: rounds 4, 258 s, shatters 20 (into walls, ledges or the edge 1)
+arena ziggurat skill 0.9: rounds 4, 779 s, shatters 21 (into walls, ledges or the edge 4)
+arena citadel skill 0.3: rounds 3, 173 s, shatters 15 (into walls, ledges or the edge 2)
+arena citadel skill 0.9: rounds 2, 202 s, shatters 10 (into walls, ledges or the edge 8)
+arena spire skill 0.3: rounds 6, 366 s, shatters 31 (into walls, ledges or the edge 1)
+arena spire skill 0.9: rounds 3, 388 s, shatters 16 (into walls, ledges or the edge 6)
+arena undercroft skill 0.3: rounds 3, 141 s, shatters 15 (into walls, ledges or the edge 0)
+arena undercroft skill 0.9: rounds 5, 545 s, shatters 25 (into walls, ledges or the edge 4)
+arena halo skill 0.3: rounds 4, 198 s, shatters 20 (into walls, ledges or the edge 0)
+arena halo skill 0.9: rounds 8, 749 s, shatters 42 (into walls, ledges or the edge 8)
+arena hive skill 0.3: rounds 4, 250 s, shatters 20 (into walls, ledges or the edge 3)
+arena hive skill 0.9: rounds 5, 558 s, shatters 25 (into walls, ledges or the edge 3)
+arena starfall skill 0.3: rounds 2, 70 s, shatters 10 (into walls, ledges or the edge 0)
+arena starfall skill 0.9: rounds 4, 332 s, shatters 20 (into walls, ledges or the edge 4)
+arena terrace skill 0.3: rounds 2, 98 s, shatters 10 (into walls, ledges or the edge 1)
+arena terrace skill 0.9: rounds 4, 411 s, shatters 20 (into walls, ledges or the edge 5)
+arena oval skill 0.3: rounds 4, 179 s, shatters 20 (into walls, ledges or the edge 0)
+arena oval skill 0.9: rounds 2, 232 s, shatters 10 (into walls, ledges or the edge 3)
+arena overpass skill 0.3: rounds 5, 268 s, shatters 25 (into walls, ledges or the edge 3)
+arena overpass skill 0.9: rounds 4, 406 s, shatters 20 (into walls, ledges or the edge 3)
+arena fourfold skill 0.3: rounds 3, 110 s, shatters 15 (into walls, ledges or the edge 5)
+arena fourfold skill 0.9: rounds 5, 292 s, shatters 25 (into walls, ledges or the edge 8)
+arena lens skill 0.3: rounds 3, 200 s, shatters 15 (into walls, ledges or the edge 0)
+arena lens skill 0.9: rounds 3, 222 s, shatters 15 (into walls, ledges or the edge 3)
+arena narrows skill 0.3: rounds 3, 124 s, shatters 15 (into walls, ledges or the edge 6)
+arena narrows skill 0.9: rounds 2, 84 s, shatters 10 (into walls, ledges or the edge 8)
+arena steps skill 0.3: rounds 2, 153 s, shatters 10 (into walls, ledges or the edge 4)
+arena steps skill 0.9: rounds 6, 428 s, shatters 31 (into walls, ledges or the edge 13)
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

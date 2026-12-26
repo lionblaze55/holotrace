@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="io.github.lionblaze55.holotrace.core.sim.TrackLayoutTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-26T03:39:42.724Z" hostname="runnervmee2he" time="0.858">
+  <properties/>
+  <testcase name="cornersNeverFoldTheRoad" classname="io.github.lionblaze55.holotrace.core.sim.TrackLayoutTest" time="0.02"/>
+  <testcase name="blockadesLeaveAWayPast" classname="io.github.lionblaze55.holotrace.core.sim.TrackLayoutTest" time="0.009"/>
+  <testcase name="theStartLineIsLevel" classname="io.github.lionblaze55.holotrace.core.sim.TrackLayoutTest" time="0.005"/>
+  <testcase name="aDump" classname="io.github.lionblaze55.holotrace.core.sim.TrackLayoutTest" time="0.0"/>
+  <testcase name="slopesNeverLookLikeAWall" classname="io.github.lionblaze55.holotrace.core.sim.TrackLayoutTest" time="0.021"/>
+  <testcase name="roadNeverMeetsItself" classname="io.github.lionblaze55.holotrace.core.sim.TrackLayoutTest" time="0.803"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

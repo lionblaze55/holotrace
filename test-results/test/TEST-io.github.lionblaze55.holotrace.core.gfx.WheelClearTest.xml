@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="io.github.lionblaze55.holotrace.core.gfx.WheelClearTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-26T03:39:19.504Z" hostname="runnervmee2he" time="0.259">
+  <properties/>
+  <testcase name="nothingShowsInsideAWheel" classname="io.github.lionblaze55.holotrace.core.gfx.WheelClearTest" time="0.259"/>
+  <system-out><![CDATA[dart len=1.0: 0
+dart wid=0.88: 0
+dart wid=1.2: 0
+dart whl=0.85: 0
+dart whl=1.12: 0
+dart len=0.9: 0
+dart len=1.15: 0
+skiff len=1.0: 0
+skiff wid=0.88: 0
+skiff wid=1.2: 0
+skiff whl=0.85: 0
+skiff whl=1.12: 0
+skiff len=0.9: 0
+skiff len=1.15: 0
+glaive len=1.0: 0
+glaive wid=0.88: 0
+glaive wid=1.2: 0
+glaive whl=0.85: 0
+glaive whl=1.12: 0
+glaive len=0.9: 0
+glaive len=1.15: 0
+trike len=1.0: 0
+trike wid=0.88: 0
+trike wid=1.2: 0
+trike whl=0.85: 0
+trike whl=1.12: 0
+trike len=0.9: 0
+trike len=1.15: 0
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

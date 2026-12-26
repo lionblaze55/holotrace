@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="io.github.lionblaze55.holotrace.core.match.SettingsTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-26T03:39:19.830Z" hostname="runnervmee2he" time="0.009">
+  <properties/>
+  <testcase name="changedKeysAreKept" classname="io.github.lionblaze55.holotrace.core.match.SettingsTest" time="0.007"/>
+  <testcase name="theMasterVolumeIsFullUnlessSet" classname="io.github.lionblaze55.holotrace.core.match.SettingsTest" time="0.0"/>
+  <testcase name="removedControlsFallBackToTheJoystick" classname="io.github.lionblaze55.holotrace.core.match.SettingsTest" time="0.0"/>
+  <testcase name="aChosenStyleIsKept" classname="io.github.lionblaze55.holotrace.core.match.SettingsTest" time="0.002"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

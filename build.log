@@ -1,0 +1,488 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.14.3/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :core:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:processResources NO-SOURCE
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:generateDebugBuildConfig
+> Task :app:generateDebugResValues
+> Task :app:checkDebugAarMetadata
+> Task :app:mapDebugSourceSetPaths
+> Task :app:generateDebugResources
+> Task :app:packageDebugResources
+> Task :app:mergeDebugResources
+> Task :app:createDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksDebug
+> Task :app:parseDebugLocalResources
+
+> Task :app:processDebugMainManifest
+/home/runner/work/holotrace/holotrace/app/src/main/AndroidManifest.xml:15:5-138 Warning:
+	uses-permission#android.permission.RECORD_AUDIO was tagged at AndroidManifest.xml:15 to remove other declarations but no other declaration present
+/home/runner/work/holotrace/holotrace/app/src/main/AndroidManifest.xml:16:5-132 Warning:
+	uses-permission#android.permission.CAMERA was tagged at AndroidManifest.xml:16 to remove other declarations but no other declaration present
+
+> Task :app:processDebugManifest
+> Task :app:javaPreCompileDebug
+> Task :app:mergeDebugShaders
+> Task :app:compileDebugShaders NO-SOURCE
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:mergeDebugAssets
+> Task :app:processDebugManifestForPackage
+> Task :app:compressDebugAssets
+> Task :app:desugarDebugFileDependencies
+> Task :app:mergeDebugJniLibFolders
+> Task :app:checkDebugDuplicateClasses
+> Task :app:processDebugResources
+> Task :app:validateSigningDebug
+> Task :app:writeDebugAppMetadata
+> Task :app:writeDebugSigningConfigVersions
+> Task :app:preDebugUnitTestBuild UP-TO-DATE
+> Task :app:javaPreCompileDebugUnitTest
+> Task :app:buildKotlinToolingMetadata
+> Task :app:preReleaseBuild UP-TO-DATE
+> Task :app:generateReleaseBuildConfig
+> Task :app:generateReleaseResValues
+> Task :app:checkReleaseAarMetadata
+> Task :app:mapReleaseSourceSetPaths
+> Task :app:generateReleaseResources
+> Task :app:packageReleaseResources
+> Task :app:parseReleaseLocalResources
+> Task :app:createReleaseCompatibleScreenManifests
+> Task :app:extractDeepLinksRelease
+
+> Task :app:processReleaseMainManifest
+/home/runner/work/holotrace/holotrace/app/src/main/AndroidManifest.xml:15:5-138 Warning:
+	uses-permission#android.permission.RECORD_AUDIO was tagged at AndroidManifest.xml:15 to remove other declarations but no other declaration present
+/home/runner/work/holotrace/holotrace/app/src/main/AndroidManifest.xml:16:5-132 Warning:
+	uses-permission#android.permission.CAMERA was tagged at AndroidManifest.xml:16 to remove other declarations but no other declaration present
+
+> Task :app:mergeReleaseResources
+> Task :app:processReleaseManifest
+> Task :app:javaPreCompileRelease
+> Task :app:processReleaseManifestForPackage
+> Task :app:preReleaseUnitTestBuild UP-TO-DATE
+> Task :app:javaPreCompileReleaseUnitTest
+> Task :core:processTestResources NO-SOURCE
+> Task :app:processReleaseResources
+> Task :desktop:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :desktop:processResources NO-SOURCE
+> Task :desktop:processTestResources NO-SOURCE
+> Task :pc:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :pc:convertXmlValueResourcesForMain NO-SOURCE
+> Task :pc:copyNonXmlValueResourcesForMain NO-SOURCE
+> Task :pc:prepareComposeResourcesTaskForMain NO-SOURCE
+> Task :pc:generateResourceAccessorsForMain SKIPPED
+> Task :pc:generateActualResourceCollectorsForMain SKIPPED
+> Task :pc:generateComposeResClass SKIPPED
+> Task :pc:assembleMainResources
+> Task :pc:processResources
+> Task :pc:convertXmlValueResourcesForTest NO-SOURCE
+> Task :pc:copyNonXmlValueResourcesForTest NO-SOURCE
+> Task :pc:prepareComposeResourcesTaskForTest NO-SOURCE
+> Task :pc:generateResourceAccessorsForTest SKIPPED
+> Task :pc:assembleTestResources
+> Task :pc:processTestResources
+> Task :shots:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :shots:convertXmlValueResourcesForMain NO-SOURCE
+> Task :shots:copyNonXmlValueResourcesForMain NO-SOURCE
+> Task :shots:prepareComposeResourcesTaskForMain NO-SOURCE
+> Task :shots:generateResourceAccessorsForMain SKIPPED
+> Task :shots:generateActualResourceCollectorsForMain SKIPPED
+> Task :shots:generateComposeResClass SKIPPED
+> Task :shots:assembleMainResources
+> Task :shots:processResources
+> Task :shots:convertXmlValueResourcesForTest NO-SOURCE
+> Task :shots:copyNonXmlValueResourcesForTest NO-SOURCE
+> Task :shots:prepareComposeResourcesTaskForTest NO-SOURCE
+> Task :shots:generateResourceAccessorsForTest SKIPPED
+> Task :shots:assembleTestResources
+> Task :shots:processTestResources
+> Task :app:mergeExtDexDebug
+> Task :core:compileKotlin
+> Task :core:compileJava NO-SOURCE
+> Task :core:classes UP-TO-DATE
+> Task :core:jar
+> Task :app:mergeDebugNativeLibs
+
+> Task :app:stripDebugDebugSymbols
+Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so, libjingle_peerconnection_so.so.
+
+> Task :core:compileTestKotlin
+> Task :core:compileTestJava NO-SOURCE
+> Task :core:testClasses UP-TO-DATE
+
+> Task :core:test
+
+DocsTest > everyDocCommentSitsOnItsCode PASSED
+
+DocsTest > readmeCountsTheMaps PASSED
+
+DocsTest > wikiListsEverySkywayAtItsRealSize PASSED
+
+DocsTest > wikiHasEveryCyclesRealStats PASSED
+
+PerfTest > timings PASSED
+
+SynthTest > matchMusicHoldsSteady STANDARD_OUT
+    arena: quietest second 0.041, typical 0.052
+
+> Task :app:compileReleaseKotlin
+> Task :app:compileDebugKotlin
+
+> Task :core:test
+    arena2: quietest second 0.041, typical 0.056
+    race: quietest second 0.039, typical 0.057
+    race2: quietest second 0.042, typical 0.055
+
+SynthTest > matchMusicHoldsSteady PASSED
+
+SynthTest > theMasterVolumeScalesTheWholeMix PASSED
+
+SynthTest > silenceWhenIdle PASSED
+
+SynthTest > everyPieceIsWrittenRightAndCheapEnough STANDARD_OUT
+    menu: 8 s of its drop rendered in 150 ms, rms 0.036109526
+    arena: 8 s of its drop rendered in 143 ms, rms 0.050412398
+    arena2: 8 s of its drop rendered in 191 ms, rms 0.05537088
+    race: 8 s of its drop rendered in 202 ms, rms 0.05816305
+    race2: 8 s of its drop rendered in 136 ms, rms 0.05272926
+
+SynthTest > everyPieceIsWrittenRightAndCheapEnough PASSED
+
+SynthTest > writePreviews PASSED
+
+SynthTest > musicAndEffectsAreAudibleAndClean STANDARD_OUT
+    6 s of audio rendered in 117 ms, rms 0.04222658
+
+SynthTest > musicAndEffectsAreAudibleAndClean PASSED
+
+SynthTest > aPieceGoesRoundFromItsLoopPoint PASSED
+
+CyclesTest > eachStatIsSevenOnOneCycleAndThreeOnAnother PASSED
+
+CyclesTest > everyCycleIsBestAtSomethingAndWorstAtSomethingElse PASSED
+
+CyclesTest > barsTurnIntoDrivingNumbers PASSED
+
+DesignTest > jsonRoundTrip PASSED
+
+DesignTest > junkBecomesDefaults PASSED
+
+WheelClearTest > nothingShowsInsideAWheel STANDARD_OUT
+    dart len=1.0: 0
+    dart wid=0.88: 0
+    dart wid=1.2: 0
+    dart whl=0.85: 0
+    dart whl=1.12: 0
+    dart len=0.9: 0
+    dart len=1.15: 0
+    skiff len=1.0: 0
+    skiff wid=0.88: 0
+    skiff wid=1.2: 0
+    skiff whl=0.85: 0
+    skiff whl=1.12: 0
+    skiff len=0.9: 0
+    skiff len=1.15: 0
+    glaive len=1.0: 0
+    glaive wid=0.88: 0
+    glaive wid=1.2: 0
+    glaive whl=0.85: 0
+    glaive whl=1.12: 0
+    glaive len=0.9: 0
+    glaive len=1.15: 0
+    trike len=1.0: 0
+    trike wid=0.88: 0
+    trike wid=1.2: 0
+    trike whl=0.85: 0
+    trike whl=1.12: 0
+    trike len=0.9: 0
+    trike len=1.15: 0
+
+WheelClearTest > nothingShowsInsideAWheel PASSED
+
+BindsTest > savesThatDoNotFitGiveTheDefaults PASSED
+
+BindsTest > aKeyInUseSwaps PASSED
+
+BindsTest > aFreeKeyTakesTheOldOnesPlace PASSED
+
+ControlsTest > theBrakeButtonBrakesAtOnce PASSED
+
+ControlsTest > pullingBackEasesOffThenBrakes PASSED
+
+ControlsTest > keysBuildUp PASSED
+
+ControlsTest > easingOffPausesBoostAndBrakingEndsIt PASSED
+
+ControlsTest > controllersSlowDownByStickOrTrigger PASSED
+
+ControlsTest > touchBeatsKeysAndKeysBeatTilt PASSED
+
+ControlsTest > flatOutUnlessYouSlowDown PASSED
+
+MapVoteTest > voteCountsAndTies PASSED
+
+MapVoteTest > theVoteOffersTheWholePool PASSED
+
+MapVoteTest > spinLandsOnTheWinnerAndSlowsDown PASSED
+
+MapVoteTest > everySizeHasMapsForEveryMode PASSED
+
+SettingsTest > changedKeysAreKept PASSED
+
+SettingsTest > theMasterVolumeIsFullUnlessSet PASSED
+
+SettingsTest > removedControlsFallBackToTheJoystick PASSED
+
+SettingsTest > aChosenStyleIsKept PASSED
+
+NetSimTest > everyConnectionAndMode PASSED
+
+NetSimTest > mobileConnectionBasics STANDARD_OUT
+    race sunfall           Mobile   own p95  2.09 m, snaps  0.0/min | others p95  1.53 m, jumps  0.0/min, shown 181 ms behind | crashes/min remote 0.76 host 0.00 unseen 0.00 | snaps 0 | down  312 kbit/s up  11 | events ok results ok
+    arena basin            Mobile   own p95  2.14 m, snaps  0.0/min | others p95  1.38 m, jumps  0.0/min, shown 179 ms behind | crashes/min remote 0.12 host 0.50 unseen 0.00 | snaps 5 | down  244 kbit/s up   7 | events ok results ok
+
+NetSimTest > mobileConnectionBasics PASSED
+
+ProtocolTest > lobbyRoundTripsExactly PASSED
+
+ProtocolTest > clientMirrorsHost PASSED
+
+WakeJumpTest > aJumpThatClearsOnTheHostClearsOnYourScreen PASSED
+
+WakeJumpTest > aWakeStopsYouAtTheRightHeights PASSED
+
+ArenaDiagTest > diag PASSED
+
+BalanceTest > cyclesWinAboutEqually PASSED
+
+BumpTest > anAegisTakesASideRam PASSED
+
+BumpTest > lengthsMatchTheModels PASSED
+
+BumpTest > theWakeFollowsAJump PASSED
+
+BumpTest > theHeavierCycleShovesHarder PASSED
+
+BumpTest > theWakeStartsAtTheBackTyre PASSED
+
+BumpTest > brushingSideBySideTurnsBothAway PASSED
+
+BumpTest > ridingIntoACycleBouncesOff PASSED
+
+BumpTest > ridingIntoTheWakeBehindItShatters PASSED
+
+BumpTest > aHardSideRamShatters PASSED
+
+BumpTest > theWakeIsDrawnFromTheBackTyreBetweenTicksToo PASSED
+
+GlanceTest > bounceFollowsTheHit STANDARD_OUT
+    in 15° → out 8.8°, v 27.6; in 35° → out 25.9°, v 27.6
+
+GlanceTest > bounceFollowsTheHit PASSED
+
+GlanceTest > neverThroughAWallEvenInACorner STANDARD_OUT
+    corner runs: 50 glances
+
+GlanceTest > neverThroughAWallEvenInACorner PASSED
+
+GlanceTest > limitShrinksWithSpeed PASSED
+
+GlanceTest > armorWidensGlancing PASSED
+
+GlanceTest > topSpeedNeedsAShallowHit PASSED
+
+GlanceTest > headOnRamsFavourWeightAndSpeed PASSED
+
+GlanceTest > slowGlancesButNeverPast60 PASSED
+
+LevelsTest > bridgesCanBeRiddenUnderAndJumpsBelowClearThem PASSED
+
+LevelsTest > aDeckSideIsStillAWall PASSED
+
+LevelsTest > rampsTakeYouUpRightAcross PASSED
+
+LevelsTest > theOvalsDiamondIsAJump STANDARD_OUT
+    over the diamond: top 11.25 m, 92 ticks in the air; alive true
+
+LevelsTest > theOvalsDiamondIsAJump PASSED
+
+LevelsTest > jumpsHoldAtAnySpeed PASSED
+
+LevelsTest > everyRampTakesYouUp PASSED
+
+LevelsTest > padsReachTheSpireTop PASSED
+
+LevelsTest > diamondsThrowYouFromEverySide PASSED
+
+LevelsTest > rampSidesThrowYouUp PASSED
+
+LevelsTest > padsAreHigh PASSED
+
+MatchTest > snapTurnIsAQuarterTurnWithOneCorner PASSED
+
+MatchTest > slowRiderFallsIntoAGapAndRespawnsBeforeIt PASSED
+
+MatchTest > deathmatchRespawnsAndScores STANDARD_OUT
+    deathmatch terrace: 31 respawns, kills 20
+    deathmatch fourfold: 39 respawns, kills 18
+    deathmatch causeway: 21 respawns, kills 11
+
+MatchTest > deathmatchRespawnsAndScores PASSED
+
+MatchTest > introThenCountdownThenPlay PASSED
+
+MatchTest > winnersStayInsideAfterARound PASSED
+
+MatchTest > everyTrackCanBeFinished STANDARD_OUT
+    race sunfall skill 0.3: 89 s, finishers 8/8, falls 0, blockades hit 0, launches 0
+    race sunfall skill 0.8: 85 s, finishers 8/8, falls 0, blockades hit 1, launches 0
+    race switchback skill 0.3: 79 s, finishers 8/8, falls 0, blockades hit 2, launches 16
+    race switchback skill 0.8: 75 s, finishers 8/8, falls 0, blockades hit 0, launches 16
+    race glasswater skill 0.3: 108 s, finishers 8/8, falls 0, blockades hit 1, launches 32
+    race glasswater skill 0.8: 101 s, finishers 8/8, falls 0, blockades hit 3, launches 31
+    race ember skill 0.3: 64 s, finishers 8/8, falls 0, blockades hit 0, launches 0
+    race ember skill 0.8: 60 s, finishers 8/8, falls 0, blockades hit 2, launches 0
+    race lattice skill 0.3: 69 s, finishers 8/8, falls 0, blockades hit 1, launches 16
+    race lattice skill 0.8: 65 s, finishers 8/8, falls 0, blockades hit 3, launches 18
+    race updraft skill 0.3: 119 s, finishers 8/8, falls 0, blockades hit 1, launches 16
+    race updraft skill 0.8: 115 s, finishers 8/8, falls 0, blockades hit 2, launches 16
+    race breaker skill 0.3: 81 s, finishers 8/8, falls 0, blockades hit 1, launches 53
+    race breaker skill 0.8: 67 s, finishers 8/8, falls 0, blockades hit 0, launches 51
+    race meridian skill 0.3: 107 s, finishers 8/8, falls 0, blockades hit 3, launches 16
+    race meridian skill 0.8: 100 s, finishers 8/8, falls 0, blockades hit 1, launches 16
+    race serpent skill 0.3: 88 s, finishers 8/8, falls 0, blockades hit 1, launches 0
+    race serpent skill 0.8: 93 s, finishers 8/8, falls 0, blockades hit 4, launches 0
+    race trefoil skill 0.3: 74 s, finishers 8/8, falls 0, blockades hit 1, launches 16
+    race trefoil skill 0.8: 74 s, finishers 8/8, falls 0, blockades hit 4, launches 16
+
+MatchTest > everyTrackCanBeFinished PASSED
+
+MatchTest > everyArenaFinishesAMatch STANDARD_OUT
+    arena basin skill 0.3: rounds 2, 58 s, shatters 10 (into walls, ledges or the edge 0)
+    arena basin skill 0.9: rounds 3, 208 s, shatters 15 (into walls, ledges or the edge 0)
+    arena causeway skill 0.3: rounds 4, 241 s, shatters 20 (into walls, ledges or the edge 0)
+    arena causeway skill 0.9: rounds 5, 595 s, shatters 25 (into walls, ledges or the edge 2)
+    arena ziggurat skill 0.3: rounds 4, 258 s, shatters 20 (into walls, ledges or the edge 1)
+    arena ziggurat skill 0.9: rounds 4, 779 s, shatters 21 (into walls, ledges or the edge 4)
+    arena citadel skill 0.3: rounds 3, 173 s, shatters 15 (into walls, ledges or the edge 2)
+    arena citadel skill 0.9: rounds 2, 202 s, shatters 10 (into walls, ledges or the edge 8)
+    arena spire skill 0.3: rounds 6, 366 s, shatters 31 (into walls, ledges or the edge 1)
+    arena spire skill 0.9: rounds 3, 388 s, shatters 16 (into walls, ledges or the edge 6)
+    arena undercroft skill 0.3: rounds 3, 141 s, shatters 15 (into walls, ledges or the edge 0)
+    arena undercroft skill 0.9: rounds 5, 545 s, shatters 25 (into walls, ledges or the edge 4)
+    arena halo skill 0.3: rounds 4, 198 s, shatters 20 (into walls, ledges or the edge 0)
+    arena halo skill 0.9: rounds 8, 749 s, shatters 42 (into walls, ledges or the edge 8)
+    arena hive skill 0.3: rounds 4, 250 s, shatters 20 (into walls, ledges or the edge 3)
+    arena hive skill 0.9: rounds 5, 558 s, shatters 25 (into walls, ledges or the edge 3)
+    arena starfall skill 0.3: rounds 2, 70 s, shatters 10 (into walls, ledges or the edge 0)
+    arena starfall skill 0.9: rounds 4, 332 s, shatters 20 (into walls, ledges or the edge 4)
+    arena terrace skill 0.3: rounds 2, 98 s, shatters 10 (into walls, ledges or the edge 1)
+    arena terrace skill 0.9: rounds 4, 411 s, shatters 20 (into walls, ledges or the edge 5)
+    arena oval skill 0.3: rounds 4, 179 s, shatters 20 (into walls, ledges or the edge 0)
+    arena oval skill 0.9: rounds 2, 232 s, shatters 10 (into walls, ledges or the edge 3)
+    arena overpass skill 0.3: rounds 5, 268 s, shatters 25 (into walls, ledges or the edge 3)
+    arena overpass skill 0.9: rounds 4, 406 s, shatters 20 (into walls, ledges or the edge 3)
+    arena fourfold skill 0.3: rounds 3, 110 s, shatters 15 (into walls, ledges or the edge 5)
+    arena fourfold skill 0.9: rounds 5, 292 s, shatters 25 (into walls, ledges or the edge 8)
+    arena lens skill 0.3: rounds 3, 200 s, shatters 15 (into walls, ledges or the edge 0)
+    arena lens skill 0.9: rounds 3, 222 s, shatters 15 (into walls, ledges or the edge 3)
+    arena narrows skill 0.3: rounds 3, 124 s, shatters 15 (into walls, ledges or the edge 6)
+    arena narrows skill 0.9: rounds 2, 84 s, shatters 10 (into walls, ledges or the edge 8)
+    arena steps skill 0.3: rounds 2, 153 s, shatters 10 (into walls, ledges or the edge 4)
+    arena steps skill 0.9: rounds 6, 428 s, shatters 31 (into walls, ledges or the edge 13)
+
+MatchTest > everyArenaFinishesAMatch PASSED
+
+RaceDiagTest > diag PASSED
+
+RaceDiagTest > soloPace PASSED
+
+TrackLayoutTest > cornersNeverFoldTheRoad PASSED
+
+TrackLayoutTest > blockadesLeaveAWayPast PASSED
+
+TrackLayoutTest > theStartLineIsLevel PASSED
+
+TrackLayoutTest > aDump PASSED
+
+TrackLayoutTest > slopesNeverLookLikeAWall PASSED
+
+TrackLayoutTest > roadNeverMeetsItself PASSED
+
+> Task :app:compileDebugJavaWithJavac
+> Task :app:dexBuilderDebug
+> Task :app:mergeDebugGlobalSynthetics
+> Task :app:processDebugJavaRes
+> Task :app:mergeLibDexDebug
+> Task :app:bundleDebugClassesToRuntimeJar
+> Task :app:bundleDebugClassesToCompileJar
+> Task :app:mergeProjectDexDebug
+> Task :app:compileReleaseJavaWithJavac
+> Task :app:compileDebugUnitTestKotlin NO-SOURCE
+> Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:processDebugUnitTestJavaRes NO-SOURCE
+> Task :app:testDebugUnitTest NO-SOURCE
+> Task :app:processReleaseJavaRes
+> Task :app:bundleReleaseClassesToRuntimeJar
+> Task :app:bundleReleaseClassesToCompileJar
+> Task :app:mergeDebugJavaResource
+> Task :app:compileReleaseUnitTestKotlin NO-SOURCE
+> Task :app:compileReleaseUnitTestJavaWithJavac NO-SOURCE
+> Task :app:processReleaseUnitTestJavaRes NO-SOURCE
+> Task :app:testReleaseUnitTest NO-SOURCE
+> Task :app:test UP-TO-DATE
+> Task :app:packageDebug
+> Task :app:createDebugApkListingFileRedirect
+> Task :app:assembleDebug
+> Task :desktop:compileKotlin
+> Task :desktop:compileJava NO-SOURCE
+> Task :desktop:classes UP-TO-DATE
+> Task :desktop:jar
+> Task :desktop:compileTestKotlin NO-SOURCE
+> Task :desktop:compileTestJava NO-SOURCE
+> Task :desktop:testClasses UP-TO-DATE
+> Task :desktop:test NO-SOURCE
+> Task :shots:compileKotlin
+> Task :shots:compileJava NO-SOURCE
+> Task :shots:classes
+> Task :shots:jar
+> Task :shots:compileTestKotlin NO-SOURCE
+> Task :shots:compileTestJava NO-SOURCE
+> Task :shots:testClasses
+> Task :shots:test NO-SOURCE
+> Task :pc:compileKotlin
+> Task :pc:compileJava NO-SOURCE
+> Task :pc:classes
+> Task :pc:jar
+
+> Task :pc:compileTestKotlin FAILED
+e: file:///home/runner/work/holotrace/holotrace/pc/src/test/kotlin/io/github/lionblaze55/holotrace/pc/LanTest.kt:23:13 Object 'LanTest.Nothing' is not abstract and does not implement abstract member 'emblemFont'.
+e: file:///home/runner/work/holotrace/holotrace/pc/src/test/kotlin/io/github/lionblaze55/holotrace/pc/RoomTest.kt:36:19 Class 'RoomTest.Device' is not abstract and does not implement abstract member 'emblemFont'.
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798256274247.json
+
+[Incubating] Problems report is available at: file:///home/runner/work/holotrace/holotrace/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':pc:compileTestKotlin'.
+> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction
+   > Compilation error. See log for more details
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights.
+> Get more help at https://help.gradle.org.
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/8.14.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD FAILED in 2m 13s
+81 actionable tasks: 81 executed

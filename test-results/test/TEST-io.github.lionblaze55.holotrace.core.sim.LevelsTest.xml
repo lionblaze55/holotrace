@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="io.github.lionblaze55.holotrace.core.sim.LevelsTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-26T03:39:30.285Z" hostname="runnervmee2he" time="2.591">
+  <properties/>
+  <testcase name="bridgesCanBeRiddenUnderAndJumpsBelowClearThem" classname="io.github.lionblaze55.holotrace.core.sim.LevelsTest" time="0.016"/>
+  <testcase name="aDeckSideIsStillAWall" classname="io.github.lionblaze55.holotrace.core.sim.LevelsTest" time="0.005"/>
+  <testcase name="rampsTakeYouUpRightAcross" classname="io.github.lionblaze55.holotrace.core.sim.LevelsTest" time="2.004"/>
+  <testcase name="theOvalsDiamondIsAJump" classname="io.github.lionblaze55.holotrace.core.sim.LevelsTest" time="0.004"/>
+  <testcase name="jumpsHoldAtAnySpeed" classname="io.github.lionblaze55.holotrace.core.sim.LevelsTest" time="0.465"/>
+  <testcase name="everyRampTakesYouUp" classname="io.github.lionblaze55.holotrace.core.sim.LevelsTest" time="0.025"/>
+  <testcase name="padsReachTheSpireTop" classname="io.github.lionblaze55.holotrace.core.sim.LevelsTest" time="0.001"/>
+  <testcase name="diamondsThrowYouFromEverySide" classname="io.github.lionblaze55.holotrace.core.sim.LevelsTest" time="0.039"/>
+  <testcase name="rampSidesThrowYouUp" classname="io.github.lionblaze55.holotrace.core.sim.LevelsTest" time="0.031"/>
+  <testcase name="padsAreHigh" classname="io.github.lionblaze55.holotrace.core.sim.LevelsTest" time="0.001"/>
+  <system-out><![CDATA[over the diamond: top 11.25 m, 92 ticks in the air; alive true
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

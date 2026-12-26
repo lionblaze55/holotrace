@@ -1,0 +1,102 @@
+
+,arena: quietest second 0.041, typical 0.052
+
+-arena2: quietest second 0.041, typical 0.056
+
++race: quietest second 0.039, typical 0.057
+
+,race2: quietest second 0.042, typical 0.055
+:menu: 8 s of its drop rendered in 150 ms, rms 0.036109526
+;arena: 8 s of its drop rendered in 143 ms, rms 0.050412398
+;arena2: 8 s of its drop rendered in 191 ms, rms 0.05537088
+9race: 8 s of its drop rendered in 202 ms, rms 0.05816305
+:race2: 8 s of its drop rendered in 136 ms, rms 0.05272926
+06 s of audio rendered in 117 ms, rms 0.04222658
+dart len=1.0: 0
+dart wid=0.88: 0
+dart wid=1.2: 0
+dart whl=0.85: 0
+dart whl=1.12: 0
+dart len=0.9: 0
+dart len=1.15: 0
+skiff len=1.0: 0
+skiff wid=0.88: 0
+skiff wid=1.2: 0
+skiff whl=0.85: 0
+skiff whl=1.12: 0
+skiff len=0.9: 0
+skiff len=1.15: 0
+glaive len=1.0: 0
+glaive wid=0.88: 0
+glaive wid=1.2: 0
+glaive whl=0.85: 0
+glaive whl=1.12: 0
+glaive len=0.9: 0
+glaive len=1.15: 0
+trike len=1.0: 0
+trike wid=0.88: 0
+trike wid=1.2: 0
+trike whl=0.85: 0
+trike whl=1.12: 0
+trike len=0.9: 0
+trike len=1.15: 0
+23�race sunfall           Mobile   own p95  2.09 m, snaps  0.0/min | others p95  1.53 m, jumps  0.0/min, shown 181 ms behind | crashes/min remote 0.76 host 0.00 unseen 0.00 | snaps 0 | down  312 kbit/s up  11 | events ok results ok
+23�arena basin            Mobile   own p95  2.14 m, snaps  0.0/min | others p95  1.38 m, jumps  0.0/min, shown 179 ms behind | crashes/min remote 0.12 host 0.50 unseen 0.00 | snaps 5 | down  244 kbit/s up   7 | events ok results ok
+JI>in 15° → out 8.8°, v 27.6; in 35° → out 25.9°, v 27.6
+JKcorner runs: 50 glances
+RU?over the diamond: top 11.25 m, 92 ticks in the air; alive true
+]_*deathmatch terrace: 31 respawns, kills 20
+]_+deathmatch fourfold: 39 respawns, kills 18
+]_+deathmatch causeway: 21 respawns, kills 11
+]bRrace sunfall skill 0.3: 89 s, finishers 8/8, falls 0, blockades hit 0, launches 0
+]bRrace sunfall skill 0.8: 85 s, finishers 8/8, falls 0, blockades hit 1, launches 0
+]bVrace switchback skill 0.3: 79 s, finishers 8/8, falls 0, blockades hit 2, launches 16
+]bVrace switchback skill 0.8: 75 s, finishers 8/8, falls 0, blockades hit 0, launches 16
+]bWrace glasswater skill 0.3: 108 s, finishers 8/8, falls 0, blockades hit 1, launches 32
+]bWrace glasswater skill 0.8: 101 s, finishers 8/8, falls 0, blockades hit 3, launches 31
+]bPrace ember skill 0.3: 64 s, finishers 8/8, falls 0, blockades hit 0, launches 0
+]bPrace ember skill 0.8: 60 s, finishers 8/8, falls 0, blockades hit 2, launches 0
+]bSrace lattice skill 0.3: 69 s, finishers 8/8, falls 0, blockades hit 1, launches 16
+]bSrace lattice skill 0.8: 65 s, finishers 8/8, falls 0, blockades hit 3, launches 18
+]bTrace updraft skill 0.3: 119 s, finishers 8/8, falls 0, blockades hit 1, launches 16
+]bTrace updraft skill 0.8: 115 s, finishers 8/8, falls 0, blockades hit 2, launches 16
+]bSrace breaker skill 0.3: 81 s, finishers 8/8, falls 0, blockades hit 1, launches 53
+]bSrace breaker skill 0.8: 67 s, finishers 8/8, falls 0, blockades hit 0, launches 51
+]bUrace meridian skill 0.3: 107 s, finishers 8/8, falls 0, blockades hit 3, launches 16
+]bUrace meridian skill 0.8: 100 s, finishers 8/8, falls 0, blockades hit 1, launches 16
+]bRrace serpent skill 0.3: 88 s, finishers 8/8, falls 0, blockades hit 1, launches 0
+]bRrace serpent skill 0.8: 93 s, finishers 8/8, falls 0, blockades hit 4, launches 0
+]bSrace trefoil skill 0.3: 74 s, finishers 8/8, falls 0, blockades hit 1, launches 16
+]bSrace trefoil skill 0.8: 74 s, finishers 8/8, falls 0, blockades hit 4, launches 16
+]cVarena basin skill 0.3: rounds 2, 58 s, shatters 10 (into walls, ledges or the edge 0)
+]cWarena basin skill 0.9: rounds 3, 208 s, shatters 15 (into walls, ledges or the edge 0)
+]cZarena causeway skill 0.3: rounds 4, 241 s, shatters 20 (into walls, ledges or the edge 0)
+]cZarena causeway skill 0.9: rounds 5, 595 s, shatters 25 (into walls, ledges or the edge 2)
+]cZarena ziggurat skill 0.3: rounds 4, 258 s, shatters 20 (into walls, ledges or the edge 1)
+]cZarena ziggurat skill 0.9: rounds 4, 779 s, shatters 21 (into walls, ledges or the edge 4)
+]cYarena citadel skill 0.3: rounds 3, 173 s, shatters 15 (into walls, ledges or the edge 2)
+]cYarena citadel skill 0.9: rounds 2, 202 s, shatters 10 (into walls, ledges or the edge 8)
+]cWarena spire skill 0.3: rounds 6, 366 s, shatters 31 (into walls, ledges or the edge 1)
+]cWarena spire skill 0.9: rounds 3, 388 s, shatters 16 (into walls, ledges or the edge 6)
+]c\arena undercroft skill 0.3: rounds 3, 141 s, shatters 15 (into walls, ledges or the edge 0)
+]c\arena undercroft skill 0.9: rounds 5, 545 s, shatters 25 (into walls, ledges or the edge 4)
+]cVarena halo skill 0.3: rounds 4, 198 s, shatters 20 (into walls, ledges or the edge 0)
+]cVarena halo skill 0.9: rounds 8, 749 s, shatters 42 (into walls, ledges or the edge 8)
+]cVarena hive skill 0.3: rounds 4, 250 s, shatters 20 (into walls, ledges or the edge 3)
+]cVarena hive skill 0.9: rounds 5, 558 s, shatters 25 (into walls, ledges or the edge 3)
+]cYarena starfall skill 0.3: rounds 2, 70 s, shatters 10 (into walls, ledges or the edge 0)
+]cZarena starfall skill 0.9: rounds 4, 332 s, shatters 20 (into walls, ledges or the edge 4)
+]cXarena terrace skill 0.3: rounds 2, 98 s, shatters 10 (into walls, ledges or the edge 1)
+]cYarena terrace skill 0.9: rounds 4, 411 s, shatters 20 (into walls, ledges or the edge 5)
+]cVarena oval skill 0.3: rounds 4, 179 s, shatters 20 (into walls, ledges or the edge 0)
+]cVarena oval skill 0.9: rounds 2, 232 s, shatters 10 (into walls, ledges or the edge 3)
+]cZarena overpass skill 0.3: rounds 5, 268 s, shatters 25 (into walls, ledges or the edge 3)
+]cZarena overpass skill 0.9: rounds 4, 406 s, shatters 20 (into walls, ledges or the edge 3)
+]cZarena fourfold skill 0.3: rounds 3, 110 s, shatters 15 (into walls, ledges or the edge 5)
+]cZarena fourfold skill 0.9: rounds 5, 292 s, shatters 25 (into walls, ledges or the edge 8)
+]cVarena lens skill 0.3: rounds 3, 200 s, shatters 15 (into walls, ledges or the edge 0)
+]cVarena lens skill 0.9: rounds 3, 222 s, shatters 15 (into walls, ledges or the edge 3)
+]cYarena narrows skill 0.3: rounds 3, 124 s, shatters 15 (into walls, ledges or the edge 6)
+]cXarena narrows skill 0.9: rounds 2, 84 s, shatters 10 (into walls, ledges or the edge 8)
+]cWarena steps skill 0.3: rounds 2, 153 s, shatters 10 (into walls, ledges or the edge 4)
+]cXarena steps skill 0.9: rounds 6, 428 s, shatters 31 (into walls, ledges or the edge 13)

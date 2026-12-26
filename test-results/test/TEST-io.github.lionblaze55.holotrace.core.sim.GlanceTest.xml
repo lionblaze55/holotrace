@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="io.github.lionblaze55.holotrace.core.sim.GlanceTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-26T03:39:30.159Z" hostname="runnervmee2he" time="0.124">
+  <properties/>
+  <testcase name="bounceFollowsTheHit" classname="io.github.lionblaze55.holotrace.core.sim.GlanceTest" time="0.003"/>
+  <testcase name="neverThroughAWallEvenInACorner" classname="io.github.lionblaze55.holotrace.core.sim.GlanceTest" time="0.117"/>
+  <testcase name="limitShrinksWithSpeed" classname="io.github.lionblaze55.holotrace.core.sim.GlanceTest" time="0.0"/>
+  <testcase name="armorWidensGlancing" classname="io.github.lionblaze55.holotrace.core.sim.GlanceTest" time="0.0"/>
+  <testcase name="topSpeedNeedsAShallowHit" classname="io.github.lionblaze55.holotrace.core.sim.GlanceTest" time="0.002"/>
+  <testcase name="headOnRamsFavourWeightAndSpeed" classname="io.github.lionblaze55.holotrace.core.sim.GlanceTest" time="0.001"/>
+  <testcase name="slowGlancesButNeverPast60" classname="io.github.lionblaze55.holotrace.core.sim.GlanceTest" time="0.001"/>
+  <system-out><![CDATA[in 15° → out 8.8°, v 27.6; in 35° → out 25.9°, v 27.6
+corner runs: 50 glances
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

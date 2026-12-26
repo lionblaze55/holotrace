@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="io.github.lionblaze55.holotrace.core.match.MapVoteTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-26T03:39:19.774Z" hostname="runnervmee2he" time="0.052">
+  <properties/>
+  <testcase name="voteCountsAndTies" classname="io.github.lionblaze55.holotrace.core.match.MapVoteTest" time="0.003"/>
+  <testcase name="theVoteOffersTheWholePool" classname="io.github.lionblaze55.holotrace.core.match.MapVoteTest" time="0.034"/>
+  <testcase name="spinLandsOnTheWinnerAndSlowsDown" classname="io.github.lionblaze55.holotrace.core.match.MapVoteTest" time="0.006"/>
+  <testcase name="everySizeHasMapsForEveryMode" classname="io.github.lionblaze55.holotrace.core.match.MapVoteTest" time="0.007"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

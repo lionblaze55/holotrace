@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="io.github.lionblaze55.holotrace.core.input.ControlsTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-26T03:39:19.769Z" hostname="runnervmee2he" time="0.002">
+  <properties/>
+  <testcase name="theBrakeButtonBrakesAtOnce" classname="io.github.lionblaze55.holotrace.core.input.ControlsTest" time="0.0"/>
+  <testcase name="pullingBackEasesOffThenBrakes" classname="io.github.lionblaze55.holotrace.core.input.ControlsTest" time="0.001"/>
+  <testcase name="keysBuildUp" classname="io.github.lionblaze55.holotrace.core.input.ControlsTest" time="0.0"/>
+  <testcase name="easingOffPausesBoostAndBrakingEndsIt" classname="io.github.lionblaze55.holotrace.core.input.ControlsTest" time="0.0"/>
+  <testcase name="controllersSlowDownByStickOrTrigger" classname="io.github.lionblaze55.holotrace.core.input.ControlsTest" time="0.0"/>
+  <testcase name="touchBeatsKeysAndKeysBeatTilt" classname="io.github.lionblaze55.holotrace.core.input.ControlsTest" time="0.0"/>
+  <testcase name="flatOutUnlessYouSlowDown" classname="io.github.lionblaze55.holotrace.core.input.ControlsTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

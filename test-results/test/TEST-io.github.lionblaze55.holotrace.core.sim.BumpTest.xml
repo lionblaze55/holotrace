@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="io.github.lionblaze55.holotrace.core.sim.BumpTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-26T03:39:30.096Z" hostname="runnervmee2he" time="0.061">
+  <properties/>
+  <testcase name="anAegisTakesASideRam" classname="io.github.lionblaze55.holotrace.core.sim.BumpTest" time="0.001"/>
+  <testcase name="lengthsMatchTheModels" classname="io.github.lionblaze55.holotrace.core.sim.BumpTest" time="0.046"/>
+  <testcase name="theWakeFollowsAJump" classname="io.github.lionblaze55.holotrace.core.sim.BumpTest" time="0.001"/>
+  <testcase name="theHeavierCycleShovesHarder" classname="io.github.lionblaze55.holotrace.core.sim.BumpTest" time="0.002"/>
+  <testcase name="theWakeStartsAtTheBackTyre" classname="io.github.lionblaze55.holotrace.core.sim.BumpTest" time="0.001"/>
+  <testcase name="brushingSideBySideTurnsBothAway" classname="io.github.lionblaze55.holotrace.core.sim.BumpTest" time="0.001"/>
+  <testcase name="ridingIntoACycleBouncesOff" classname="io.github.lionblaze55.holotrace.core.sim.BumpTest" time="0.002"/>
+  <testcase name="ridingIntoTheWakeBehindItShatters" classname="io.github.lionblaze55.holotrace.core.sim.BumpTest" time="0.001"/>
+  <testcase name="aHardSideRamShatters" classname="io.github.lionblaze55.holotrace.core.sim.BumpTest" time="0.003"/>
+  <testcase name="theWakeIsDrawnFromTheBackTyreBetweenTicksToo" classname="io.github.lionblaze55.holotrace.core.sim.BumpTest" time="0.002"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

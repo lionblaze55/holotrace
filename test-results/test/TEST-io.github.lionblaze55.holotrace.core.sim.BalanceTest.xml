@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="io.github.lionblaze55.holotrace.core.sim.BalanceTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-26T03:39:30.094Z" hostname="runnervmee2he" time="0.0">
+  <properties/>
+  <testcase name="cyclesWinAboutEqually" classname="io.github.lionblaze55.holotrace.core.sim.BalanceTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

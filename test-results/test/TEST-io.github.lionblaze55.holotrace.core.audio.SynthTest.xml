@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="io.github.lionblaze55.holotrace.core.audio.SynthTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-26T03:38:57.747Z" hostname="runnervmee2he" time="21.728">
+  <properties/>
+  <testcase name="matchMusicHoldsSteady" classname="io.github.lionblaze55.holotrace.core.audio.SynthTest" time="18.312"/>
+  <testcase name="theMasterVolumeScalesTheWholeMix" classname="io.github.lionblaze55.holotrace.core.audio.SynthTest" time="0.21"/>
+  <testcase name="silenceWhenIdle" classname="io.github.lionblaze55.holotrace.core.audio.SynthTest" time="0.053"/>
+  <testcase name="everyPieceIsWrittenRightAndCheapEnough" classname="io.github.lionblaze55.holotrace.core.audio.SynthTest" time="2.985"/>
+  <testcase name="writePreviews" classname="io.github.lionblaze55.holotrace.core.audio.SynthTest" time="0.0"/>
+  <testcase name="musicAndEffectsAreAudibleAndClean" classname="io.github.lionblaze55.holotrace.core.audio.SynthTest" time="0.166"/>
+  <testcase name="aPieceGoesRoundFromItsLoopPoint" classname="io.github.lionblaze55.holotrace.core.audio.SynthTest" time="0.0"/>
+  <system-out><![CDATA[arena: quietest second 0.041, typical 0.052
+arena2: quietest second 0.041, typical 0.056
+race: quietest second 0.039, typical 0.057
+race2: quietest second 0.042, typical 0.055
+menu: 8 s of its drop rendered in 150 ms, rms 0.036109526
+arena: 8 s of its drop rendered in 143 ms, rms 0.050412398
+arena2: 8 s of its drop rendered in 191 ms, rms 0.05537088
+race: 8 s of its drop rendered in 202 ms, rms 0.05816305
+race2: 8 s of its drop rendered in 136 ms, rms 0.05272926
+6 s of audio rendered in 117 ms, rms 0.04222658
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
