@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.10.6
+
+- **Steadier edge lines on phones.** The glowing bands along deck edges and the outlines on ramps and
+  jumps could break into dashes in the distance on some phones. Android now draws with the same depth
+  precision as the Linux version.
+- Nothing changes on Linux. Everyone in a room still needs the same version, so update together.
+
 ## 2.10.5
 
 - **Wakes no longer show through the wakes in front of them.** A wake further away was sometimes drawn over

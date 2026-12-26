@@ -1,6 +1,10 @@
 /*
- * Picks the GL surface format: RGB888 with a depth buffer, and [samples]x multisampling for
+ * Picks the GL surface format: RGB888 with a 24-bit depth buffer, and [samples]x multisampling for
  * smooth edges if the phone offers it (falling back to none).
+ *
+ * Why 24 bits of depth: Android hands back the smallest depth buffer that meets the request, and
+ * at 16 bits the renderer can't tell an edge band from the deck a few centimetres under it beyond
+ * about 30 m, so bands and outlines break into crawling dashes. The Linux build uses 24 too.
  */
 package io.github.lionblaze55.holotrace.game
 
@@ -13,7 +17,7 @@ class MsaaChooser(private val samples: Int) : GLSurfaceView.EGLConfigChooser {
     override fun chooseConfig(egl: EGL10, display: EGLDisplay): EGLConfig {
         fun pick(ms: Int): EGLConfig? {
             val attrs = intArrayOf(
-                EGL10.EGL_RED_SIZE, 8, EGL10.EGL_GREEN_SIZE, 8, EGL10.EGL_BLUE_SIZE, 8, EGL10.EGL_DEPTH_SIZE, 16,
+                EGL10.EGL_RED_SIZE, 8, EGL10.EGL_GREEN_SIZE, 8, EGL10.EGL_BLUE_SIZE, 8, EGL10.EGL_DEPTH_SIZE, 24,
                 EGL10.EGL_RENDERABLE_TYPE, 0x40 /* EGL_OPENGL_ES3_BIT_KHR */,
                 EGL10.EGL_SAMPLE_BUFFERS, if (ms > 0) 1 else 0, EGL10.EGL_SAMPLES, ms, EGL10.EGL_NONE,
             )
