@@ -217,7 +217,7 @@ internal fun bridgeHit(c: Cycle, arena: Arena, fromX: Double, fromZ: Double, fro
 /**
  * Moves [c] forward by [dt] seconds following its [Cycle.input].
  *
- * Speed works like the Battle Grids model the game is built around: a modest cruising speed, a
+ * How speed works: a modest cruising speed, a
  * brake that drops it further, and an accelerate button that takes you to top speed. While the
  * capacitor has charge, accelerating also kicks you past top speed; it recharges whenever you are
  * off the button. The analog throttle covers the same range without the kick: 0 is cruising

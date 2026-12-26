@@ -7,8 +7,7 @@
  * loop until it bursts into the full mix. Leads are a "robot voice" (a saw pushed through two
  * moving vowel filters) and a wide stack of detuned saws.
  *
- * In a match the music has to sit under the riding for minutes without tiring or dropping out, the way the
- * Battle Grids soundtrack does. So once a piece has dropped it keeps a deep pulse (the undertow) and a light
+ * In a match the music has to sit under the riding for minutes without tiring or dropping out. So once a piece has dropped it keeps a deep pulse (the undertow) and a light
  * tick going through every section, breakdowns included, and goes round from its loop point, not its opening.
  */
 package io.github.lionblaze55.holotrace.core.audio
