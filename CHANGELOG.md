@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.10.9
+
+- **Steady lines on the stadium stands.** From across a big arena the stands' tier lines are thinner than a
+  pixel, so they broke into dashes that crawled as the camera moved. They're now drawn as continuous lines,
+  fainter the further away they are. Up close the stands look as they did.
+
 ## 2.10.8
 
 - **The glow along the arena's edge follows the wall.** It used to be a circle, so round arenas got an even

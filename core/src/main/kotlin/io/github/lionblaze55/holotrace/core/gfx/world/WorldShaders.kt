@@ -92,19 +92,30 @@ void main() {
   fragColor = vec4(c * a * (0.55 + uWarn * 0.8), 1.0);
 }"""
 
-    /** The stadium stands: tiers of twinkling crowd lights, pillars and banner panels. */
+    /**
+     * The stadium stands: tiers of twinkling crowd lights, pillars and banner panels.
+     *
+     * The stands are far away, so their lines and lights are often thinner than a pixel. Drawn as they are,
+     * a thin line breaks into dashes that crawl as the camera moves. So each one is checked against the size
+     * of a pixel (fwidth): a line is never drawn thinner than a pixel and a half, only fainter, and crowd
+     * lights too small to tell apart fade into an even glow.
+     */
     const val STADIUM_FS = """
 in vec2 vUv;
 uniform vec3 uTint; uniform float uTime;
 float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+// a line [w] wide at distance [d] from its middle, where one pixel covers [px]
+float line(float d, float w, float px) { float t = max(w, px * 1.5); return smoothstep(t, 0.0, d) * w / t; }
 void main() {
   float y = vUv.y; vec3 c = mix(vec3(0.01, 0.02, 0.045), vec3(0.004, 0.008, 0.02), y);
-  float tier = fract(y * 4.0);
+  float tier = fract(y * 4.0), rows = step(0.16, tier) * step(tier, 0.9);
   vec2 g = vec2(vUv.x * 760.0, y * 44.0); vec2 id = floor(g); float rnd = h(id);
-  float dotm = smoothstep(0.38, 0.12, length(fract(g) - 0.5)) * step(0.7, rnd) * step(0.16, tier) * step(tier, 0.9);
-  c += mix(uTint, vec3(0.92, 0.97, 1.0), rnd * rnd) * dotm * (0.35 + 0.65 * sin(uTime * (0.6 + rnd * 2.5) + rnd * 50.0)) * 0.42;
-  c += uTint * smoothstep(0.045, 0.0, tier) * 0.6;
-  float pil = smoothstep(0.012, 0.0, abs(fract(vUv.x * 32.0) - 0.5)); c += uTint * pil * 0.1;
+  float dotm = smoothstep(0.38, 0.12, length(fract(g) - 0.5)) * step(0.7, rnd);
+  vec3 lights = mix(uTint, vec3(0.92, 0.97, 1.0), rnd * rnd) * dotm * (0.35 + 0.65 * sin(uTime * (0.6 + rnd * 2.5) + rnd * 50.0));
+  float tiny = smoothstep(0.4, 1.0, max(fwidth(g.x), fwidth(g.y)));   // 1 when a pixel covers a whole light or more
+  c += mix(lights, mix(uTint, vec3(0.92, 0.97, 1.0), 0.3) * 0.02, tiny) * rows * 0.42;
+  c += uTint * line(tier, 0.045, fwidth(y * 4.0)) * 0.6;
+  float pil = line(abs(fract(vUv.x * 32.0) - 0.5), 0.012, fwidth(vUv.x * 32.0)); c += uTint * pil * 0.1;
   float scr = step(0.5, fract(vUv.x * 8.0 + 0.25)) * step(0.78, y) * step(y, 0.93);
   c += uTint * scr * (0.10 + 0.08 * sin(vUv.x * 900.0 + uTime * 2.0));
   c *= smoothstep(0.0, 0.04, y);
