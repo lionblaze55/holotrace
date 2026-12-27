@@ -169,7 +169,40 @@ object VenueBuilder {
         // the barrier closes in when the arena shrinks. It stands on whatever deck runs along the edge (a raised rim lifts it)
         val wall = UvBatch()
         ribbon(poly, 0f, 5f, wall) { x, z -> a.groundAt(x * 0.995, z * 0.995).toFloat() }
+        spill(poly, 9f, wall) { x, z -> a.groundAt(x * 0.995, z * 0.995).toFloat() }
         k.parts += Part(PartKind.BARRIER, wall.v.toArray(), State(Blend.ADD, depthWrite = false), order = 2, transparent = true, tint = tint, shrinks = true)
+    }
+
+    /**
+     * The barrier's light on the floor: a band [width] metres wide lying just inside the closed outline [poly], whatever
+     * its shape. Part of the barrier, so it closes in and changes colour with it. v runs from 0 at the wall to -1 inside.
+     */
+    private fun spill(poly: List<Pair<Float, Float>>, width: Float, into: UvBatch, ground: (Float, Float) -> Float) {
+        val n = poly.size
+        // each corner moved [width] in from both of its edges
+        val inner = List(n) { i ->
+            val (px, pz) = poly[i]; val (ax, az) = poly[(i + n - 1) % n]; val (bx, bz) = poly[(i + 1) % n]
+            fun inward(dx: Float, dz: Float): Pair<Float, Float> {   // the edge's normal, pointing at the middle of the arena
+                val l = hypot(dx, dz); val nx = -dz / l; val nz = dx / l
+                return if (nx * -px + nz * -pz >= 0) nx to nz else -nx to -nz
+            }
+            val (n1x, n1z) = inward(px - ax, pz - az); val (n2x, n2z) = inward(bx - px, bz - pz)
+            val mx = n1x + n2x; val mz = n1z + n2z; val ml = hypot(mx, mz)
+            val reach = width / ((mx * n1x + mz * n1z) / ml)
+            px + mx / ml * reach to pz + mz / ml * reach
+        }
+        var acc = 0f
+        for (i in 0 until n) {
+            val j = (i + 1) % n
+            val (ax, az) = poly[i]; val (bx, bz) = poly[j]; val (cx, cz) = inner[j]; val (dx, dz) = inner[i]
+            val l = hypot(bx - ax, bz - az)
+            // a little above the floor so the two don't flicker against each other
+            into.quad(
+                v(ax, ground(ax, az) + 0.05f, az), v(bx, ground(bx, bz) + 0.05f, bz), v(cx, ground(cx, cz) + 0.05f, cz), v(dx, ground(dx, dz) + 0.05f, dz),
+                floatArrayOf(acc, 0f), floatArrayOf(acc + l, 0f), floatArrayOf(acc + l, -1f), floatArrayOf(acc, -1f),
+            )
+            acc += l
+        }
     }
 
     /**

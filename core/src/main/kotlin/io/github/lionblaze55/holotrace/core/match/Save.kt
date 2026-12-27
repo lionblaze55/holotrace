@@ -81,12 +81,15 @@ data class SaveData(
     }
 
     companion object {
-        /** A fresh save with a random rider name and the stock black Dart. */
-        fun fresh(rnd: Random = Random.Default): SaveData = SaveData(
-            name = "Rider" + rnd.nextInt(100, 1000),
+        /** A fresh save: the stock black Dart and no rider name yet. The main menu asks for one while it's blank. */
+        fun fresh(): SaveData = SaveData(
+            name = "",
             design = Design.normalize(mapOf("chassis" to "dart", "body" to "jet", "body2" to "pearl", "trail" to "arc", "trailStyle" to "ribbon",
                 "helmet" to "visor", "emblem" to "◆", "lights" to "lines", "chest" to "core", "visorShape" to "slit")),
         )
+
+        /** A name to offer a new player, like "Rider494". */
+        fun suggestedName(rnd: Random = Random.Default) = "Rider" + rnd.nextInt(100, 1000)
 
         private fun JsonObject.str(k: String) = (this[k] as? JsonPrimitive)?.takeIf { it.isString }?.content
         private fun JsonObject.int(k: String) = (this[k] as? JsonPrimitive)?.intOrNull

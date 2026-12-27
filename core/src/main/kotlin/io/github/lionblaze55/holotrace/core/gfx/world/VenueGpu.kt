@@ -77,7 +77,7 @@ class VenueGpu(private val gl: Gl, private val p: VenuePrograms, val venue: Venu
             pr.rgb3("uTint", it.part.tint)
             when (it.part.kind) {
                 PartKind.FLOOR -> {
-                    pr.rgb3("uHor", SkyColours.HORIZON); pr.f1("uR", venue.radius); pr.f1("uShrink", live.shrink)
+                    pr.rgb3("uHor", SkyColours.HORIZON); pr.f1("uR", venue.radius)
                     pr.f1("uOpaque", if (it.part.transparent) 0f else 1f)
                 }
                 PartKind.BARRIER -> {

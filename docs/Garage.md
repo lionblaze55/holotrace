@@ -12,7 +12,8 @@ menus, so you see every change as you make it.
   wheel lights are always one colour, so you can always tell whose wake is whose. The cycle and the
   rider always share a theme, so the rider's suit follows the bike. **Shuffle colours** picks a random scheme and **Undo** takes
   it back.
-- **Rider:** helmet, suit and emblem, and your rider name.
+- **Rider:** helmet, suit and emblem, and your rider name. The game asks for a name the first time it
+  starts; this is where to change it.
 - **Designs:** keep a few designs to switch between, or share one.
 
 ## Cycles

@@ -54,7 +54,7 @@ void main() { vec3 c = vC.rgb; if (vC.a > 0.5) c = fog(c, length(uCam - vW)); fr
     /** The arena floor: a fine triangular grid near the camera, a major grid, rings and a pulse running outward. */
     const val FLOOR_FS = """
 in vec3 vW;
-uniform vec3 uTint, uHor, uCam; uniform float uTime, uR, uShrink, uOpaque;
+uniform vec3 uTint, uHor, uCam; uniform float uTime, uR, uOpaque;
 // a grid line w pixels wide; it fades out as its lines crowd together towards the horizon, before they can merge into a solid band
 float ln(float u, float w) { float fw = fwidth(u) * w; float f = fract(u); return (1.0 - smoothstep(0.0, fw, min(f, 1.0 - f))) * (1.0 - smoothstep(0.1, 0.3, fw)); }
 void main() {
@@ -71,12 +71,14 @@ void main() {
   vec3 c = vec3(0.006, 0.012, 0.028);
   c += uTint * (fine * 0.16 * fadeF + major * 0.5 * fadeM) * (1.0 + pulse * 2.2);
   c += uTint * rings * 0.5 * fadeM;
-  c += uTint * 0.5 * smoothstep(0.86, 1.0, r / (uR * uShrink)) * step(r, uR * uShrink * 1.2);
   c += mix(vec3(0.04, 0.1, 0.24), uHor, 0.25) * fres * 0.5;
   fragColor = vec4(c, max(uOpaque, mix(0.72, 0.97, fres)));
 }"""
 
-    /** A wall of light (arena barrier, track rails): brightest at the foot, with a brick pattern. Drawn additively. */
+    /**
+     * A wall of light (arena barrier, track rails): brightest at the foot, with a brick pattern. Drawn additively.
+     * Below the foot (v from 0 down to -1) it's the wall's light spilling over the floor, fading out.
+     */
     const val BARRIER_FS = """
 in vec2 vUv;
 uniform vec3 uTint; uniform float uTime, uWarn;
@@ -84,6 +86,7 @@ void main() {
   float y = vUv.y; vec2 g = vec2(vUv.x * 0.5, y * 5.0); g.x += step(1.0, mod(g.y, 2.0)) * 0.5; vec2 f = abs(fract(g) - 0.5);
   float cell = smoothstep(0.42, 0.5, max(f.x, f.y));
   float a = pow(1.0 - y, 2.0) * 0.5 + cell * 0.28 * (1.0 - y) + smoothstep(0.06, 0.0, y) * 1.3 + smoothstep(0.97, 1.0, y) * 0.5;
+  if (y < 0.0) a = (1.0 + y) * (1.0 + y) * 0.9;
   a *= 0.8 + 0.2 * sin(vUv.x * 0.3 - uTime * 3.0);
   vec3 c = mix(uTint, vec3(1.0, 0.32, 0.08), uWarn);
   fragColor = vec4(c * a * (0.55 + uWarn * 0.8), 1.0);

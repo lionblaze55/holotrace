@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.10.8
+
+- **The glow along the arena's edge follows the wall.** It used to be a circle, so round arenas got an even
+  ring but rectangular and six-sided ones only glowed in the corners, and near the wall on big arenas it
+  tinted most of the screen. It's now a narrow band along the real wall on every arena, and it closes in
+  with the wall.
+- **New players are asked for a rider name** the first time the game starts, with a suggestion filled in.
+  If you already have a name, nothing changes.
+
 ## 2.10.7
 
 - **Emblems look the same on every device.** Some phones drew the spade (and could draw the lightning bolt)

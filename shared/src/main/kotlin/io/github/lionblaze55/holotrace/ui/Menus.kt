@@ -81,6 +81,21 @@ fun MainMenu(app: AppModel) {
             HoloButton("Quit", Modifier.weight(1f), primary = true) { app.platform.quit() }
         }
     }
+    if (s.name.isBlank()) NamePrompt(app)
+}
+
+/** First launch (a fresh save has no name): asks what to call the rider. Closing it any way keeps the name in the box. */
+@Composable
+private fun NamePrompt(app: AppModel) {
+    val suggested = remember { SaveData.suggestedName() }
+    var name by remember { mutableStateOf(suggested) }
+    fun done() = app.store.update { it.copy(name = name.trim().ifBlank { suggested }) }
+    Modal(::done) {
+        Text("NAME YOUR RIDER", style = Holo.heading.copy(fontSize = 20.sp))
+        Text("Other players see this in rooms. You can change it later in the Garage.", style = Holo.hint)
+        TextBox(name, "Rider name", max = 14) { name = it }
+        HoloButton("Done", Modifier.fillMaxWidth(), primary = true) { done() }
+    }
 }
 
 /** Lets a finger or the mouse drag the cycle on its stand round; dragging across the whole screen turns it once. */
