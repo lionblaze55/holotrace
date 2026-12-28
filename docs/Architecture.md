@@ -36,7 +36,8 @@ core/src/main/kotlin/io/github/lionblaze55/holotrace/core/
              Binds: which key does what, and changing it
   sim/       Game (rounds, the tick, movement, respawns, pickups), Walls (hits, glancing, rams),
              Bots (bot steering), Cycle, Motion (physics constants and one cycle's movement),
-             Track (skyway geometry), Geometry (wake segments and the grid), events
+             Track (skyway geometry), Geometry (wake segments and the grid), Events, SceneState (what
+             a match looks like from outside, and who is ahead)
   match/     Lobby and Setup (lobby → match config), Teams, Results and Rewards, Awards (the lines
              beside names in the results), Save, MapVote
   net/       Protocol (JSON messages), ClientWorld (a joined rider's copy of the match)
@@ -45,7 +46,8 @@ core/src/main/kotlin/io/github/lionblaze55/holotrace/core/
              Dsp (oscillators, filters, echo, reverb)
 shared/src/main/kotlin/io/github/lionblaze55/holotrace/
   platform/  Platform: everything the shared code asks of the device
-  game/      Engine (the game loop), Hud (the numbers the HUD shows)
+  game/      Engine (the game loop), Hud (the numbers the HUD shows), HudBuilder (works them out
+             from the match: title, status, scores, minimap)
   session/   Session: one offline match, a hosted room or a joined room
   net/       Transport (what carries a room's messages), Online (room codes), Rtc (what Online needs
              from WebRTC), Lan (TCP and UDP discovery) and Updates (newer releases
@@ -261,6 +263,20 @@ nose by a short arm of hull that stays behind the tyre (`pod`). Check a change w
 
 `SaveStore` keeps one JSON file in the app's private storage (on Linux, `~/.local/share/holotrace`), written atomically (to a temporary
 file, then renamed) so a crash can't corrupt it. `core/.../match/Save.kt` defines what's in it.
+
+## Who is ahead
+
+`SceneState.standings()` is the only place that ranks riders. The HUD, the end of a match and
+the results table all use it, so they can't disagree. Change the rule there.
+
+## Adding an award
+
+Awards are the short lines beside names in the results, in `core/.../match/Awards.kt`:
+
+1. If nothing counts it yet, add a number to `Tally` and raise it in `Awards.on`, which hears every
+   event of the match.
+2. Add one line to `STATS`, such as `Stat("Most", "jumps") { it.jumps }`. Ranking and wording follow
+   from that. When a rider has several awards of equal rank, the one higher in the list is shown.
 
 ## Conventions
 

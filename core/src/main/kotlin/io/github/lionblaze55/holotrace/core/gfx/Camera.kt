@@ -13,6 +13,7 @@ import io.github.lionblaze55.holotrace.core.sim.SceneState
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
@@ -84,7 +85,7 @@ class CameraRig {
         }
         val cd = o.dist
         if (s.phase == Phase.INTRO && c != null) {
-            intro(s, c, cd, bounds, s.introSeconds.toFloat())
+            intro(s, c, cd, bounds, s.cfg.introSeconds.toFloat())
         } else if (deathT > 0) {
             deathT -= dt; orbit += dt * 0.7f
             lerpTo(pos, deathPos[0] + cos(orbit) * 11, deathPos[1] + 5.5f, deathPos[2] + sin(orbit) * 11, dt * 2.5f)
@@ -179,7 +180,7 @@ class CameraRig {
                 val ang0 = atan2(startZ - z, startX - x); val ang1 = atan2(endZ - z, endX - x)
                 var da = ang1 - ang0; while (da > PI) da -= (2 * PI).toFloat(); while (da < -PI) da += (2 * PI).toFloat()
                 val ang = ang0 + da * e
-                val r0 = kotlin.math.hypot(startX - x, startZ - z); val r1 = kotlin.math.hypot(endX - x, endZ - z)
+                val r0 = hypot(startX - x, startZ - z); val r1 = hypot(endX - x, endZ - z)
                 val r = r0 + (r1 - r0) * e
                 set(pos, x + cos(ang) * r, startY + (endY - startY) * e, z + sin(ang) * r)
                 val lx = b.cx + (x - b.cx) * e; val lz = b.cz + (z - b.cz) * e

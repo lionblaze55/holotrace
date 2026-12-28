@@ -115,7 +115,7 @@ object Physics {
      */
     fun slipDepth(c: Cycle, all: List<Cycle>): Double {
         if (!c.alive || c.air) return 0.0
-        val fx = kotlin.math.cos(c.h); val fz = kotlin.math.sin(c.h)
+        val fx = cos(c.h); val fz = sin(c.h)
         var d = 0.0
         for (o in all) {
             if (o === c || !o.alive || abs(o.y - c.y) > 3) continue

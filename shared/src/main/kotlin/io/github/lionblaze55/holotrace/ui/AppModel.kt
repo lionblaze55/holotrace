@@ -8,6 +8,7 @@ package io.github.lionblaze55.holotrace.ui
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.github.lionblaze55.holotrace.core.data.CampaignEvent
 import io.github.lionblaze55.holotrace.core.data.Design
 import io.github.lionblaze55.holotrace.core.match.Settings
 import io.github.lionblaze55.holotrace.game.Engine
@@ -99,7 +100,7 @@ class AppModel(val platform: Platform, val store: SaveStore, val engine: Engine,
     fun quickPlay() { newSession(Kind.OFFLINE).startQuickPlay(); go(Screen.LOBBY) }
 
     /** Rides campaign event [id]. */
-    fun playCampaign(mode: String, tier: Int, e: io.github.lionblaze55.holotrace.core.data.CampaignEvent) {
+    fun playCampaign(mode: String, tier: Int, e: CampaignEvent) {
         newSession(Kind.OFFLINE).playCampaign(e, mode, tier); startPlay()
     }
 

@@ -450,7 +450,7 @@ class Session(val kind: Kind, private val platform: Platform, private val store:
                 vote = null
                 val cfg = Codec.config(o["init"] as? JsonObject ?: return)
                 if (cfg.players.none { it.id == myId }) { note("A match is on: you'll ride in the next one"); return }
-                champ = if (o["cn"] != null) Championship(List(o.i("cn")) { io.github.lionblaze55.holotrace.core.match.LobbyMode.ARENA to "" }, o.i("ci")) else null
+                champ = if (o["cn"] != null) Championship(List(o.i("cn")) { LobbyMode.ARENA to "" }, o.i("ci")) else null
                 results = null
                 reward = null
                 playing = true

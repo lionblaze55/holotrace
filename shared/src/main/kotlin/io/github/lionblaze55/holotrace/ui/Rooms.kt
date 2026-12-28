@@ -5,7 +5,6 @@
 package io.github.lionblaze55.holotrace.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +18,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -300,8 +301,8 @@ private fun SkillPicker(skill: Double, onPick: (Double) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         HoloButton(BotSkill.name(skill) + " ▾", small = true) { open = true }
-        androidx.compose.material3.DropdownMenu(open, { open = false }, modifier = Modifier.background(Holo.panel)) {
-            for ((v, name) in BotSkill.LEVELS) androidx.compose.material3.DropdownMenuItem(
+        DropdownMenu(open, { open = false }, modifier = Modifier.background(Holo.panel)) {
+            for ((v, name) in BotSkill.LEVELS) DropdownMenuItem(
                 text = { Text(name, style = Holo.body.copy(color = if (v == skill) Holo.cyan else Holo.text)) },
                 onClick = { open = false; onPick(v) },
             )

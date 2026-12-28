@@ -6,6 +6,8 @@
 package io.github.lionblaze55.holotrace.core.gfx
 
 import io.github.lionblaze55.holotrace.core.data.Design
+import io.github.lionblaze55.holotrace.core.data.Paints
+import io.github.lionblaze55.holotrace.core.gfx.geom.Geo
 import io.github.lionblaze55.holotrace.core.gfx.geom.Prims
 import io.github.lionblaze55.holotrace.core.gfx.model.CycleModel
 import io.github.lionblaze55.holotrace.core.gfx.model.MODEL_SCALE
@@ -152,7 +154,7 @@ class CycleKit(private val gl: Gl) {
 
     private val cache = LinkedHashMap<String, CycleGpu>()
 
-    private fun mesh(g: io.github.lionblaze55.holotrace.core.gfx.geom.Geo) = GpuMesh(gl, listOf(Attr.POS to 3, Attr.NRM to 3), GpuMesh.interleave(g.pos to 3, g.nrm to 3), null)
+    private fun mesh(g: Geo) = GpuMesh(gl, listOf(Attr.POS to 3, Attr.NRM to 3), GpuMesh.interleave(g.pos to 3, g.nrm to 3), null)
 
     /** The GPU model for design [d], uploaded on first use. */
     fun gpuFor(d: Design): CycleGpu {
@@ -326,8 +328,8 @@ class CycleLook(d: Design) {
     /** The light colour: exhaust, underglow, effects. */
     val light: Col = Col.hex(glowRgb(d))
     /** The wake colour, lifted to read against the deck. */
-    val wake: Col = wakeColour(Col.hex(io.github.lionblaze55.holotrace.core.data.Paints.rgb(d.trail)))
-    val special: Int = when (io.github.lionblaze55.holotrace.core.data.Paints.byId(d.trail).special) { "prism" -> 1; "solar" -> 2; else -> 0 }
+    val wake: Col = wakeColour(Col.hex(Paints.rgb(d.trail)))
+    val special: Int = when (Paints.byId(d.trail).special) { "prism" -> 1; "solar" -> 2; else -> 0 }
     val style: Int = TrailStyle.of(d.trailStyle)
     /** The flame colour: the light colour, paler. */
     val flame: Col = Col(light.r + (1 - light.r) * 0.35f, light.g + (1 - light.g) * 0.35f, light.b + (1 - light.b) * 0.35f)

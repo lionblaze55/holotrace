@@ -53,8 +53,8 @@ data class Results(val race: Boolean, val dm: Boolean, val rows: List<ResultRow>
 
     companion object {
         /** The results of [g] now, with the [awards] counted during it. [champ] is updated with this event's points. */
-        fun of(g: Game, champ: Championship?, awards: Awards = Awards()): Results {
-            val won = awards.winners(g.cycles.associate { it.id to it.name })
+        fun of(g: Game, champ: Championship?, awards: Awards? = null): Results {
+            val won = awards?.winners().orEmpty()
             val rows = g.standings().mapIndexed { i, c ->
                 ResultRow(c.id, c.name, c.design.trail, i + 1, c.roundWins, c.kills, c.deaths, c.finished, if (c.finished) c.finishT else null, c.isBot, c.team, won[c.id])
             }

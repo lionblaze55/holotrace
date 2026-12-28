@@ -21,12 +21,16 @@ import io.github.lionblaze55.holotrace.core.gfx.Gl
 import io.github.lionblaze55.holotrace.core.gfx.Quality
 import io.github.lionblaze55.holotrace.core.gfx.Renderer
 import io.github.lionblaze55.holotrace.core.sim.Game
+import io.github.lionblaze55.holotrace.core.sim.GameEvent
 import io.github.lionblaze55.holotrace.core.sim.MatchConfig
 import io.github.lionblaze55.holotrace.core.sim.Mode
+import io.github.lionblaze55.holotrace.core.sim.Phase
 import io.github.lionblaze55.holotrace.core.sim.PlayerSlot
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlin.math.cos
+import kotlin.math.sin
 
 fun main(args: Array<String>) {
     val shots = if (args.isEmpty()) listOf("smoke") else args.toList()
@@ -106,8 +110,8 @@ private fun view(r: Renderer, map: String, bearing: Double, elev: Double, dist: 
     val a = g.arena!!; val R = a.radius * dist
     val b = Math.toRadians(bearing); val e = Math.toRadians(elev)
     r.fixedCamera = floatArrayOf(
-        (kotlin.math.cos(b) * kotlin.math.cos(e) * R).toFloat(), (kotlin.math.sin(e) * R).toFloat(),
-        (kotlin.math.sin(b) * kotlin.math.cos(e) * R).toFloat(), 0f, 0f, 0f,
+        (cos(b) * cos(e) * R).toFloat(), (sin(e) * R).toFloat(),
+        (sin(b) * cos(e) * R).toFloat(), 0f, 0f, 0f,
     )
     val ticks = (seconds * 60).toInt()
     for (i in 0 until ticks) {
@@ -146,7 +150,7 @@ private fun glance(r: Renderer, deg: Double, frac: Double, w: Int, h: Int) {
     val g = Game(MatchConfig(Mode.ARENA, "basin", slots, seed = 1, target = 3, introSeconds = 0.0))
     r.setVenue(g)
     var i = 0
-    while (g.phase != io.github.lionblaze55.holotrace.core.sim.Phase.PLAY && i++ < 600) { g.step(); g.drainEvents() }
+    while (g.phase != Phase.PLAY && i++ < 600) { g.step(); g.drainEvents() }
     g.cycle("o")!!.let {
         it.x = 0.0; it.z = 150.0
         it.lpx = it.x; it.lpz = it.z
@@ -158,7 +162,7 @@ private fun glance(r: Renderer, deg: Double, frac: Double, w: Int, h: Int) {
     var x = -60.0; while (x < 68) { x += 1.6; g.pushSeg(wl, x, 0.0, 0.0) }
     val c = g.cycle("r")!!; val a = Math.toRadians(deg)
     c.v = c.stats.vmax * frac; c.h = a; c.invulnT = 0.0
-    c.x = -30.0; c.z = -kotlin.math.sin(a) * 30.0
+    c.x = -30.0; c.z = -sin(a) * 30.0
     c.px = c.x; c.pz = c.z
     c.lpx = c.x; c.lpz = c.z
     var hitAt = -1
@@ -166,7 +170,7 @@ private fun glance(r: Renderer, deg: Double, frac: Double, w: Int, h: Int) {
         c.input.steer = 0.0
         if (hitAt < 0) c.v = c.stats.vmax * frac   // hold the speed until the hit
         g.step()
-        for (e in g.drainEvents()) { r.onEvent(e, g); if (e is io.github.lionblaze55.holotrace.core.sim.GameEvent.Glance && hitAt < 0) hitAt = k }
+        for (e in g.drainEvents()) { r.onEvent(e, g); if (e is GameEvent.Glance && hitAt < 0) hitAt = k }
         g.interpolate(1.0); r.frame(g, "r", 1 / 60f, w, h)
         if (hitAt >= 0 && k >= hitAt + 7) break
     }

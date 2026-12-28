@@ -46,6 +46,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shadow
@@ -68,10 +69,10 @@ import io.github.lionblaze55.holotrace.core.match.Championship
 import io.github.lionblaze55.holotrace.core.match.Results
 import io.github.lionblaze55.holotrace.core.match.Teams
 import io.github.lionblaze55.holotrace.game.Center
-import io.github.lionblaze55.holotrace.game.Engine
 import io.github.lionblaze55.holotrace.game.FeedLine
 import io.github.lionblaze55.holotrace.game.HudFrame
 import io.github.lionblaze55.holotrace.game.MiniMap
+import io.github.lionblaze55.holotrace.game.clock
 import io.github.lionblaze55.holotrace.platform.clockMs
 import io.github.lionblaze55.holotrace.session.Kind
 import io.github.lionblaze55.holotrace.session.Session
@@ -188,7 +189,7 @@ private fun SpeedAndBoost(h: HudFrame, modifier: Modifier) {
         Text("${h.speed}", style = Holo.heading.copy(fontSize = 34.sp, fontWeight = FontWeight.Black, shadow = glow))
         Text("KM/H", style = Holo.hint.copy(fontSize = 11.sp, letterSpacing = 2.sp), modifier = Modifier.padding(bottom = 6.dp))
         Box(Modifier.padding(bottom = 10.dp).width(180.dp).height(8.dp).background(Color(0x22FFFFFF))) {
-            Box(Modifier.fillMaxWidth(h.charge).height(8.dp).background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Holo.cyan, Holo.orange))))
+            Box(Modifier.fillMaxWidth(h.charge).height(8.dp).background(Brush.horizontalGradient(listOf(Holo.cyan, Holo.orange))))
         }
     }
 }
@@ -350,7 +351,7 @@ private fun Standings(r: Results, myId: String) {
         val main = when {
             r.dm -> "${x.kills}"
             !r.race -> "${x.wins}"
-            time != null -> Engine.fmt(time) + "." + ((time % 1) * 10).toInt()
+            time != null -> clock(time) + "." + ((time % 1) * 10).toInt()
             else -> "DNF"
         }
         RiderRow(x.place, x.name, main, if (r.dm) "${x.deaths}" else "${x.kills}", x.trail, me = x.id == myId, award = x.award)

@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.10.11
+
+- **Shorter awards.** Each one is now a plain stat and its number, such as "Most jumps · 18" or
+  "2nd longest life · 48s".
+- **Your place on screen matches the results.** In a deathmatch with level scores, the rider with fewer
+  deaths is shown ahead, as in the results. In a race, riders who have finished stay in the order they
+  crossed the line.
+- Tidier code: one rule for who is ahead, the HUD's text and minimap in a file of their own, and every
+  test runs before a release is built.
+- Everyone in a room needs the same version, so update together.
+
 ## 2.10.10
 
 - **Rematch.** A button on the results screen starts another match straight away: same map, same settings,

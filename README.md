@@ -41,7 +41,7 @@ the [releases](https://github.com/lionblaze55/holotrace/releases/latest).
 ```
 ./gradlew assembleDebug     # the APK
 ./gradlew :pc:run           # the Linux version
-./gradlew :core:test        # the tests
+./gradlew test              # the tests
 ```
 
 See [Building and testing](docs/Building-and-testing.md) and [Architecture](docs/Architecture.md).

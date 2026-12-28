@@ -89,19 +89,11 @@ data class MatchConfig(
 }
 
 /** A match in progress. See the file comment. */
-class Game(val cfg: MatchConfig) : MotionHost, SceneState {
-    val mode = cfg.mode
-    override val race = mode == Mode.RACE
-    override val introSeconds = cfg.introSeconds
+class Game(override val cfg: MatchConfig) : MotionHost, SceneState {
     /** The arena, in arena matches. */
     override val arena: Arena? = if (race) null else Arenas.byId(cfg.map)
     /** The track, in races. */
     override val track: Track? = if (race) Track(Tracks.byId(cfg.map)) else null
-    /** Laps to win a race. */
-    val laps: Int = if (cfg.laps > 0) cfg.laps else track?.def?.laps ?: 3
-    /** True for deathmatch. */
-    val dm = cfg.dm && !race
-    val timeLimit = cfg.timeLimit
 
     /**
      * Wake length in metres. In a race the wake is a short tail, 6 m unless set otherwise: enough
@@ -133,8 +125,7 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
     var t = 0.0; private set
     /** Ticks since the match began. */
     var tick = 0; private set
-    /** Round number, from 1. */
-    var round = 0; private set
+    override var round = 0; private set
     override var phase = Phase.COUNTDOWN; private set
     /** Seconds left in the current phase (intro, countdown, round end). */
     override var phaseT = 3.0; private set
@@ -289,7 +280,7 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
         if (tick % 60 == 0) grid.clean()
         when {
             dm -> {
-                val left = timeLimit - roundT
+                val left = cfg.timeLimit - roundT
                 for (m in intArrayOf(60, 30, 10)) if (left <= m && left + dt > m) emit(GameEvent.TimeLeft(m))
                 if (left <= 0) endMatch()
             }
@@ -327,23 +318,6 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
         emit(GameEvent.MatchEnd(st.map { it.id }))
     }
 
-    /**
-     * Cycles in finishing order. Deathmatch: most shatters, then fewest deaths. Arena: most
-     * rounds, then shatters, then fewest deaths. Race: finishers by time, then by distance covered.
-     */
-    fun standings(): List<Cycle> = when {
-        dm -> cycles.sortedWith(compareByDescending<Cycle> { it.kills }.thenBy { it.deaths })
-        !race -> cycles.sortedWith(compareByDescending<Cycle> { it.roundWins }.thenByDescending { it.kills }.thenBy { it.deaths })
-        else -> cycles.sortedWith { a, b ->
-            when {
-                a.finished && b.finished -> a.finishT.compareTo(b.finishT)
-                a.finished -> -1
-                b.finished -> 1
-                else -> progress(b).compareTo(progress(a))
-            }
-        }
-    }
-
     /** Races: [c] moved from station [from] this tick; did it ride into a blockade? */
     private fun crossGates(c: Cycle, from: Int) {
         val tr = track!!; val to = c.si
@@ -371,8 +345,6 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
      */
     private fun slipstreams() { for (c in cycles) c.draft = Physics.slipDepth(c, cycles) }
 
-    /** Distance covered in a race, counting laps. */
-    fun progress(c: Cycle): Double = c.lap * track!!.len + c.dist
 
     // ------------------------------------------------------------------ movement and collisions
 
@@ -501,9 +473,9 @@ class Game(val cfg: MatchConfig) : MotionHost, SceneState {
         c.alive = false; c.emitting = false
         c.dissolve = true
         c.deaths++
-        var byName: String? = null
-        if (by != null && by != "wall" && by != "gate" && by != "rail" && by != c.id) cycle(by)?.let { it.kills++; byName = it.name }
-        emit(GameEvent.Shatter(c.id, by, byName, c.x, c.z, c.y, c.h, c.v))
+        val killer = by?.takeIf { it != c.id }?.let { cycle(it) }   // null for a wall too: it's no cycle's id
+        killer?.let { it.kills++ }
+        emit(GameEvent.Shatter(c.id, by, killer?.name, c.x, c.z, c.y, c.h, c.v))
         if (race) c.respawnT = 1.6
         if (dm) c.respawnT = 2.4
     }

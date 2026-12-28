@@ -4,7 +4,10 @@
  */
 package io.github.lionblaze55.holotrace.core.gfx.world
 
+import io.github.lionblaze55.holotrace.core.gfx.Mat4
 import io.github.lionblaze55.holotrace.core.gfx.geom.Geo
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.math.sqrt
 
 /** A growable float array without boxing. */
@@ -77,7 +80,7 @@ class FlatBatch {
  */
 fun edges(g: Geo, thresholdDeg: Float = 1f): FloatArray {
     val p = g.pos
-    val thr = kotlin.math.cos(Math.toRadians(thresholdDeg.toDouble())).toFloat()
+    val thr = cos(Math.toRadians(thresholdDeg.toDouble())).toFloat()
     // a position key with three.js's precision (4 decimals)
     fun key(i: Int): Long {
         val x = Math.round(p[i * 3] * 1e4).toLong(); val y = Math.round(p[i * 3 + 1] * 1e4).toLong(); val z = Math.round(p[i * 3 + 2] * 1e4).toLong()
@@ -130,12 +133,12 @@ class UvBatch {
      * The shape is turned by [rx]/[rz] about its base and moved to ([x], [y], [z]); [y0] lifts it inside its own frame first.
      */
     fun cylinder(rt: Float, rb: Float, h: Float, seg: Int, x: Float = 0f, y: Float = 0f, z: Float = 0f, y0: Float = 0f, rx: Float = 0f, rz: Float = 0f) {
-        val m = io.github.lionblaze55.holotrace.core.gfx.Mat4.compose(FloatArray(16), x, y, z, rx, 0f, rz, 1f, 1f, 1f)
+        val m = Mat4.compose(FloatArray(16), x, y, z, rx, 0f, rz, 1f, 1f, 1f)
         val tmp = FloatArray(3)
         fun pt(i: Int, top: Boolean): FloatArray {
             val th = i.toFloat() / seg * (Math.PI * 2).toFloat(); val r = if (top) rt else rb
             val yy = (if (top) h / 2 else -h / 2) + y0
-            io.github.lionblaze55.holotrace.core.gfx.Mat4.transformPoint(m, r * kotlin.math.sin(th), yy, r * kotlin.math.cos(th), tmp)
+            Mat4.transformPoint(m, r * sin(th), yy, r * cos(th), tmp)
             return tmp.copyOf()
         }
         for (i in 0 until seg) {

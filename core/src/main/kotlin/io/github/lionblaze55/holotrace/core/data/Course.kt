@@ -11,6 +11,7 @@ package io.github.lionblaze55.holotrace.core.data
 
 import io.github.lionblaze55.holotrace.core.util.P3
 import kotlin.math.PI
+import kotlin.math.asin
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -90,7 +91,7 @@ class Course(private var x: Double = 0.0, private var z: Double = 0.0, private v
             else {
                 val k = s2 - s1
                 if (d < 2 * r) continue
-                hs = phi - kotlin.math.asin(k * r / d); straight = sqrt(d * d - 4 * r * r)
+                hs = phi - asin(k * r / d); straight = sqrt(d * d - 4 * r * r)
             }
             fun turn(from: Double, to: Double, sgn: Double): Double {
                 var t = (to - from) * sgn

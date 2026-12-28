@@ -3,8 +3,9 @@
 #
 #   tools/drop-release.sh
 #
-# 1. Builds the signed release APK (./gradlew assembleRelease; set the HOLOTRACE_KEYSTORE variables
-#    to sign with the release key, see docs/Releasing.md).
+# 1. Runs every test, and stops if one fails. Then builds the signed release APK (./gradlew
+#    assembleRelease; set the HOLOTRACE_KEYSTORE variables to sign with the release key, see
+#    docs/Releasing.md).
 # 2. Force-pushes it to the apk-drop branch with its version and the current main commit.
 # 3. The "Publish APK" workflow on that branch creates the release v<version> with the changelog
 #    section as notes, then rebuilds the website.
@@ -14,6 +15,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 version=$(sed -n 's/^ *versionName = "\(.*\)"/\1/p' app/build.gradle.kts)
 commit=$(git rev-parse HEAD)
+./gradlew -q test
 ./gradlew -q assembleRelease
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT

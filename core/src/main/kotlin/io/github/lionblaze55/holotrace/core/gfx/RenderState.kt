@@ -3,6 +3,8 @@
  */
 package io.github.lionblaze55.holotrace.core.gfx
 
+import kotlin.math.tan
+
 /** How a draw mixes with what is already on screen. */
 enum class Blend { NONE, ALPHA, ADD }
 
@@ -82,7 +84,7 @@ class FrameCtx {
     /** Vertical field of view in degrees. */
     var fov = 68f
     /** World units to pixels at distance 1: sprites and hairlines use it to keep a size on screen. */
-    val pixelsPerUnit: Float get() = height / (2f * kotlin.math.tan(Math.toRadians(fov / 2.0)).toFloat())
+    val pixelsPerUnit: Float get() = height / (2f * tan(Math.toRadians(fov / 2.0)).toFloat())
 }
 
 /** Graphics quality. Low and Medium suit most phones; High adds reflections and finer detail. */

@@ -21,6 +21,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -76,6 +77,7 @@ import io.github.lionblaze55.holotrace.core.data.MapInfo
 import io.github.lionblaze55.holotrace.core.data.MapPreview
 import io.github.lionblaze55.holotrace.core.data.MapSize
 import io.github.lionblaze55.holotrace.core.match.MapVote
+import kotlin.math.atan2
 import kotlinx.coroutines.delay
 import kotlin.math.ceil
 
@@ -216,7 +218,7 @@ private fun Countdown(secs: Int, frac: Float) {
 }
 
 /** One map on offer. */
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun MapCard(
     index: Int, name: String, mapSize: MapSize?, tint: Color, preview: MapPreview, race: Boolean,
@@ -404,7 +406,7 @@ private fun DrawScope.drawRoad(p: MapPreview, side: Float, px: (Float) -> Float,
     if (p.outline.size >= 4) {
         val x0 = px(p.outline[0]); val y0 = py(p.outline[1])
         val x1 = px(p.outline[2]); val y1 = py(p.outline[3])
-        val ang = Math.toDegrees(kotlin.math.atan2((y1 - y0).toDouble(), (x1 - x0).toDouble())).toFloat()
+        val ang = Math.toDegrees(atan2((y1 - y0).toDouble(), (x1 - x0).toDouble())).toFloat()
         rotate(ang, Offset(x0, y0)) { drawRect(Color.White, Offset(x0 - 1.5f, y0 - w * 0.7f), Size(3f, w * 1.4f)) }
     }
 }

@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.lionblaze55.holotrace.platform.Release
+import io.github.lionblaze55.holotrace.session.Kind
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -57,7 +58,7 @@ fun HolotraceUi(app: AppModel) {
             LaunchedEffect(s?.playing) {
                 if (s == null) return@LaunchedEffect
                 if (s.playing && app.screen != Screen.PLAY) app.startPlay()
-                if (!s.playing && app.screen == Screen.PLAY && s.kind == io.github.lionblaze55.holotrace.session.Kind.CLIENT) app.go(Screen.LOBBY)
+                if (!s.playing && app.screen == Screen.PLAY && s.kind == Kind.CLIENT) app.go(Screen.LOBBY)
             }
             // the map vote sits over whatever screen is showing
             s?.vote?.let { MapVoteScreen(app, s, it) }

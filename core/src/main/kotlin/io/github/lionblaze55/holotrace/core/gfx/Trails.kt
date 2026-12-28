@@ -18,6 +18,7 @@ package io.github.lionblaze55.holotrace.core.gfx
 
 import io.github.lionblaze55.holotrace.core.gfx.world.Col
 import io.github.lionblaze55.holotrace.core.sim.Cycle
+import java.util.Arrays
 import kotlin.math.abs
 
 /** How a wall is patterned, by the design's trail style. */
@@ -246,7 +247,7 @@ class TrailGpu(private val gl: Gl, private val kit: TrailKit, val color: Col, va
                 gl.bufferSubData(Gl.ARRAY_BUFFER, o * 4, TrailKit.QUAD * 4, buf)
             }
         }
-        java.util.Arrays.fill(dirty, false); dirtyN = 0; full = false
+        Arrays.fill(dirty, false); dirtyN = 0; full = false
     }
 
     /**

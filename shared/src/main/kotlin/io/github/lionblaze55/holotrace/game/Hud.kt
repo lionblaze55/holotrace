@@ -4,6 +4,8 @@
  */
 package io.github.lionblaze55.holotrace.game
 
+import io.github.lionblaze55.holotrace.core.gfx.NameTag
+
 /** A rider chip in the score row. */
 data class Chip(val name: String, val color: Int, val value: String, val alive: Boolean, val me: Boolean)
 
@@ -55,7 +57,7 @@ data class HudFrame(
     /** A white (or coloured) flash over the screen: colour and strength 0..1, and when it started. */
     val flash: Triple<Int, Float, Long>? = null,
     val fps: String? = null,
-    val tags: List<io.github.lionblaze55.holotrace.core.gfx.NameTag> = emptyList(),
+    val tags: List<NameTag> = emptyList(),
     /** The drawing buffer size, to place name tags on the screen. */
     val bufW: Int = 1, val bufH: Int = 1,
 )

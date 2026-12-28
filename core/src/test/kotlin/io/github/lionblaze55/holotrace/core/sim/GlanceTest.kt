@@ -6,6 +6,7 @@
 package io.github.lionblaze55.holotrace.core.sim
 
 import io.github.lionblaze55.holotrace.core.data.Design
+import java.util.Random
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -104,7 +105,7 @@ class GlanceTest {
      * alive or not, they must stay inside it, and their own wake mustn't cross it.
      */
     @Test fun neverThroughAWallEvenInACorner() {
-        val rnd = java.util.Random(7)
+        val rnd = Random(7)
         var glances = 0
         repeat(150) { run ->
             // every chassis, light to heavy, since armor changes how steep a glance can be

@@ -26,7 +26,10 @@ sealed interface GameEvent {
      * riding into a race track's edge too steeply, or its own id. [byName]
      * is that rider's name.
      */
-    data class Shatter(val id: String, val by: String?, val byName: String?, val x: Double, val z: Double, val y: Double, val h: Double, val v: Double) : GameEvent
+    data class Shatter(val id: String, val by: String?, val byName: String?, val x: Double, val z: Double, val y: Double, val h: Double, val v: Double) : GameEvent {
+        /** The rider who gets the credit, or null if there isn't one (a wall, the edge, or its own wake). */
+        val killer: String? get() = by.takeIf { it != id && it !in SOLID }
+    }
     /** Cycle [id] respawned at (x, z). */
     data class Respawn(val id: String, val x: Double, val z: Double) : GameEvent
     data class Jump(val id: String) : GameEvent
@@ -67,3 +70,6 @@ sealed interface GameEvent {
     /** [id] used an item of [type]. */
     data class UseItem(val id: String, val type: String) : GameEvent
 }
+
+/** The things a rider can hit that aren't another rider's wake or cycle: see [GameEvent.Shatter] and [GameEvent.Glance]. */
+val SOLID = setOf("wall", "gate", "rail")

@@ -7,6 +7,7 @@ import io.github.lionblaze55.holotrace.core.data.Arenas
 import io.github.lionblaze55.holotrace.core.data.Cycles
 import io.github.lionblaze55.holotrace.core.data.MapSize
 import io.github.lionblaze55.holotrace.core.data.Tracks
+import io.github.lionblaze55.holotrace.core.sim.Track
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -18,7 +19,7 @@ class DocsTest {
     /** The skyway table in docs/Modes-and-maps.md has every track at its real size. */
     @Test fun wikiListsEverySkywayAtItsRealSize() {
         val page = File(root, "docs/Modes-and-maps.md").readText()
-        val byLength = Tracks.ALL.sortedBy { io.github.lionblaze55.holotrace.core.sim.Track(it).len }
+        val byLength = Tracks.ALL.sortedBy { Track(it).len }
         val third = byLength.size / 3
         val wrong = byLength.mapIndexedNotNull { i, t ->
             val size = if (i < third) MapSize.SMALL else if (i < byLength.size - third) MapSize.MEDIUM else MapSize.LARGE

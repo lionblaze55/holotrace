@@ -9,8 +9,8 @@ updater.
 2. Bump `versionCode` and `versionName` in `app/build.gradle.kts` and push to `main`.
 3. Publish it, in one of two ways:
 
-**From a signed build on your computer.** Run `tools/drop-release.sh`. It builds the signed
-release APK and force-pushes it to the `apk-drop` branch together with its version and the
+**From a signed build on your computer.** Run `tools/drop-release.sh`. It runs every
+test, builds the signed release APK and force-pushes it to the `apk-drop` branch together with its version and the
 `main` commit it was built from. The **Publish APK** workflow on that branch
 (`tools/publish-apk.yml`, copied there by the script) creates the tag `v<version>` and a GitHub
 release with that version's changelog section and the APK. It also builds the Linux version from the

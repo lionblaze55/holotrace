@@ -3,6 +3,8 @@
  */
 package io.github.lionblaze55.holotrace.core.data
 
+import io.github.lionblaze55.holotrace.core.match.SaveData
+
 /** What a campaign event asks of you. */
 enum class Goal {
     /** Win the match (arena: be first to [CampaignEvent.target] rounds). */
@@ -31,7 +33,7 @@ data class CampaignEvent(
 /** A tier of four events; [id] names it (and its story chapter in [Story.CHAPTERS]). */
 data class CampaignTier(val name: String, val id: String, val events: List<CampaignEvent>) {
     /** True once every event in it is cleared in [save]. */
-    fun cleared(save: io.github.lionblaze55.holotrace.core.match.SaveData, mode: String) = events.all { save.cleared(mode, it.id) }
+    fun cleared(save: SaveData, mode: String) = events.all { save.cleared(mode, it.id) }
 }
 
 /** A campaign: [mode] is "arena" or "race". */

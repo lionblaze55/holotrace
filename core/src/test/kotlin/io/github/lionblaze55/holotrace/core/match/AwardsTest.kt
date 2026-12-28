@@ -2,7 +2,6 @@ package io.github.lionblaze55.holotrace.core.match
 
 import io.github.lionblaze55.holotrace.core.data.Arenas
 import io.github.lionblaze55.holotrace.core.data.Design
-import io.github.lionblaze55.holotrace.core.data.Rules
 import io.github.lionblaze55.holotrace.core.data.Tracks
 import io.github.lionblaze55.holotrace.core.sim.Game
 import io.github.lionblaze55.holotrace.core.sim.GameEvent
@@ -15,51 +14,48 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AwardsTest {
-    private val names = mapOf("a" to "Ada", "b" to "Bo", "c" to "Cy")
     private fun shatter(id: String, by: String?) = GameEvent.Shatter(id, by, null, 0.0, 0.0, 0.0, 0.0, 0.0)
-    private fun after(vararg e: GameEvent) = Awards().also { a -> e.forEach(a::on) }.winners(names)
+    private fun respawn(id: String) = GameEvent.Respawn(id, 0.0, 0.0)
 
-    @Test fun aStreakEndsWhenYouShatterOrTheRoundDoes() {
-        // four in one life suits a streak better than it suits the count of shatters
-        val four = List(2) { listOf(shatter("b", "a"), shatter("c", "a")) }.flatten().toTypedArray()
-        assertEquals("Hot streak: 4 shatters in one life", after(*four)["a"])
-        for (end in listOf(shatter("a", "wall"), GameEvent.Round(2))) {
-            assertEquals("Demolition crew: 4 shatters", after(shatter("b", "a"), shatter("c", "a"), end, shatter("b", "a"), shatter("c", "a"))["a"])
-        }
+    /** The awards after "go" and then [e], one a second. */
+    private fun after(vararg e: GameEvent): Map<String, String> {
+        val a = Awards(listOf("a", "b", "c"))
+        (listOf(GameEvent.Go) + e + GameEvent.MatchEnd(emptyList())).forEachIndexed { i, x -> a.on(x, i.toDouble()) }
+        return a.winners()
     }
 
-    @Test fun theBestFitGetsIt() {
-        val jumps = List(12) { GameEvent.Jump("a") } + List(30) { GameEvent.Launch("b") }
-        assertEquals("Frequent flyer: 30 jumps, no air miles", after(*jumps.toTypedArray())["b"])
+    @Test fun aStreakEndsWhenYouShatter() {
+        val two = arrayOf(shatter("b", "a"), shatter("c", "a"))
+        assertEquals("Longest streak · 4", after(*two, *two)["a"])
+        assertEquals("Longest streak · 2", after(*two, shatter("a", "wall"), respawn("a"), *two)["a"])
     }
 
-    @Test fun aGrudgeNamesTheOtherRider() {
-        val e = List(3) { listOf(shatter("b", "a"), shatter("a", "wall")) }.flatten() + shatter("c", "a")
-        val won = after(*e.toTypedArray()).values
-        assertTrue("$won", "Grudge: got Bo 3 times, nothing personal" in won || "Biggest fan: met Ada the hard way 3 times" in won)
+    @Test fun theFirstOfAStatBeatsTheSecond() {
+        val jumps = List(5) { GameEvent.Jump("a") } + List(9) { GameEvent.Launch("b") } + List(3) { GameEvent.Snap("a") }
+        val won = after(shatter("a", "wall"), shatter("b", "wall"), *jumps.toTypedArray())
+        assertEquals("Most snap turns · 3", won["a"]); assertEquals("Most jumps · 9", won["b"])
+        assertEquals("Never shattered · 20s", won["c"])
     }
 
     @Test fun everyoneGetsOneEvenIfNobodyDidAnything() {
-        val full = (1..Rules.MAX_PLAYERS).associate { "r$it" to "Rider$it" }
-        val won = Awards().winners(full)
-        assertEquals(full.keys, won.keys); assertEquals("all different", full.size, won.values.toSet().size)
+        assertEquals(setOf("a", "b", "c"), after().keys)
     }
 
-    /** In real matches everyone gets a different award, and it reaches riders in the room. Prints them, to judge how much each one should take. */
-    @Test fun everyoneInARealMatchGetsADifferentOne() {
+    /** In real matches everyone gets a short one, and it reaches riders in the room. Prints them, to judge the mix. */
+    @Test fun everyoneInARealMatchGetsAShortOne() {
         val kinds = HashMap<String, Int>()
         val matches = Arenas.ALL.take(8).map { MatchConfig(Mode.ARENA, it.id, bots(), seed = 11, dm = true, introSeconds = 0.0) } +
             Arenas.ALL.take(4).map { MatchConfig(Mode.ARENA, it.id, bots(), seed = 12, target = 3, introSeconds = 0.0) } +
             Tracks.ALL.take(4).map { MatchConfig(Mode.RACE, it.id, bots(), seed = 13, laps = 3, introSeconds = 0.0) }
         for (cfg in matches) {
-            val g = Game(cfg); val awards = Awards()
+            val g = Game(cfg); val awards = Awards(g.cycles.map { it.id })
             var i = 0
-            while (g.phase != Phase.MATCH_END && i++ < 900 * 60) { g.step(); for (e in g.drainEvents()) awards.on(e) }
+            while (g.phase != Phase.MATCH_END && i++ < 900 * 60) { g.step(); for (e in g.drainEvents()) awards.on(e, g.t) }
             val r = Results.of(g, null, awards)
             assertEquals(r.rows, Results.fromJson(r.toJson()).rows)
             val won = r.rows.mapNotNull { it.award }
-            assertEquals("${cfg.map}: everyone, all different", r.rows.size, won.toSet().size)
-            for (x in won) kinds.merge(x.substringBefore(':'), 1, Int::plus)
+            assertEquals("${cfg.map}: everyone", r.rows.size, won.size)
+            for (x in won) { assertTrue(x, x.length <= 28); kinds.merge(x.substringBefore(" ·"), 1, Int::plus) }
             println("${cfg.mode} ${cfg.map} dm ${cfg.dm}: " + won.joinToString(" | "))
         }
         println("$kinds")

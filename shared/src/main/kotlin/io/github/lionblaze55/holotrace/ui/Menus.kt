@@ -6,11 +6,11 @@ package io.github.lionblaze55.holotrace.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -322,7 +323,6 @@ fun CampaignScreen(app: AppModel) {
         Modal(onDismiss = { open = null }) {
             Text(e.title.uppercase(), style = Holo.heading.copy(fontSize = 22.sp))
             val map = if (mode == "arena") Arenas.byId(e.map).name else Tracks.byId(e.map).name
-            val replay = app.save.cleared(mode, e.id)
             Text("$map · ${goalText(mode, e)} · ${listOf("Street", "Circuit", "Circuit", "Hyper").getOrElse(ti) { "Circuit" }} class", style = Holo.hint)
             Text(e.blurb, style = Holo.body)
             Story.BEFORE[e.id]?.let { Dialogue(it, app.save.name) }
@@ -334,7 +334,7 @@ fun CampaignScreen(app: AppModel) {
             if (rv != null) Column(Modifier.fillMaxWidth().background(Holo.panel2).padding(12.dp)) {
                 Text(emblemText(rv.emblem, rv.name), style = Holo.heading.copy(color = rgb(Paints.rgb(rv.trail)), fontSize = 15.sp))
                 Text(rv.intro, style = Holo.body, modifier = Modifier.padding(vertical = 6.dp))
-                Text("“${rv.taunt}”", style = Holo.hint.copy(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic))
+                Text("“${rv.taunt}”", style = Holo.hint.copy(fontStyle = FontStyle.Italic))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 HoloButton("Not yet", Modifier.weight(1f)) { open = null }
@@ -346,7 +346,7 @@ fun CampaignScreen(app: AppModel) {
 
 /** A dialog over a dimmed screen. */
 @Composable
-fun Modal(onDismiss: () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+fun Modal(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     Box(Modifier.fillMaxSize().background(Color(0xD601050C)).tapped { onDismiss() }, contentAlignment = Alignment.Center) {
         Panel(Modifier.widthIn(max = 520.dp).padding(16.dp).tapped().verticalScroll(rememberScrollState()).focusArea(dialog = true), content = content)
     }

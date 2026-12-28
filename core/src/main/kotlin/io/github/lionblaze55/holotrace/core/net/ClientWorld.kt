@@ -25,7 +25,6 @@ import io.github.lionblaze55.holotrace.core.sim.Cycle
 import io.github.lionblaze55.holotrace.core.sim.GameEvent
 import io.github.lionblaze55.holotrace.core.sim.Input
 import io.github.lionblaze55.holotrace.core.sim.MatchConfig
-import io.github.lionblaze55.holotrace.core.sim.Mode
 import io.github.lionblaze55.holotrace.core.sim.Phase
 import io.github.lionblaze55.holotrace.core.sim.Physics
 import io.github.lionblaze55.holotrace.core.sim.Pickup
@@ -47,18 +46,14 @@ import kotlin.math.min
 import kotlin.math.sign
 import kotlin.math.sin
 
-class ClientWorld(val cfg: MatchConfig, val localId: String) : SceneState {
-    override val race = cfg.mode == Mode.RACE
-    override val introSeconds = cfg.introSeconds
+class ClientWorld(override val cfg: MatchConfig, val localId: String) : SceneState {
     override val arena: Arena? = if (race) null else Arenas.byId(cfg.map)
     override val track: Track? = if (race) Track(Tracks.byId(cfg.map)) else null
-    val dm = cfg.dm && !race
-    val laps: Int = if (cfg.laps > 0) cfg.laps else track?.def?.laps ?: 3
     override var phase = Phase.INTRO; private set
     override var phaseT = cfg.introSeconds; private set
     override var shrink = 1.0; private set
-    var round = 1; private set
-    var roundT = 0.0; private set
+    override var round = 1; private set
+    override var roundT = 0.0; private set
     override val cycles: List<Cycle> = cfg.players.mapIndexed { i, p -> Cycle(p, i, Rules.computeStats(p.design.chassis, cfg.speedMul)) }
     override val pickups = ArrayList<Pickup>()
     private val byId = cycles.associateBy { it.id }
@@ -449,17 +444,5 @@ class ClientWorld(val cfg: MatchConfig, val localId: String) : SceneState {
         drawn[c.id] = eased
         drawnAlive[c.id] = c.alive
         return eased
-    }
-
-    /** Standings now, best first, for the HUD (the host sends the real results at the end). */
-    fun standings(): List<Cycle> = when {
-        dm -> cycles.sortedWith(compareByDescending<Cycle> { it.kills }.thenBy { it.deaths })
-        !race -> cycles.sortedWith(compareByDescending<Cycle> { it.roundWins }.thenByDescending { it.kills })
-        else -> cycles.sortedWith { a, b -> when {
-            a.finished && b.finished -> a.place.compareTo(b.place)
-            a.finished -> -1
-            b.finished -> 1
-            else -> (b.lap * 100000 + b.dist).compareTo(a.lap * 100000 + a.dist)
-        } }
     }
 }

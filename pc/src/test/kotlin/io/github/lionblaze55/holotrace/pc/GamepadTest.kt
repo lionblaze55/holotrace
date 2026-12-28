@@ -4,6 +4,7 @@
 package io.github.lionblaze55.holotrace.pc
 
 import io.github.lionblaze55.holotrace.core.input.Act
+import io.github.lionblaze55.holotrace.core.sim.Input
 import org.lwjgl.glfw.GLFW.*
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -27,7 +28,7 @@ class GamepadTest {
 
     private fun letGo(a: FloatArray) { a.fill(0f); a[GLFW_GAMEPAD_AXIS_LEFT_TRIGGER] = -1f; a[GLFW_GAMEPAD_AXIS_RIGHT_TRIGGER] = -1f }
     /** One frame of the controller as it is now, and what the match gets from it. */
-    private fun frame(): io.github.lionblaze55.holotrace.core.sim.Input { now += 1 / 60.0; pad.feed(buttons, axes, now); return kb.poll(1 / 60.0) }
+    private fun frame(): Input { now += 1 / 60.0; pad.feed(buttons, axes, now); return kb.poll(1 / 60.0) }
     private fun tap(b: Int) {
         buttons[b] = true
         frame()

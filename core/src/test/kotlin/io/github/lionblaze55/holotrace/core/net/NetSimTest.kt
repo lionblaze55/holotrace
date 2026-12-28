@@ -22,6 +22,7 @@ package io.github.lionblaze55.holotrace.core.net
 
 import io.github.lionblaze55.holotrace.core.data.Arenas
 import io.github.lionblaze55.holotrace.core.data.Design
+import io.github.lionblaze55.holotrace.core.data.Stats
 import io.github.lionblaze55.holotrace.core.sim.Game
 import io.github.lionblaze55.holotrace.core.sim.GameEvent
 import io.github.lionblaze55.holotrace.core.sim.Input
@@ -80,7 +81,7 @@ class NetSimTest {
         private var at = -1
         /** 90° snap turns taken (arena). */
         var snaps = 0
-        fun drive(s: SceneState, me: View, stats: io.github.lionblaze55.holotrace.core.data.Stats) {
+        fun drive(s: SceneState, me: View, stats: Stats) {
             inp.thr = 1.0; inp.brake = false; inp.boost = false
             if (!me.alive) { inp.steer = 0.0; return }
             val tr = s.track

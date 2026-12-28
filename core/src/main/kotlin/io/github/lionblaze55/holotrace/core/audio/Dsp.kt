@@ -10,6 +10,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.exp
+import kotlin.math.floor
 import kotlin.math.log10
 import kotlin.math.max
 import kotlin.math.pow
@@ -99,8 +100,8 @@ class Osc(val wave: Wave, val freq: Curve, cents: Float = 0f, val level: Float =
             Wave.TRIANGLE -> if (p < 0.5f) 4 * p - 1 else 3 - 4 * p
         }
         phase += f / rate
-        if (phase >= 1f) { phase -= 1f; if (phase >= 1f) phase -= kotlin.math.floor(phase) }
-        else if (phase < 0f) { phase += 1f; if (phase < 0f) phase -= kotlin.math.floor(phase) }
+        if (phase >= 1f) { phase -= 1f; if (phase >= 1f) phase -= floor(phase) }
+        else if (phase < 0f) { phase += 1f; if (phase < 0f) phase -= floor(phase) }
         return out
     }
 

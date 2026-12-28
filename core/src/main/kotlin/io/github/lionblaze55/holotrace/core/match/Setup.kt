@@ -13,10 +13,12 @@ import io.github.lionblaze55.holotrace.core.data.Goal
 import io.github.lionblaze55.holotrace.core.data.Maps
 import io.github.lionblaze55.holotrace.core.data.Paints
 import io.github.lionblaze55.holotrace.core.data.Rules
+import io.github.lionblaze55.holotrace.core.data.Story
 import io.github.lionblaze55.holotrace.core.data.Tracks
 import io.github.lionblaze55.holotrace.core.sim.MatchConfig
 import io.github.lionblaze55.holotrace.core.sim.Mode
 import io.github.lionblaze55.holotrace.core.sim.PlayerSlot
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.random.Random
 
@@ -31,7 +33,7 @@ object BotSkill {
     const val NORMAL = 0.55
     val LEVELS = listOf(0.3 to "Easy", 0.55 to "Normal", 0.75 to "Hard", 0.92 to "Brutal")
     /** The name for [skill], or the nearest level's. */
-    fun name(skill: Double) = LEVELS.minByOrNull { kotlin.math.abs(it.first - skill) }!!.second
+    fun name(skill: Double) = LEVELS.minByOrNull { abs(it.first - skill) }!!.second
 }
 
 /** [team] is 1 (Red) or 2 (Blue) in a team lobby, 0 otherwise. */
@@ -187,13 +189,13 @@ object Setup {
 
     /** A match config for campaign event [e] in [mode] ("arena"/"race"), tier [tier], with the player [me]. */
     fun campaign(e: CampaignEvent, mode: String, tier: Int, me: PlayerSlot, pickups: Boolean, rnd: Random = Random.Default): MatchConfig {
-        val ally = io.github.lionblaze55.holotrace.core.data.Story.ALLY_RIDES[e.id]
+        val ally = Story.ALLY_RIDES[e.id]
         // an ally rides on your team: bots on one team don't hunt each other, and a surviving team wins the round together
         val players = mutableListOf(if (ally != null) me.copy(team = 1) else me)
         if (ally != null) {
-            val c = io.github.lionblaze55.holotrace.core.data.Story.character(ally)!!
+            val c = Story.character(ally)!!
             players += PlayerSlot(
-                ALLY_ID, c.name, io.github.lionblaze55.holotrace.core.data.Story.allyDesign(ally), isBot = true, team = 1,
+                ALLY_ID, c.name, Story.allyDesign(ally), isBot = true, team = 1,
                 skill = (e.skill + 0.08).coerceAtMost(0.95), aggr = 0.85,
             )
         }

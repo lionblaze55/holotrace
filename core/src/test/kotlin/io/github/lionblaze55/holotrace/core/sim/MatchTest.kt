@@ -7,6 +7,7 @@ package io.github.lionblaze55.holotrace.core.sim
 import io.github.lionblaze55.holotrace.core.data.Arenas
 import io.github.lionblaze55.holotrace.core.data.Design
 import io.github.lionblaze55.holotrace.core.data.Tracks
+import io.github.lionblaze55.holotrace.core.util.wrapAng
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -112,7 +113,7 @@ class MatchTest {
         val h0 = c.h; val segs0 = c.segN
         c.input.snapR++
         g.step()
-        val turned = io.github.lionblaze55.holotrace.core.util.wrapAng(c.h - h0)
+        val turned = wrapAng(c.h - h0)
         assertTrue("turned $turned", abs(turned - PI / 2) < 0.05)
         assertEquals(1, g.drainEvents().count { it is GameEvent.Snap })
         assertTrue(c.segN - segs0 in 1..2)

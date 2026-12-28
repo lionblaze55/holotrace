@@ -11,6 +11,7 @@ package io.github.lionblaze55.holotrace.core.gfx
 import io.github.lionblaze55.holotrace.core.data.Design
 import io.github.lionblaze55.holotrace.core.data.Paints
 import io.github.lionblaze55.holotrace.core.data.Pickups
+import io.github.lionblaze55.holotrace.core.gfx.geom.Prims
 import io.github.lionblaze55.holotrace.core.gfx.model.MODEL_SCALE
 import io.github.lionblaze55.holotrace.core.gfx.model.Slots
 import io.github.lionblaze55.holotrace.core.gfx.world.Col
@@ -126,7 +127,7 @@ class Renderer(private val gl: Gl, var quality: Quality) {
         var side = 0f
         val arc = GpuMesh(
             gl, listOf(Attr.POS to 3, Attr.NRM to 3),
-            io.github.lionblaze55.holotrace.core.gfx.geom.Prims.torus(6.4f, 0.03f, 4, 96, (PI * 0.6).toFloat()).let {
+            Prims.torus(6.4f, 0.03f, 4, 96, (PI * 0.6).toFloat()).let {
                 GpuMesh.interleave(it.pos to 3, it.nrm to 3)
             },
             null,
@@ -375,8 +376,8 @@ class Renderer(private val gl: Gl, var quality: Quality) {
         var built = 1f; var size = 1f
         if (s.phase == Phase.INTRO) {
             introRez = true
-            val t = (s.introSeconds - s.phaseT).toFloat()
-            val rezStart = (s.introSeconds - MatchConfig.REZ_SECONDS).toFloat()
+            val t = (s.cfg.introSeconds - s.phaseT).toFloat()
+            val rezStart = (s.cfg.introSeconds - MatchConfig.REZ_SECONDS).toFloat()
             val rez = MatchConfig.REZ_SECONDS.toFloat()
             if (t >= rezStart && !vw.rezzed) { vw.rezzed = true; rezIn(vw, c, rez) }
             // the solid cycle fades up through the last part of the build

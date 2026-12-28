@@ -203,7 +203,7 @@ class Synth(val rate: Int) {
             }
             if (g < 1e-5f && bg < 1e-5f) return 0f
             ph += rate / r; if (ph >= 1f) ph -= 1f
-            val wave = 0.75f + 0.25f * kotlin.math.cos(6.2831855f * ph)
+            val wave = 0.75f + 0.25f * cos(6.2831855f * ph)
             // the bottom end swells and falls in a slow wave; the tones above it stay steady
             val deep = (0.6f * o1.at(base, r) + 0.4f * o1b.at(base * 1.004f, r)) * (0.45f + 0.75f * wave)
             val hum = deep + 0.45f * o2.at(base * 2, r) + 0.16f * o3.at(base * 3, r)

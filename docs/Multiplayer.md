@@ -47,8 +47,9 @@ Someone who joins in the middle of a match waits in the lobby and rides in the n
   the room rides, including anyone who was waiting.
 - **Back to lobby** goes back to change something first.
 
-The host picks; everyone else follows. Every rider also gets an award beside their name in the results,
-for something they did (or never did).
+The host picks; everyone else follows.
+
+Every rider also gets an award beside their name in the results: the stat they stood out for, like "Most jumps · 18" or "2nd longest life · 1:38".
 
 ## The map vote
 

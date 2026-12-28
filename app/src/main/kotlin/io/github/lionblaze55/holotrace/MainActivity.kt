@@ -37,6 +37,7 @@ import io.github.lionblaze55.holotrace.ui.Nav
 import io.github.lionblaze55.holotrace.ui.Screen
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** The one activity: see the file comment for its three layers. */
@@ -136,7 +137,7 @@ class MainActivity : ComponentActivity() {
         val d = (if (Build.VERSION.SDK_INT >= 30) display else @Suppress("DEPRECATION") windowManager.defaultDisplay) ?: return
         val cur = d.mode
         val same = d.supportedModes.filter { it.physicalWidth == cur.physicalWidth && it.physicalHeight == cur.physicalHeight }.ifEmpty { listOf(cur) }
-        val mode = if (high) same.maxBy { it.refreshRate } else same.minBy { kotlin.math.abs(it.refreshRate - 60f) }
+        val mode = if (high) same.maxBy { it.refreshRate } else same.minBy { abs(it.refreshRate - 60f) }
         wantHz = mode.refreshRate
         window.attributes = window.attributes.apply { preferredDisplayModeId = mode.modeId }
         askFrameRate()

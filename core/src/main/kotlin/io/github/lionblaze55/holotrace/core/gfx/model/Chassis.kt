@@ -22,6 +22,7 @@ import io.github.lionblaze55.holotrace.core.gfx.geom.Geo
 import io.github.lionblaze55.holotrace.core.gfx.geom.Prims
 import io.github.lionblaze55.holotrace.core.gfx.geom.tf
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -220,7 +221,7 @@ private fun pod(p: Parts, b: List<FloatArray>, cx: Float, cy: Float, wz: Float, 
         val t = kk / 6f
         val e = t * t * (3 - 2 * t)
         val x = xb + (j[0] - xb) * t
-        val dx = kotlin.math.abs(x - cx)
+        val dx = abs(x - cx)
         val ct = if (dx < rw) cy + sqrt(rw * rw - dx * dx) - 0.03f else -9f
         val top = topb + (j[1] - topb) * e
         val bot = max(cy - 0.25f * rw + (j[3] - cy + 0.25f * rw) * e, ct)
@@ -233,7 +234,7 @@ private fun pod(p: Parts, b: List<FloatArray>, cx: Float, cy: Float, wz: Float, 
     // the centre line) and it sweeps forward as it goes out, but every slice stays behind the
     // tyre, so none of it can show through the wheel.
     val ax = jx - 0.3f; val h = hullAt(b, ax)
-    val u0 = h.w * 0.4f; val u1 = kotlin.math.abs(wz)
+    val u0 = h.w * 0.4f; val u1 = abs(wz)
     val y0 = h.ys + (h.yt - h.ys) * 0.3f
     val arm = listOf(
         f(u0, y0, h.ys - 0.04f, h.yb + 0.12f, 0.3f, 0.6f, 0.85f),
@@ -355,7 +356,7 @@ private class SlungBody(private val p: Parts, private val wheels: MutableList<Wh
         val st = ArrayList<FloatArray>()
         for (i in 0 until 6) {
             val t = i / 6f; val e = ease(t)
-            val x = xb + (j[0] - xb) * t; val dx = kotlin.math.abs(x - cx)
+            val x = xb + (j[0] - xb) * t; val dx = abs(x - cx)
             val tyre = if (dx < rw) cy + sqrt(rw * rw - dx * dx) - 0.03f else -9f
             val top = topb + (j[1] - topb) * e
             val bot = max(cy - 0.25f * rw + (j[3] - cy + 0.25f * rw) * e, tyre)

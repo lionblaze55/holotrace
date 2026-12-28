@@ -7,6 +7,7 @@
  */
 package io.github.lionblaze55.holotrace.shots
 
+import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.text.font.FontFamily
@@ -95,13 +96,13 @@ fun main(args: Array<String>) {
     if (on("menu")) shoot("menu") { MainMenuView("1.2.3", emblemText("♠", "Rider"), Holo.cyan, "Bastion") {} }
     // every emblem, as the garage's picker shows them
     if (on("emblems")) shoot("emblems") {
-        androidx.compose.foundation.layout.Row(Modifier.fillMaxSize().background(Holo.bg).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.fillMaxSize().background(Holo.bg).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             for (e in DesignSchema.EMBLEMS) HoloButton(e, small = true, primary = e == "♠", emblem = true) {}
         }
     }
     // the driving numbers for each cycle, as on the garage's Cycle tab
     if (on("cycles")) shoot("cycles") {
-        androidx.compose.foundation.layout.Row(Modifier.fillMaxSize().background(Holo.bg).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxSize().background(Holo.bg).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             for (c in Cycles.ALL) Column(Modifier.width(180.dp)) { CycleSheet(c) }
         }
     }

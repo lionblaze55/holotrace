@@ -5,6 +5,8 @@
 package io.github.lionblaze55.holotrace.core.data
 
 import io.github.lionblaze55.holotrace.core.util.P3
+import kotlin.math.cos
+import kotlin.math.sin
 
 /** A strip on the road: [kind] "boost" speeds you up, "jump" launches you. [at] is 0..1 round the lap, [off] metres sideways. */
 data class TrackPad(val at: Double, val off: Double, val kind: String)
@@ -112,8 +114,8 @@ object Tracks {
     private fun lattice(): TrackDef {
         val a = Math.toRadians(18.0)
         val r = 30.0; val x = 60.0
-        val d = (2 * r * kotlin.math.cos(a) + x) / (2 * kotlin.math.sin(a))
-        val c = Course(-d * kotlin.math.cos(a), -d * kotlin.math.sin(a), 0.0, a).straight(2 * d).mark("x1")
+        val d = (2 * r * cos(a) + x) / (2 * sin(a))
+        val c = Course(-d * cos(a), -d * sin(a), 0.0, a).straight(2 * d).mark("x1")
             .right(108.0, r, 5.0).straight(x, 2.0).right(108.0, r, 5.0).mark("xb").straight(d).straight(d, -3.0).mark("x2")
             .left(108.0, r, -4.5).straight(x, -4.5).left(108.0, r).close(40.0)
         return TrackDef("lattice", "Lattice Eight", "A figure of eight. The bridge crosses right over the road you were just on.", 23.0, 3, c.pts,

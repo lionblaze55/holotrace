@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import io.github.lionblaze55.holotrace.core.match.SaveData
 import java.io.File
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /** The save in [dir]/save.json. */
 class SaveStore(dir: File) {
@@ -34,5 +35,5 @@ class SaveStore(dir: File) {
     }
 
     /** Waits for the last change to reach the disk. Call before the program ends. */
-    fun close() { writer.shutdown(); writer.awaitTermination(2, java.util.concurrent.TimeUnit.SECONDS) }
+    fun close() { writer.shutdown(); writer.awaitTermination(2, TimeUnit.SECONDS) }
 }

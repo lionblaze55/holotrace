@@ -12,9 +12,7 @@
  */
 package io.github.lionblaze55.holotrace.game
 
-import io.github.lionblaze55.holotrace.core.data.mapShapes
 import io.github.lionblaze55.holotrace.core.data.Design
-import io.github.lionblaze55.holotrace.core.data.Paints
 import io.github.lionblaze55.holotrace.core.data.Pickups
 import io.github.lionblaze55.holotrace.core.gfx.Gl
 import io.github.lionblaze55.holotrace.core.gfx.Quality
@@ -74,7 +72,7 @@ class Engine(private val platform: Platform, private val audio: Sound, private v
     private class Local(val game: Game, val localId: String, val host: HostLink?, val champ: Championship?) {
         val sent = HashMap<String, Int>()
         val netEvents = ArrayList<GameEvent>()
-        val awards = Awards()
+        val awards = Awards(game.cycles.map { it.id })
         var overT = 0.0
         var reported = false
     }
@@ -249,7 +247,7 @@ class Engine(private val platform: Platform, private val audio: Sound, private v
                     }
                     g.step(Physics.TICK); acc -= Physics.TICK; n++
                     val evs = g.drainEvents()
-                    for (e in evs) { handle(e, g); l.awards.on(e) }
+                    for (e in evs) { handle(e, g); l.awards.on(e, g.t) }
                     if (l.host != null) {
                         l.netEvents += evs
                         if (g.tick % 3 == 0) { l.host.broadcast(Snapshots.encode(g, l.sent, l.netEvents)); l.netEvents.clear() }
@@ -296,7 +294,7 @@ class Engine(private val platform: Platform, private val audio: Sound, private v
         centre = if (big.isEmpty() && small == null) null else Center(++seq, big, small, ms() + (seconds * 1000).toLong())
     }
     private fun feedLine(text: String, bold: String?, color: Int) { feed += FeedLine(++seq, text, bold, color); if (feed.size > 4) feed.removeAt(0) }
-    private fun col(c: Cycle?) = if (c == null) 0xffffffff.toInt() else (0xff000000.toInt() or Paints.rgb(c.design.trail))
+    private fun col(c: Cycle?) = c?.let(::wakeColour) ?: opaque(0xffffff)
 
     private fun handle(e: GameEvent, s: SceneState) {
         renderer?.onEvent(e, s)
@@ -305,7 +303,6 @@ class Engine(private val platform: Platform, private val audio: Sound, private v
         fun cyc(id: String?) = s.cycles.firstOrNull { it.id == id }
         fun near(x: Double, z: Double): Float = if (me == null) 0.6f else max(0.15, 1 - hypot(x - me.x, z - me.z) / 120).toFloat()
         val sy = audio.synth.sfx
-        val dm = (s as? Game)?.dm ?: (s as? ClientWorld)?.dm ?: false
         when (e) {
             is GameEvent.Countdown -> { centreMsg(e.n.toString()); sy.beep(false) }
             GameEvent.Go -> {
@@ -316,9 +313,9 @@ class Engine(private val platform: Platform, private val audio: Sound, private v
             }
             is GameEvent.TimeLeft -> { centreMsg("${e.secondsLeft}s", "TIME LEFT", 1.4); sy.beep(false) }
             is GameEvent.Respawn -> if (e.id == lid) { centreMsg(""); sy.respawn() }
-            is GameEvent.Round -> if (dm) centreMsg("DEATHMATCH", "Most shatters wins", 1.8)
+            is GameEvent.Round -> if (s.dm) centreMsg("DEATHMATCH", "Most shatters wins", 1.8)
                 else if (!s.race) centreMsg("ROUND ${e.r}", if ((local?.champ) != null) "Championship" else null, 1.4)
-            is GameEvent.Shatter -> onShatter(e, cyc(e.id), near(e.x, e.z), dm)
+            is GameEvent.Shatter -> onShatter(e, cyc(e.id), near(e.x, e.z), s.dm)
             is GameEvent.RoundEnd -> when (e.winnerId) {
                 null -> centreMsg("DRAW", seconds = 2.6)
                 lid -> { centreMsg("ROUND WON", seconds = 2.6); sy.win() }
@@ -344,8 +341,7 @@ class Engine(private val platform: Platform, private val audio: Sound, private v
             } else if (near(e.x, e.z) > 0.6f) sy.glance(e.power.toFloat() * 0.4f)
             is GameEvent.ShieldHit -> sy.shield()
             is GameEvent.Lap -> if (e.id == lid) {
-                val laps = (s as? Game)?.laps ?: (s as? ClientWorld)?.laps ?: 3
-                if (e.lap in 1 until laps) { centreMsg(if (e.lap == laps - 1) "FINAL LAP" else "LAP ${e.lap + 1}"); sy.lap() }
+                if (e.lap in 1 until s.laps) { centreMsg(if (e.lap == s.laps - 1) "FINAL LAP" else "LAP ${e.lap + 1}"); sy.lap() }
             }
             is GameEvent.Finish -> if (e.id == lid) {
                 centreMsg(ordinal(e.place), "FINISHED", 3.0)
@@ -383,6 +379,8 @@ class Engine(private val platform: Platform, private val audio: Sound, private v
 
     private var hudT = 0.0
     private var mapT = 0.0
+    private val maps = MiniMaps()
+    /** Titles, status and scores: they change a few times a minute, so they're worked out ten times a second. */
     private var slow = HudFrame()
     private var map: MiniMap? = null
 
@@ -392,135 +390,19 @@ class Engine(private val platform: Platform, private val audio: Sound, private v
         val c = s.cycles.firstOrNull { it.id == lid }
         val nowMs = ms()
         hudT += dt; mapT += dt
-        if (hudT >= 0.1) { hudT = 0.0; slow = slowParts(s, lid, c) }
-        if (mapT >= 0.08) { mapT = 0.0; map = miniMap(s, lid) }
+        if (hudT >= 0.1) { hudT = 0.0; slow = hudScores(s, lid, local?.champ) }
+        if (mapT >= 0.08) { mapT = 0.0; map = maps.of(s, lid) }
         if (centre?.let { it.until < nowMs } == true) centre = null
         flash?.let { if (nowMs - it.third > 600) flash = null }
         val r = renderer
         hud = slow.copy(
             speed = ((c?.v ?: 0.0) * 3.6).roundToInt(),
             charge = c?.let { (it.boost / it.stats.boostCap).toFloat().coerceIn(0f, 1f) } ?: 0f,
-            item = c?.item?.let { Pickups.ALL[it]?.name }, itemColor = c?.item?.let { 0xff000000.toInt() or Paints.rgb(Pickups.ALL[it]?.hex ?: "#ffffff") } ?: 0,
+            item = c?.item?.let { Pickups.ALL[it]?.name }, itemColor = c?.item?.let(::pickupColour) ?: 0,
             jumpReady = (c?.jumpT ?: 0.0) <= 0, center = centre, feed = feed.toList(), map = map, flash = flash, fps = fpsText,
             tags = r?.nameTags?.toList() ?: emptyList(), bufW = w, bufH = h,
         )
         val shown = hud
         platform.post { controls.show(shown.charge, shown.jumpReady, shown.item?.let { it to shown.itemColor }) }
-    }
-
-    /** Titles, status and the score chips: they change a few times a minute, so they're worked out ten times a second. */
-    private fun slowParts(s: SceneState, lid: String?, c: Cycle?): HudFrame {
-        val champ = local?.champ?.let { "Event ${it.index + 1}/${it.events.size} · " } ?: ""
-        val g = s as? Game; val cw = s as? ClientWorld
-        val dm = g?.dm ?: cw?.dm ?: false
-        val roundT = g?.roundT ?: cw?.roundT ?: 0.0
-        val round = g?.round ?: cw?.round ?: 1
-        fun chipCol(q: Cycle) = 0xff000000.toInt() or Paints.rgb(q.design.trail)
-        val teams = g?.cfg?.teams ?: cw?.cfg?.teams ?: false
-        val base = parts(s, lid, c, champ, g, cw, dm, roundT, round, ::chipCol)
-        if (!teams) return base
-        // team matches: the running score leads the title
-        val order = g?.standings() ?: cw?.standings() ?: s.cycles
-        val sc = io.github.lionblaze55.holotrace.core.match.Teams.scores(order, dm, s.race).sortedBy { it.first }
-        val mine = c?.team ?: 0
-        return base.copy(title = "RED ${sc[0].second} · BLUE ${sc[1].second}" + (
-            if (mine != 0) "  (you: ${io.github.lionblaze55.holotrace.core.match.Teams.name(mine)})" else ""
-        ) + " · " + base.title)
-    }
-
-    private fun parts(
-        s: SceneState, lid: String?, c: Cycle?, champ: String, g: Game?, cw: ClientWorld?, dm: Boolean, roundT: Double, round: Int,
-        chipCol: (Cycle) -> Int,
-    ): HudFrame {
-        return when {
-            dm -> {
-                val limit = g?.timeLimit ?: cw?.cfg?.timeLimit ?: 180.0
-                val left = max(0.0, limit - roundT)
-                val ord = s.cycles.sortedByDescending { it.kills }
-                val pos = ord.indexOfFirst { it.id == lid } + 1
-                HudFrame(title = "${champ}Deathmatch · ${fmt(left)}", status = if (pos > 0) "${ordinal(pos)} · ${c?.kills ?: 0} shatters" else fmt(left), warn = left < 10,
-                    chips = ord.map { Chip(it.name.take(10), chipCol(it), it.kills.toString(), it.alive, it.id == lid) })
-            }
-            !s.race -> {
-                val alive = s.cycles.count { it.alive }; val warn = s.shrink < 1
-                HudFrame(title = "${champ}Round $round", status = if (warn) "Deck collapsing · $alive left" else "$alive riders left · ${fmt(roundT)}", warn = warn,
-                    chips = s.cycles.sortedByDescending { it.roundWins }.map { Chip(it.name.take(10), chipCol(it), it.roundWins.toString(), it.alive, it.id == lid) })
-            }
-            else -> {
-                val laps = g?.laps ?: cw?.laps ?: 3
-                val ord = s.cycles.sortedWith { a, b -> when {
-                    a.finished && b.finished -> a.place.compareTo(b.place); a.finished -> -1; b.finished -> 1
-                    else -> (b.lap * 1e5 + b.dist).compareTo(a.lap * 1e5 + a.dist)
-                } }
-                val pos = ord.indexOfFirst { it.id == lid } + 1
-                HudFrame(title = if (c != null) "${champ}Lap ${(c.lap + 1).coerceIn(1, laps)}/$laps · ${ordinal(pos)}" else "", status = fmt(roundT),
-                    chips = ord.take(8).mapIndexed { i, q -> Chip("${i + 1}. ${q.name.take(9)}", chipCol(q), "", true, q.id == lid) })
-            }
-        }
-    }
-
-    /** The minimap's fixed parts (outline, obstacles, scale), kept until the map or the arena's size changes. */
-    private class MapBase(val key: String, val outline: FloatArray, val shapes: FloatArray, val ox: Double, val oz: Double, val k: Double)
-    private var mapBase: MapBase? = null
-    /** Scratch space for the minimap's wake lines (grown as needed). */
-    private var wakeTmp = FloatArray(256)
-
-    private fun mapBase(s: SceneState): MapBase {
-        val a = s.arena; val tr = s.track
-        val key = (a?.id ?: tr?.def?.id ?: "") + "|" + s.shrink
-        mapBase?.let { if (it.key == key) return it }
-        val b = if (a != null) {
-            val r = a.radius * 1.08; val k = 0.5 / r; val sh = s.shrink
-            val outline = FloatArray(a.boundary.size * 2) { i -> val p = a.boundary[i / 2]; ((if (i % 2 == 0) p.x * sh else p.z * sh) * k + 0.5).toFloat() }
-            MapBase(key, outline, a.mapShapes(k), 0.0, 0.0, k)
-        } else {
-            val t = tr!!
-            var minx = 1e9; var maxx = -1e9
-            var minz = 1e9; var maxz = -1e9
-            for (q in t.s) {
-                minx = min(minx, q.x); maxx = max(maxx, q.x)
-                minz = min(minz, q.z); maxz = max(maxz, q.z)
-            }
-            val ox = (minx + maxx) / 2; val oz = (minz + maxz) / 2; val k = 0.78 / max(maxx - minx, maxz - minz)
-            MapBase(key, FloatArray(t.n * 2) { i -> val q = t.s[i / 2]; ((if (i % 2 == 0) q.x - ox else q.z - oz) * k + 0.5).toFloat() }, FloatArray(0), ox, oz, k)
-        }
-        mapBase = b
-        return b
-    }
-
-    /** The minimap in unit-square coordinates. */
-    private fun miniMap(s: SceneState, lid: String?): MiniMap {
-        val b = mapBase(s); val tr = s.track
-        val ox = b.ox; val oz = b.oz; val k = b.k
-        fun mx(x: Double) = ((x - ox) * k + 0.5).toFloat()
-        fun my(z: Double) = ((z - oz) * k + 0.5).toFloat()
-        val wakes = s.cycles.map { c ->
-            // at most about 90 points a wake, written straight into floats
-            val step = max(1, (c.segs.size + 89) / 90)
-            val need = (c.segs.size / step + 2) * 2
-            if (wakeTmp.size < need) wakeTmp = FloatArray(need * 2)
-            var n = 0; var i = 0
-            for (sg in c.segs) { if (i++ % step != 0 || sg.dead) continue; wakeTmp[n++] = mx(sg.bx); wakeTmp[n++] = my(sg.bz) }
-            if (c.alive && c.emitting && n > 0) { wakeTmp[n++] = mx(c.x); wakeTmp[n++] = my(c.z) }
-            (0xff000000.toInt() or Paints.rgb(c.design.trail)) to wakeTmp.copyOf(n)
-        }
-        val alive = s.cycles.count { it.alive }
-        val riders = FloatArray(alive * 4); val rc = IntArray(alive); var ri = 0
-        for (c in s.cycles) if (c.alive) {
-            riders[ri * 4] = mx(c.x); riders[ri * 4 + 1] = my(c.z); riders[ri * 4 + 2] = c.h.toFloat()
-            riders[ri * 4 + 3] = if (c.id == lid) 1f else 0f; rc[ri++] = 0xff000000.toInt() or Paints.rgb(c.design.trail)
-        }
-        val live = s.pickups.count { it.gone <= 0 }
-        val pk = FloatArray(live * 2); val pc = IntArray(live); var pi = 0
-        for (p in s.pickups) if (p.gone <= 0) { pk[pi * 2] = mx(p.x); pk[pi * 2 + 1] = my(p.z); pc[pi++] = 0xff000000.toInt() or Paints.rgb(Pickups.ALL[p.type]?.hex ?: "#ffffff") }
-        return MiniMap(b.outline, tr != null, ((tr?.hw ?: 0.0) * 2 * k).toFloat(), b.shapes, wakes, riders, rc, pk, pc, s.shrink < 1)
-    }
-
-    companion object {
-        fun ordinal(n: Int): String {
-            val suf = if (n % 100 in 11..13) "th" else when (n % 10) { 1 -> "st"; 2 -> "nd"; 3 -> "rd"; else -> "th" }
-            return "$n$suf"
-        }
-        fun fmt(t: Double): String { val s = max(0, t.toInt()); return "${s / 60}:${(s % 60).toString().padStart(2, '0')}" }
     }
 }

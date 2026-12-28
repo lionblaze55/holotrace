@@ -37,10 +37,14 @@ signed with the debug key, which is fine for testing but can't update a release 
 ## Testing
 
 ```
-./gradlew :core:test
+./gradlew test
 ```
 
-runs the tests in `core/src/test/`. They need no phone and take about a minute:
+runs every test. They need no phone and take about two minutes. Run this before a release: a change
+in shared code can break the Linux version while the Android one still builds. (`tools/drop-release.sh`
+runs it too, and stops if anything fails.)
+
+`./gradlew :core:test` runs only the tests in `core/src/test/`:
 
 - **MatchTest** plays bot matches on every arena and skyway at two skill levels and checks they
   finish properly: no one stuck, no one falling through the world, rounds and laps counted.
@@ -52,7 +56,7 @@ runs the tests in `core/src/test/`. They need no phone and take about a minute:
   a wake each do.
 - **LevelsTest** checks the Oval's diamond throws you into the air, launch pads reach the tallest
   decks, and every raised deck has a way up.
-- **AwardsTest** checks everyone gets a different award after a match, and prints what real matches give.
+- **AwardsTest** checks everyone gets an award after a match, that it's short, and prints what real matches give.
 - **ProtocolTest** sends a lobby and a match across the protocol and checks a rider who joined sees
   what the host sees.
 - **WakeJumpTest** jumps a wake in someone else's room from many distances and checks a jump that clears
@@ -71,6 +75,7 @@ runs the tests in `core/src/test/`. They need no phone and take about a minute:
 `./gradlew :pc:test` runs the tests of the Linux version and of the networking it shares with the
 Android app:
 
+- **HudTest** checks the title, place and scores shown over a match.
 - **KeyboardTest** checks what each key does.
 - **UpdateTest** finds a newer release, turns down a damaged download, and swaps a new version in.
 - **LanTest** opens a LAN room and joins it over real sockets.
