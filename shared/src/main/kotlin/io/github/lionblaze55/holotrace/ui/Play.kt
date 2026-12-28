@@ -297,19 +297,22 @@ private fun ResultsPanel(app: AppModel) {
     }
     val centred = Modifier.fillMaxWidth()
     Box(Modifier.fillMaxSize().background(Color(0x9901050C)).windowInsetsPadding(WindowInsets.safeDrawing), contentAlignment = Alignment.Center) {
-        Panel(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(16.dp).verticalScroll(rememberScrollState()).focusArea(dialog = true, grab = false)) {
-            Text(resultsTitle(s, r), style = Holo.heading.copy(fontSize = 40.sp, fontWeight = FontWeight.Black), modifier = centred, textAlign = TextAlign.Center)
-            s.campaign?.let { (e, mode, _) -> Text(goalText(mode, e), style = Holo.hint, modifier = centred, textAlign = TextAlign.Center) }
-            r.teamScores?.let { TeamScores(it.toMap()) }
-            Standings(r, s.myId)
-            r.champ?.let { ChampionshipStandings(it, s.myId) }
-            s.reward?.let { reward ->
-                reward.message?.let {
-                    Text(it, style = Holo.body.copy(color = Holo.good, fontWeight = FontWeight.ExtraBold), modifier = centred, textAlign = TextAlign.Center)
+        Panel(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(16.dp).focusArea(dialog = true, grab = false)) {
+            // the buttons stay in reach on a phone: only what's above them scrolls
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(resultsTitle(s, r), style = Holo.heading.copy(fontSize = 40.sp, fontWeight = FontWeight.Black), modifier = centred, textAlign = TextAlign.Center)
+                s.campaign?.let { (e, mode, _) -> Text(goalText(mode, e), style = Holo.hint, modifier = centred, textAlign = TextAlign.Center) }
+                r.teamScores?.let { TeamScores(it.toMap()) }
+                Standings(r, s.myId)
+                r.champ?.let { ChampionshipStandings(it, s.myId) }
+                s.reward?.let { reward ->
+                    reward.message?.let {
+                        Text(it, style = Holo.body.copy(color = Holo.good, fontWeight = FontWeight.ExtraBold), modifier = centred, textAlign = TextAlign.Center)
+                    }
+                    // the story moves on the first time an event is cleared
+                    val event = s.campaign?.first
+                    if (event != null && reward.firstClear) Story.AFTER[event.id]?.let { Dialogue(it, app.save.name) }
                 }
-                // the story moves on the first time an event is cleared
-                val event = s.campaign?.first
-                if (event != null && reward.firstClear) Story.AFTER[event.id]?.let { Dialogue(it, app.save.name) }
             }
             ResultsButtons(app, s)
         }
@@ -350,7 +353,7 @@ private fun Standings(r: Results, myId: String) {
             time != null -> Engine.fmt(time) + "." + ((time % 1) * 10).toInt()
             else -> "DNF"
         }
-        RiderRow(x.place, x.name, main, if (r.dm) "${x.deaths}" else "${x.kills}", x.trail, me = x.id == myId)
+        RiderRow(x.place, x.name, main, if (r.dm) "${x.deaths}" else "${x.kills}", x.trail, me = x.id == myId, award = x.award)
     }
 }
 
@@ -363,17 +366,18 @@ private fun ChampionshipStandings(champ: Championship, myId: String) {
 }
 
 @Composable
-private fun RiderRow(place: Int, name: String, main: String, other: String, trail: String, me: Boolean) =
-    TableRow("$place", name, main, other, Holo.text, if (me) Color(0x3331D8FF) else Holo.panel2, dot = rgb(Paints.rgb(trail)))
+private fun RiderRow(place: Int, name: String, main: String, other: String, trail: String, me: Boolean, award: String? = null) =
+    TableRow("$place", name, main, other, Holo.text, if (me) Color(0x3331D8FF) else Holo.panel2, dot = rgb(Paints.rgb(trail)), award = award)
 
 @Composable
-private fun TableRow(place: String, name: String, main: String, other: String, colour: Color, background: Color, dot: Color? = null) {
+private fun TableRow(place: String, name: String, main: String, other: String, colour: Color, background: Color, dot: Color? = null, award: String? = null) {
     val style = Holo.body.copy(fontWeight = FontWeight.Bold, color = colour)
     Row(Modifier.fillMaxWidth().background(background).padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(place, style = style, modifier = Modifier.width(40.dp))
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (dot != null) Dot(dot)
             Text(name, style = style)
+            if (award != null) Text(award, style = Holo.hint.copy(color = Holo.orange))
         }
         Text(main, style = style, modifier = Modifier.width(80.dp))
         Text(other, style = style, modifier = Modifier.width(70.dp))
@@ -402,7 +406,8 @@ private fun ResultsButtons(app: AppModel, s: Session) {
             }
             else -> {
                 HoloButton(if (offline) "Menu" else "Leave") { app.endSession(); app.go(if (offline) Screen.MAIN else Screen.MULTI) }
-                HoloButton(if (offline) "Play again" else "Back to lobby", primary = true) { s.backToLobby(); app.go(Screen.LOBBY) }
+                HoloButton("Back to lobby") { s.backToLobby(); app.go(Screen.LOBBY) }
+                HoloButton("Rematch", primary = true) { s.rematch(); app.startPlay() }
             }
         }
     }

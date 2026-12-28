@@ -16,10 +16,14 @@ import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 
-/** One line of the results table. [time] is the finishing time in a race, null if they didn't finish. */
+/**
+ * One line of the results table. [time] is the finishing time in a race, null if they didn't finish.
+ * [award] is the line beside their name (see [Awards]).
+ */
 data class ResultRow(
     val id: String, val name: String, val trail: String, val place: Int, val wins: Int, val kills: Int, val deaths: Int,
     val finished: Boolean, val time: Double?, val isBot: Boolean, val team: Int = 0,
+    val award: String? = null,
 )
 
 /**
@@ -38,6 +42,7 @@ data class Results(val race: Boolean, val dm: Boolean, val rows: List<ResultRow>
             put("finished", r.finished)
             r.time?.let { put("time", it) }
             put("bot", r.isBot); put("team", r.team)
+            r.award?.let { put("award", it) }
         } }))
         teamScores?.let { ts -> put("teams", JsonArray(ts.map { (t, v) -> JsonArray(listOf(JsonPrimitive(t), JsonPrimitive(v))) })) }
         champ?.let { c -> put("champ", buildJsonObject {
@@ -47,10 +52,11 @@ data class Results(val race: Boolean, val dm: Boolean, val rows: List<ResultRow>
     }
 
     companion object {
-        /** The results of [g] now. [champ] is updated with this event's points. */
-        fun of(g: Game, champ: Championship?): Results {
+        /** The results of [g] now, with the [awards] counted during it. [champ] is updated with this event's points. */
+        fun of(g: Game, champ: Championship?, awards: Awards = Awards()): Results {
+            val won = awards.winners(g.cycles.associate { it.id to it.name })
             val rows = g.standings().mapIndexed { i, c ->
-                ResultRow(c.id, c.name, c.design.trail, i + 1, c.roundWins, c.kills, c.deaths, c.finished, if (c.finished) c.finishT else null, c.isBot, c.team)
+                ResultRow(c.id, c.name, c.design.trail, i + 1, c.roundWins, c.kills, c.deaths, c.finished, if (c.finished) c.finishT else null, c.isBot, c.team, won[c.id])
             }
             val ch = champ?.let { c ->
                 val pts = c.points.toMutableMap()
@@ -69,6 +75,7 @@ data class Results(val race: Boolean, val dm: Boolean, val rows: List<ResultRow>
                 ResultRow(
                     r.s("id"), r.s("name"), r.s("trail"), r.i("place"), r.i("wins"), r.i("kills"), r.i("deaths"), r.b("finished"),
                     (r["time"] as? JsonPrimitive)?.doubleOrNull, r.b("bot"), r.i("team"),
+                    (r["award"] as? JsonPrimitive)?.content,
                 )
             } } ?: emptyList()
             val champ = (o["champ"] as? JsonObject)?.let { c ->

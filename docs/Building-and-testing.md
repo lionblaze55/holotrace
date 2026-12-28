@@ -52,6 +52,7 @@ runs the tests in `core/src/test/`. They need no phone and take about a minute:
   a wake each do.
 - **LevelsTest** checks the Oval's diamond throws you into the air, launch pads reach the tallest
   decks, and every raised deck has a way up.
+- **AwardsTest** checks everyone gets a different award after a match, and prints what real matches give.
 - **ProtocolTest** sends a lobby and a match across the protocol and checks a rider who joined sees
   what the host sees.
 - **WakeJumpTest** jumps a wake in someone else's room from many distances and checks a jump that clears

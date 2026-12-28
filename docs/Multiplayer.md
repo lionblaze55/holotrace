@@ -41,6 +41,15 @@ host can change.
 
 Someone who joins in the middle of a match waits in the lobby and rides in the next one.
 
+## After a match
+
+- **Rematch** starts another match straight away: same map, same settings, no second vote. Whoever is in
+  the room rides, including anyone who was waiting.
+- **Back to lobby** goes back to change something first.
+
+The host picks; everyone else follows. Every rider also gets an award beside their name in the results,
+for something they did (or never did).
+
 ## The map vote
 
 Under **Maps** the host picks either one map (**Pick one**) or a pool to vote from: **All**,

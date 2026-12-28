@@ -20,6 +20,7 @@ import io.github.lionblaze55.holotrace.core.gfx.Gl
 import io.github.lionblaze55.holotrace.core.gfx.Quality
 import io.github.lionblaze55.holotrace.core.gfx.Renderer
 import io.github.lionblaze55.holotrace.core.gfx.ResolutionGovernor
+import io.github.lionblaze55.holotrace.core.match.Awards
 import io.github.lionblaze55.holotrace.core.match.Championship
 import io.github.lionblaze55.holotrace.core.match.Results
 import io.github.lionblaze55.holotrace.core.match.Settings
@@ -73,6 +74,7 @@ class Engine(private val platform: Platform, private val audio: Sound, private v
     private class Local(val game: Game, val localId: String, val host: HostLink?, val champ: Championship?) {
         val sent = HashMap<String, Int>()
         val netEvents = ArrayList<GameEvent>()
+        val awards = Awards()
         var overT = 0.0
         var reported = false
     }
@@ -247,7 +249,7 @@ class Engine(private val platform: Platform, private val audio: Sound, private v
                     }
                     g.step(Physics.TICK); acc -= Physics.TICK; n++
                     val evs = g.drainEvents()
-                    for (e in evs) handle(e, g)
+                    for (e in evs) { handle(e, g); l.awards.on(e) }
                     if (l.host != null) {
                         l.netEvents += evs
                         if (g.tick % 3 == 0) { l.host.broadcast(Snapshots.encode(g, l.sent, l.netEvents)); l.netEvents.clear() }
@@ -258,7 +260,7 @@ class Engine(private val platform: Platform, private val audio: Sound, private v
             g.interpolate(if (paused) 1.0 else min(1.0, acc / Physics.TICK))
             if (g.phase == Phase.MATCH_END && !l.reported) {
                 l.overT += dt
-                if (l.overT > 2.2) { l.reported = true; val res = Results.of(g, l.champ); platform.post { onMatchOver(res) } }
+                if (l.overT > 2.2) { l.reported = true; val res = Results.of(g, l.champ, l.awards); platform.post { onMatchOver(res) } }
             }
             return g
         }

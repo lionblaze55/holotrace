@@ -165,8 +165,7 @@ class Session(val kind: Kind, private val platform: Platform, private val store:
     private fun startMatch() {
         if (lobby.format > 1 && champ == null) champ = Championship.make(lobby.format)
         val cfg = Setup.fromLobby(lobby, champ, online = kind == Kind.HOST, avoidTrail = store.data.design.trail)
-        host?.broadcast(Codec.msg(MsgType.START) { it["init"] = Codec.config(cfg); champ?.let { c -> it["ci"] = JsonPrimitive(c.index); it["cn"] = JsonPrimitive(c.events.size) } })
-        launch(cfg)
+        launch(cfg, Codec.msg(MsgType.START) { it["init"] = Codec.config(cfg); champ?.let { c -> it["ci"] = JsonPrimitive(c.index); it["cn"] = JsonPrimitive(c.events.size) } })
     }
 
     // ------------------------------------------------------------------ map vote
@@ -239,7 +238,11 @@ class Session(val kind: Kind, private val platform: Platform, private val store:
         if (vote?.allIn == true) finishVote()
     }
 
-    private fun launch(cfg: MatchConfig) {
+    /**
+     * Starts [cfg] here. [start] tells the room (if there is one). It's sent from the game thread, which also sends
+     * the snapshots, so a snapshot of the match before can't reach riders after it and set their new match's clock wrong.
+     */
+    private fun launch(cfg: MatchConfig, start: JsonObject? = null) {
         lastCfg = cfg
         results = null
         reward = null
@@ -247,7 +250,7 @@ class Session(val kind: Kind, private val platform: Platform, private val store:
         val g = Game(cfg)
         val link = host?.let { h -> HostLink { h.broadcast(it) } }
         val ch = champ
-        engine.post { startLocal(g, myId, link, ch) }
+        engine.post { if (start != null) link?.broadcast(start); startLocal(g, myId, link, ch) }
     }
 
     /** The match is over (from the engine, on the UI thread): show results, pay out, tell the room. */
@@ -270,6 +273,17 @@ class Session(val kind: Kind, private val platform: Platform, private val store:
         val c = campaign
         if (c != null) { playCampaign(c.first, c.second, c.third); return }
         backToLobby()
+    }
+
+    /**
+     * Another match straight away with the lobby as it stands: the same map (no second vote) and whoever is
+     * in the room now, including anyone who joined during the last match (host or offline). After a
+     * championship it starts a new one.
+     */
+    fun rematch() {
+        if (kind == Kind.CLIENT) return
+        champ = null
+        startMatch()
     }
 
     /** The next championship event. */

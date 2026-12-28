@@ -37,7 +37,8 @@ core/src/main/kotlin/io/github/lionblaze55/holotrace/core/
   sim/       Game (rounds, the tick, movement, respawns, pickups), Walls (hits, glancing, rams),
              Bots (bot steering), Cycle, Motion (physics constants and one cycle's movement),
              Track (skyway geometry), Geometry (wake segments and the grid), events
-  match/     Lobby and Setup (lobby → match config), Teams, Results and Rewards, Save, MapVote
+  match/     Lobby and Setup (lobby → match config), Teams, Results and Rewards, Awards (the lines
+             beside names in the results), Save, MapVote
   net/       Protocol (JSON messages), ClientWorld (a joined rider's copy of the match)
   gfx/       Renderer and everything it draws; gfx/world (decks, skyways, sky), gfx/model (cycles, riders)
   audio/     Synth (voices, motor, mixer), Sfx (every effect), Music and Songs (the soundtrack),

@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.10.10
+
+- **Rematch.** A button on the results screen starts another match straight away: same map, same settings,
+  no second vote. In a room the host presses it and everyone rides, including anyone who was waiting.
+- **Awards.** Everyone gets one beside their name after a match, for whatever they did most, or never did.
+  They aren't all flattering.
+- The buttons on the results screen stay in reach on a phone however many riders there were.
+- Everyone in a room needs the same version, so update together.
+
 ## 2.10.9
 
 - **Steady lines on the stadium stands.** From across a big arena the stands' tier lines are thinner than a

@@ -3,6 +3,7 @@
  */
 package io.github.lionblaze55.holotrace.pc
 
+import androidx.compose.ui.text.font.FontFamily
 import io.github.lionblaze55.holotrace.net.ClientEvents
 import io.github.lionblaze55.holotrace.net.HostEvents
 import io.github.lionblaze55.holotrace.net.Lan
@@ -26,6 +27,7 @@ class LanTest {
         override fun quit() {}
         override val touch = false
         override var clipboard: String? = null
+        override val emblemFont = FontFamily.Default
         override val rtc get() = error("not on a LAN")
         override val version = "test"
     }

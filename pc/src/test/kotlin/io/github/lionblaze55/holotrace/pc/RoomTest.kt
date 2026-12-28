@@ -3,7 +3,9 @@
  */
 package io.github.lionblaze55.holotrace.pc
 
+import androidx.compose.ui.text.font.FontFamily
 import io.github.lionblaze55.holotrace.core.audio.Synth
+import io.github.lionblaze55.holotrace.core.match.Results
 import io.github.lionblaze55.holotrace.core.match.Settings
 import io.github.lionblaze55.holotrace.core.sim.Input
 import io.github.lionblaze55.holotrace.game.Engine
@@ -39,6 +41,7 @@ class RoomTest {
         override fun quit() {}
         override val touch = false
         override var clipboard: String? = null
+        override val emblemFont = FontFamily.Default
         override val rtc get() = error("not on a LAN")
     }
     private object Quiet : Sound, Buzzer, PlayerControls {
@@ -57,8 +60,11 @@ class RoomTest {
         repeat(250) { if (onUi(ok)) return; Thread.sleep(20) }
         error("timed out waiting for $what")
     }
-    private fun session(kind: Kind, d: Device) =
-        Session(kind, d, SaveStore(File(tmp, "$kind").apply { mkdirs() }), Engine(d, Quiet, Quiet, Quiet)).also { sessions += it }
+    private val engines = HashMap<Kind, Engine>()
+    private fun session(kind: Kind, d: Device): Session {
+        val engine = Engine(d, Quiet, Quiet, Quiet).also { engines[kind] = it }
+        return Session(kind, d, SaveStore(File(tmp, "$kind").apply { mkdirs() }), engine).also { sessions += it }
+    }
 
     /** A room hosted on version [host], and what became of a rider on version [rider] who tried to join it. */
     private fun join(host: String, rider: String): Pair<Session, Session> {
@@ -75,6 +81,19 @@ class RoomTest {
     @Test fun theSameVersionGetsIn() {
         val (h, r) = join("3.0.0", "3.0.0")
         assertNull(r.ended); assertEquals(2, h.lobby.players.size)
+    }
+
+    @Test fun aRematchTakesTheWholeRoomStraightIntoAnotherMatch() {
+        val (h, r) = join("3.0.0", "3.0.0")
+        fun matches(what: String, ok: () -> Boolean) = wait(what) { engines.values.forEach { it.frame() }; ok() }
+        onUi { h.setLobby { it.copy(map = "hive", mapPool = "") }; h.startFromLobby() }
+        matches("the first match") { r.playing }
+        onUi { h.matchOver(Results(race = false, dm = true, rows = emptyList())) }
+        matches("the results") { r.results != null }
+        // even in a room that votes for maps, a rematch keeps the map it was on
+        onUi { h.setLobby { it.copy(mapPool = "all") }; h.rematch(); assertNull(h.vote) }
+        matches("the rematch") { r.playing && r.results == null }
+        assertNull(h.results); assertTrue(h.playing); assertEquals("hive", h.lobby.map)
     }
 
     @Test fun anOlderRiderIsToldToUpdate() {
