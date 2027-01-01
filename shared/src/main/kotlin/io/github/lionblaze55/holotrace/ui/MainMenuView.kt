@@ -38,7 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /** Where a main menu button goes. */
-enum class MenuItem { MULTIPLAYER, CAMPAIGN, QUICK_PLAY, GARAGE, SETTINGS, HOW_TO, QUIT }
+enum class MenuItem { MULTIPLAYER, CAMPAIGN, QUICK_PLAY, GARAGE, SETTINGS, TRAINING, HOW_TO, QUIT }
 
 /**
  * The main menu. [rider] is the player's emblem and name, drawn in [riderColour]; [cycle] is the
@@ -64,6 +64,7 @@ fun MainMenuView(version: String, rider: AnnotatedString, riderColour: Color, cy
                 HoloButton("Settings", Modifier.weight(1f).fillMaxHeight(), sub = "Controls, sound, graphics") { onPick(MenuItem.SETTINGS) }
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                HoloButton("Training", small = true) { onPick(MenuItem.TRAINING) }
                 HoloButton("How to play", small = true) { onPick(MenuItem.HOW_TO) }
                 Text(buildAnnotatedString {
                     append("v$version · ")

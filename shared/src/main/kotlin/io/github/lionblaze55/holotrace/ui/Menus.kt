@@ -1,5 +1,5 @@
 /*
- * The main menu, how to play, settings and the campaign. The garage pedestal or the menu backdrop
+ * The main menu, settings and the campaign. The garage pedestal or the menu backdrop
  * renders behind them (the game view is under the UI).
  */
 package io.github.lionblaze55.holotrace.ui
@@ -33,15 +33,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.lionblaze55.holotrace.core.data.Arenas
@@ -71,6 +67,7 @@ fun MainMenu(app: AppModel) {
             MenuItem.QUICK_PLAY -> app.quickPlay()
             MenuItem.GARAGE -> app.go(Screen.GARAGE)
             MenuItem.SETTINGS -> app.go(Screen.SETTINGS)
+            MenuItem.TRAINING -> { app.audio.synth.sfx.click(); app.train() }
             MenuItem.HOW_TO -> app.go(Screen.HOWTO)
             MenuItem.QUIT -> { app.audio.synth.sfx.click(); app.quitting = true }
         }
@@ -85,7 +82,7 @@ fun MainMenu(app: AppModel) {
     if (s.name.isBlank()) NamePrompt(app)
 }
 
-/** First launch (a fresh save has no name): asks what to call the rider. Closing it any way keeps the name in the box. */
+/** First launch (a fresh save has no name): asks what to call the rider, and offers training. Closing it any way keeps the name in the box. */
 @Composable
 private fun NamePrompt(app: AppModel) {
     val suggested = remember { SaveData.suggestedName() }
@@ -95,7 +92,11 @@ private fun NamePrompt(app: AppModel) {
         Text("NAME YOUR RIDER", style = Holo.heading.copy(fontSize = 20.sp))
         Text("Other players see this in rooms. You can change it later in the Garage.", style = Holo.hint)
         TextBox(name, "Rider name", max = 14) { name = it }
-        HoloButton("Done", Modifier.fillMaxWidth(), primary = true) { done() }
+        Text("New here? Training takes about two minutes and teaches every move by doing it.", style = Holo.body)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            HoloButton("Skip training", Modifier.weight(1f)) { done() }
+            HoloButton("Start training", Modifier.weight(1f), primary = true) { done(); app.train() }
+        }
     }
 }
 
@@ -106,98 +107,6 @@ private fun Modifier.turnsCycle(app: AppModel) = pointerInput(app) {
         val angle = dx / size.width * 2 * PI.toFloat()
         app.engine.post { showroomDrag(angle) }
     }
-}
-
-// ------------------------------------------------------------------ how to play
-
-@Composable
-fun HowTo(app: AppModel) {
-    ScreenFrame("How to play", { app.go(Screen.MAIN) }) {
-        Panel(Modifier.widthIn(max = 760.dp).verticalScroll(rememberScrollState())) {
-            Rule(
-                "Your cycle leaves a wall of light behind it.",
-                "Anyone who drives into a wall shatters, including you. Steering is fully analog, so you can carve arcs, cut across, and box people in.",
-            )
-            Rule(
-                "Glancing:",
-                "clip a wall or wake at a shallow angle and you bounce off it in a shower of sparks instead of shattering. The angle you hit at sets the angle you leave at, and a harder hit costs more speed. The faster you go, the shallower it has to be, and over 70° always shatters you.",
-            )
-            Rule(
-                "Rams:",
-                "touching another cycle isn't like touching its wake. Brush against someone and you both bounce away, the lighter one further. Drive your nose hard into their side and they shatter: the faster, steeper and heavier you hit, the better. Head-on, the harder hit wins. In races you only shove each other.",
-            )
-            Rule("Arena:", "last rider standing wins the round. Win enough rounds to take the match. After 70 seconds the deck edge starts closing in.")
-            Rule("Deathmatch:", "everyone respawns a couple of seconds after shattering. Whoever has the most shatters when the clock runs out wins.")
-            Rule(
-                "Race:",
-                "laps around a skyway. Hitting a wake or a blockade shatters you, and so does riding into the rails too steeply; you respawn a moment later. Jump the low blockades and ride round the tall ones. Sit right behind another rider for a tow, hit the blue chevrons for a burst of speed and the orange ramps for big air.",
-            )
-            Rule(
-                "Stats:",
-                "every cycle has its own Top speed, Acceleration, Handling, Armor, Boost and Recharge. Armor makes you heavier in a ram and lets you glance off walls at steeper angles and higher speeds. Jump hops over walls, and you can jump again the moment you land. Your wake follows you through the air, so a jump leaves an arch other riders can pass under. Some decks have raised levels: ride up the ramps, or drop off an edge. Driving into the side of a raised level is a crash. Boost drains the bar, brake tightens your turn. Ram people from the side to shove them.",
-            )
-            PickupList()
-            if (app.platform.touch) TouchControls() else DesktopControls()
-            Rule(
-                "Before each match",
-                "the camera flies over the map and then settles behind your cycle. Offline, ${if (app.platform.touch) "tap the screen" else "press any key"} to skip it.",
-            )
-        }
-    }
-}
-
-/** One rule: what it's about in bold, then the rest. */
-@Composable
-private fun Rule(about: String, text: String) = Text(
-    buildAnnotatedString {
-        withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(about) }
-        append(" ")
-        append(text)
-    },
-    style = Holo.body.copy(lineHeight = 20.sp),
-)
-
-@Composable
-private fun PickupList() = Text(buildAnnotatedString {
-    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("Pickups: ") }
-    Pickups.ALL.values.forEachIndexed { i, p ->
-        if (i > 0) append(", ")
-        withStyle(SpanStyle(color = rgb(Paints.rgb(p.hex)))) { append(p.name) }
-        append(" (${p.desc.lowercase()})")
-    }
-    append(".")
-}, style = Holo.body.copy(lineHeight = 20.sp))
-
-@Composable
-private fun TouchControls() {
-    Rule(
-        "Sharp turns:",
-        "swipe sideways with your right hand (or press Q / E, or a controller's bumpers) for an instant 90° turn that leaves a square corner in your wake.",
-    )
-    Rule(
-        "Touch:",
-        "put your left thumb down anywhere on the left half and a joystick appears under it. Left and right steer. You ride at top speed by yourself: pull the stick back to slow down for a turn, or all the way back to brake. Holding a finger on the right side of the screen, or the BRAKE button, brakes too. In Settings you can switch to a touch wheel or to tilt steering. JUMP sits under your thumb in the corner (or turn on Shake to jump in Settings and give the phone a quick shake). Tap BOOST once to burn the charge bar for a kick past top speed; it lets go by itself.",
-    )
-    Rule(
-        "Keyboard and controllers:",
-        "A/D or arrows steer, Q/E sharp turn, W/Shift boost, S slow down (hold to brake), Space jump, F item, Esc pause. Controllers work too: pull the left stick back or squeeze the left trigger to slow down.",
-    )
-}
-
-@Composable
-private fun DesktopControls() {
-    Rule("Riding:", "you go at top speed by yourself. A and D steer, S slows you down (hold it to brake), W or I boosts, Space jumps and K uses the item you're holding.")
-    Rule("Sharp turns:", "J and L are instant 90° turns to the left and right, and leave a square corner in your wake.")
-    Rule(
-        "Controllers:",
-        "plug one in and ride. The left stick steers, and pulling it back or squeezing the left trigger slows you down. B or the right trigger boosts, the bumpers are the sharp turns, A jumps, X or Y uses your item and Start pauses. In the menus the D-pad or left stick moves the highlight, A presses, B goes back and the right stick scrolls.",
-    )
-    Rule(
-        "Menus by keyboard:",
-        "the arrow keys move a highlight from button to button and Enter presses it. On a slider, left and right change it.",
-    )
-    Rule("Changing them:", "these are the keys and buttons you start with. Settings, then Keys and buttons, changes any of them.")
-    Rule("Window:", "F11 fills the screen and Esc pauses.")
 }
 
 // ------------------------------------------------------------------ settings

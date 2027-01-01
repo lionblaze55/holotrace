@@ -15,6 +15,16 @@ from the last ten years. It doesn't need Google Play Services.
 If you played the older web version (Ionwake), Holotrace is a separate app and starts with a fresh
 save. Both can be installed at the same time.
 
+## Training
+
+The first time you open the game it asks for your rider's name and offers to start training. You can
+ride it again any time from **Training** on the main menu.
+
+Training is nine short lessons on an open deck, about two minutes in all. You finish each one by doing
+it: steer, slow down, turn sharply, boost, jump a wall, glance off another, pick something up, use it,
+and shatter a slow rider. On a phone, the control you need is pointed out on the screen. Until the last
+lesson it steers you back from the edge, so you can let go and read. To move on early, pause and choose **Skip this lesson**.
+
 ## Your first match
 
 Tap **Quick play** on the main menu. That drops you into a deathmatch against five bots.
@@ -30,7 +40,8 @@ By default you ride at top speed and only steer:
 - Swipe sideways with your right hand for an instant 90° turn.
 - JUMP hops over walls. BOOST burns the charge bar for a burst of speed.
 
-The full list is in [Controls](Controls.md).
+**How to play** on the main menu has the rules, your controls, the pickups and the modes at a glance. The full
+list of controls is in [Controls](Controls.md).
 
 ## On the screen
 

@@ -98,9 +98,9 @@ class Game(override val cfg: MatchConfig) : MotionHost, SceneState {
     /**
      * Wake length in metres. In a race the wake is a short tail, 6 m unless set otherwise: enough
      * to catch a rider who cuts in too close, short enough that the one behind can sit in your
-     * slipstream just past its end (Physics.SLIP_NEAR).
+     * slipstream just past its end (Physics.SLIP_NEAR). Training changes it as it goes.
      */
-    val trailLen: Double = run {
+    var trailLen: Double = run {
         val tl = Rules.TRAIL_LENGTHS.firstOrNull { it.id == cfg.trail } ?: Rules.TRAIL_LENGTHS[1]
         val custom = cfg.trailLen
         when {
@@ -452,13 +452,18 @@ class Game(override val cfg: MatchConfig) : MotionHost, SceneState {
     }
 
     override fun pushSeg(c: Cycle, x: Double, z: Double, y: Double) {
+        layPiece(c, x, z, y)
+        // the renderer keeps 1024 segments per wake, so no wake is longer than 1500 m
+        val max = min(1500.0, trailLen * (if (c.longT > 0) 2 else 1))
+        while (c.trailTotal > max && c.segs.isNotEmpty()) c.dropOldest()
+    }
+
+    /** Adds a segment to [c]'s wake, from where the last one ended to ([x], [z]) at height [y]. */
+    private fun layPiece(c: Cycle, x: Double, z: Double, y: Double) {
         val len = hypot(x - c.lpx, z - c.lpz)
         val s = Seg(c.lpx, c.lpz, c.lpy, x, z, y, c.id, c.segN++, len)
         if (len > 0.01) { c.segs.addLast(s); grid.add(s); c.trailTotal += len }
         c.lpx = x; c.lpz = z; c.lpy = y
-        // the renderer keeps 1024 segments per wake, so no wake is longer than 1500 m
-        val max = min(1500.0, trailLen * (if (c.longT > 0) 2 else 1))
-        while (c.trailTotal > max && c.segs.isNotEmpty()) c.dropOldest()
     }
 
     /** A shattered rider's wake fades from its oldest end at 260 m a second. */
@@ -503,6 +508,29 @@ class Game(override val cfg: MatchConfig) : MotionHost, SceneState {
         c.item = null; c.shield = false
         rideOn(c, c.stats.vmax * 0.5, safeFor = 2.0)
         emit(GameEvent.Respawn(c.id, c.x, c.z))
+    }
+
+    // ------------------------------------------------------------------ props for training (match/Training.kt)
+
+    /** Takes [c] out of the match, fading any wake it has left, until [sendIn]. */
+    fun sendOut(c: Cycle) { c.alive = false; c.emitting = false; c.dissolve = c.segs.isNotEmpty(); c.respawnT = 0.0 }
+
+    /** Brings [c] in on an open spot, like a deathmatch respawn. */
+    fun sendIn(c: Cycle) { c.dissolve = false; respawnArena(c) }
+
+    /** Stands a straight piece of [owner]'s wake on the deck from ([ax], [az]) to ([bx], [bz]), in place of any it had. */
+    fun standWall(owner: Cycle, ax: Double, az: Double, bx: Double, bz: Double) {
+        while (owner.segs.isNotEmpty()) owner.dropOldest()
+        owner.dissolve = false
+        owner.lpx = ax; owner.lpz = az; owner.lpy = 0.0
+        val n = ceil(hypot(bx - ax, bz - az) / Physics.SEG_LEN).toInt()
+        for (i in 1..n) layPiece(owner, ax + (bx - ax) * i / n, az + (bz - az) * i / n, 0.0)
+    }
+
+    /** Puts a pickup of [type] on the deck. */
+    fun placePickup(type: String, x: Double, z: Double) {
+        val p = Pickup(pickupId++, type, x, z, arena!!.groundAt(x, z))
+        pickups += p; emit(GameEvent.PickupSpawned(p.id, p.type, p.x, p.z, p.y))
     }
 
     /** Brings [c] back to life where it's just been put, at [speed] and unhurt by anything for [safeFor] seconds. */
@@ -591,8 +619,7 @@ class Game(override val cfg: MatchConfig) : MotionHost, SceneState {
     // ------------------------------------------------------------------ pickups
 
     private fun updatePickups(dt: Double) {
-        if (!cfg.pickups) return
-        if (!race) {
+        if (!race && cfg.pickups) {
             // arenas: a new pickup every 4-7 s somewhere open, up to a limit
             pickupT -= dt
             val max = 3 + ceil(cycles.size / 2.0).toInt()
@@ -606,12 +633,11 @@ class Game(override val cfg: MatchConfig) : MotionHost, SceneState {
                     if (a.obstacles.any { it.contains(x, z, 4.0) }) continue
                     if (cycles.any { it.alive && (it.x - x) * (it.x - x) + (it.z - z) * (it.z - z) < 144 }) continue
                     if (grid.query(x - 3, z - 3, x + 3, z + 3) { true }) continue
-                    val type = Pickups.ARENA[(rng.next() * Pickups.ARENA.size).toInt()]
-                    val p = Pickup(pickupId++, type, x, z, a.groundAt(x, z))
-                    pickups += p; emit(GameEvent.PickupSpawned(p.id, p.type, p.x, p.z, p.y)); break
+                    placePickup(Pickups.ARENA[(rng.next() * Pickups.ARENA.size).toInt()], x, z)
+                    break
                 }
             }
-        } else {
+        } else if (race) {
             // tracks: taken pickups come back after 7 s
             for (p in pickups) if (p.gone > 0) { p.gone -= dt; if (p.gone <= 0) { p.gone = 0.0; emit(GameEvent.PickupBack(p.id)) } }
         }

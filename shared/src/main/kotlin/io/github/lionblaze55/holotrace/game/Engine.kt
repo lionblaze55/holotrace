@@ -22,6 +22,7 @@ import io.github.lionblaze55.holotrace.core.match.Awards
 import io.github.lionblaze55.holotrace.core.match.Championship
 import io.github.lionblaze55.holotrace.core.match.Results
 import io.github.lionblaze55.holotrace.core.match.Settings
+import io.github.lionblaze55.holotrace.core.match.Training
 import io.github.lionblaze55.holotrace.core.net.ClientWorld
 import io.github.lionblaze55.holotrace.core.net.Codec
 import io.github.lionblaze55.holotrace.core.net.Snapshots
@@ -63,13 +64,15 @@ class Engine(private val platform: Platform, private val audio: Sound, private v
     @Volatile var hud = HudFrame(); private set
     /** Called on the UI thread when a hosted or offline match ends, with the results. */
     var onMatchOver: (Results) -> Unit = {}
+    /** Called on the UI thread when training's last lesson is done. */
+    var onTrained: () -> Unit = {}
     /** Called on the UI thread when the render resolution should change (fraction of full size). */
     var onScale: (Float) -> Unit = {}
 
     // ------------------------------------------------------------------ what's running (game thread only)
 
-    /** A match this phone runs: offline, or hosting a room ([host] set). */
-    private class Local(val game: Game, val localId: String, val host: HostLink?, val champ: Championship?) {
+    /** A match this phone runs: offline, or hosting a room ([host] set). [training] is set for a training ride. */
+    private class Local(val game: Game, val localId: String, val host: HostLink?, val champ: Championship?, val training: Training?) {
         val sent = HashMap<String, Int>()
         val netEvents = ArrayList<GameEvent>()
         val awards = Awards(game.cycles.map { it.id })
@@ -107,9 +110,9 @@ class Engine(private val platform: Platform, private val audio: Sound, private v
     // ------------------------------------------------------------------ commands (run on the game thread through post)
 
     /** Starts a match this phone runs. [host] sends snapshots to the room when hosting. */
-    fun startLocal(g: Game, me: String, host: HostLink?, champ: Championship?) {
+    fun startLocal(g: Game, me: String, host: HostLink?, champ: Championship?, training: Training? = null) {
         stopMatch()
-        local = Local(g, me, host, champ); remoteInputs.clear()
+        local = Local(g, me, host, champ, training); remoteInputs.clear()
         renderer?.setVenue(g)
         beginCommon(g.race, g.cfg.map)
     }
@@ -152,6 +155,12 @@ class Engine(private val platform: Platform, private val audio: Sound, private v
 
     /** Pauses or resumes an offline match. */
     fun setPaused(p: Boolean) { paused = p && local?.host == null && local != null }
+
+    /** Training: on to the next lesson. */
+    fun skipLesson() { local?.training?.let { it.skip(); if (it.lesson == null) trained() } }
+
+    /** Training's over: the ride stops where it is, behind the last panel. */
+    private fun trained() { paused = true; platform.post { onTrained() } }
 
     /** Sets the measured round trip to the host (joined rider), for prediction. */
     fun setRtt(rtt: Double) { remote?.world?.rtt = rtt }
@@ -248,6 +257,10 @@ class Engine(private val platform: Platform, private val audio: Sound, private v
                     g.step(Physics.TICK); acc -= Physics.TICK; n++
                     val evs = g.drainEvents()
                     for (e in evs) { handle(e, g); l.awards.on(e, g.t) }
+                    l.training?.let {
+                        if (it.tick(evs, Physics.TICK)) { centreMsg("GOOD"); audio.synth.sfx.lap(); haptics.buzz(30) }
+                        if (it.lesson == null) { trained(); acc = 0.0 }
+                    }
                     if (l.host != null) {
                         l.netEvents += evs
                         if (g.tick % 3 == 0) { l.host.broadcast(Snapshots.encode(g, l.sent, l.netEvents)); l.netEvents.clear() }
@@ -313,7 +326,8 @@ class Engine(private val platform: Platform, private val audio: Sound, private v
             }
             is GameEvent.TimeLeft -> { centreMsg("${e.secondsLeft}s", "TIME LEFT", 1.4); sy.beep(false) }
             is GameEvent.Respawn -> if (e.id == lid) { centreMsg(""); sy.respawn() }
-            is GameEvent.Round -> if (s.dm) centreMsg("DEATHMATCH", "Most shatters wins", 1.8)
+            is GameEvent.Round -> if (local?.training != null) centreMsg("TRAINING", seconds = 1.8)
+                else if (s.dm) centreMsg("DEATHMATCH", "Most shatters wins", 1.8)
                 else if (!s.race) centreMsg("ROUND ${e.r}", if ((local?.champ) != null) "Championship" else null, 1.4)
             is GameEvent.Shatter -> onShatter(e, cyc(e.id), near(e.x, e.z), s.dm)
             is GameEvent.RoundEnd -> when (e.winnerId) {
@@ -389,8 +403,9 @@ class Engine(private val platform: Platform, private val audio: Sound, private v
         val lid = localId
         val c = s.cycles.firstOrNull { it.id == lid }
         val nowMs = ms()
+        val training = local?.training
         hudT += dt; mapT += dt
-        if (hudT >= 0.1) { hudT = 0.0; slow = hudScores(s, lid, local?.champ) }
+        if (hudT >= 0.1) { hudT = 0.0; slow = if (training != null) HudFrame(title = "Training") else hudScores(s, lid, local?.champ) }
         if (mapT >= 0.08) { mapT = 0.0; map = maps.of(s, lid) }
         if (centre?.let { it.until < nowMs } == true) centre = null
         flash?.let { if (nowMs - it.third > 600) flash = null }
@@ -400,9 +415,13 @@ class Engine(private val platform: Platform, private val audio: Sound, private v
             charge = c?.let { (it.boost / it.stats.boostCap).toFloat().coerceIn(0f, 1f) } ?: 0f,
             item = c?.item?.let { Pickups.ALL[it]?.name }, itemColor = c?.item?.let(::pickupColour) ?: 0,
             jumpReady = (c?.jumpT ?: 0.0) <= 0, center = centre, feed = feed.toList(), map = map, flash = flash, fps = fpsText,
+            lesson = training?.let { t -> t.lesson?.let { LessonHud(it, t.index + 1, t.count, t.progress.toFloat(), t.now) } },
             tags = r?.nameTags?.toList() ?: emptyList(), bufW = w, bufH = h,
         )
         val shown = hud
-        platform.post { controls.show(shown.charge, shown.jumpReady, shown.item?.let { it to shown.itemColor }) }
+        platform.post {
+            controls.show(shown.charge, shown.jumpReady, shown.item?.let { it to shown.itemColor })
+            controls.pointAt = shown.lesson?.takeIf { it.progress < 1 }?.lesson?.act
+        }
     }
 }

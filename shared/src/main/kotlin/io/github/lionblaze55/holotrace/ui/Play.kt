@@ -89,8 +89,10 @@ fun PlayScreen(app: AppModel) {
     LaunchedEffect(s.ended) { s.ended?.let { app.say(it, 4000); app.endSession(); app.go(Screen.MULTI) } }
     Box(Modifier.fillMaxSize()) {
         if (s.results == null) Hud(hud, keyboard = !app.platform.touch)
+        if (!app.paused) hud.lesson?.let { LessonPanel(app, it) }
         hud.flash?.let { (c, k, t0) -> Flash(c, k, t0) }
-        if (app.paused && s.results == null) PauseMenu(app)
+        if (app.paused && !s.over) PauseMenu(app, training = hud.lesson != null)
+        if (s.trained) TrainedPanel(app)
         s.results?.let { ResultsPanel(app) }
     }
 }
@@ -265,13 +267,14 @@ private fun MiniMapView(m: MiniMap) {
 }
 
 @Composable
-private fun PauseMenu(app: AppModel) {
+private fun PauseMenu(app: AppModel, training: Boolean) {
     val s = app.session ?: return
     Box(Modifier.fillMaxSize().background(Color(0xB301050C)), contentAlignment = Alignment.Center) {
         Panel(Modifier.width(360.dp).focusArea(dialog = true)) {
             Text(if (s.kind == Kind.OFFLINE) "PAUSED" else "MENU", style = Holo.heading.copy(fontSize = 22.sp))
             if (s.kind != Kind.OFFLINE) Text("The match keeps running.", style = Holo.hint)
             HoloButton("Resume", Modifier.fillMaxWidth(), primary = true) { app.setPause(false) }
+            if (training) HoloButton("Skip this lesson", Modifier.fillMaxWidth()) { app.engine.post { skipLesson() }; app.setPause(false) }
             if (app.platform.touch) {
                 Choice("Steering", listOf("stick" to "Stick", "drag" to "Wheel", "tilt" to "Tilt"), app.save.settings.control) { v ->
                     app.setSettings { it.copy(control = v) }; if (v == "tilt") app.controls.calibrateTilt()

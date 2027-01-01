@@ -269,6 +269,16 @@ file, then renamed) so a crash can't corrupt it. `core/.../match/Save.kt` define
 `SceneState.standings()` is the only place that ranks riders. The HUD, the end of a match and
 the results table all use it, so they can't disagree. Change the rule there.
 
+## Training
+
+`core/.../match/Training.kt` runs beside an ordinary offline match. It watches each tick for the move
+the lesson is about, and uses a few hooks in `Game` ("props for training") to stand walls up, lay out
+pickups and bring the other rider in. The words are in `shared/.../ui/TrainingViews.kt`, because they
+name the player's own controls.
+
+To add a lesson: add it to `Lesson`, say what counts as doing it in `Training.watch`, and write its
+words. The compiler points out the last two if you forget them.
+
 ## Adding an award
 
 Awards are the short lines beside names in the results, in `core/.../match/Awards.kt`:

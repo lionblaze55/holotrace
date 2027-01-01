@@ -30,6 +30,7 @@ import android.graphics.Typeface
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import io.github.lionblaze55.holotrace.core.input.Act
 import io.github.lionblaze55.holotrace.core.input.Controls
 import io.github.lionblaze55.holotrace.core.input.Stick
 import io.github.lionblaze55.holotrace.core.match.Settings
@@ -40,6 +41,7 @@ import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sin
 
 @SuppressLint("ViewConstructor")
 class ControlsView(ctx: Context, private val tilt: Tilt, private val haptics: Haptics) : View(ctx), PlayerControls {
@@ -76,6 +78,7 @@ class ControlsView(ctx: Context, private val tilt: Tilt, private val haptics: Ha
     /** The held item's name and colour, or null. */
     private var item: Pair<String, Int>? = null; set(v) { if (v != field) { field = v; invalidate() } }
     override fun show(charge: Float, jumpReady: Boolean, item: Pair<String, Int>?) { this.charge = charge; this.jumpReady = jumpReady; this.item = item }
+    override var pointAt: Act? = null; set(v) { if (v != field) { field = v; invalidate() } }
     /** Show the controls (hidden in menus and results). */
     override var active = false
         set(v) { field = v; if (!v) reset(); invalidate() }
@@ -327,6 +330,37 @@ class ControlsView(ctx: Context, private val tilt: Tilt, private val haptics: Ha
         fill.color = Color.argb((alpha * 0.4f * 255).toInt().coerceIn(0, 255), 49, 216, 255); c.drawPath(p, fill)
     }
 
+    /** In training, shows how the control [a] works: a ghost thumb to copy, or a pulsing ring round the button. */
+    private fun point(c: Canvas, a: Act, now: Long) {
+        val stick = settings.control == "stick"
+        val swing = sin(now % 2400 / 2400.0 * 2 * PI).toFloat()
+        fun ring(b: Btn) {
+            stroke.strokeWidth = 4 * dp; stroke.color = Color.argb((150 + 100 * swing).toInt(), 255, 122, 26)
+            c.drawCircle(b.x, b.y, b.r + (7 + 4 * swing) * dp, stroke)
+        }
+        /** A thumb ([dx], [dy]) away from rest on the steering side, until the player's own is there. */
+        fun thumb(dx: Float, dy: Float) {
+            if (steerId >= 0) return
+            val x = if (settings.mirror) width * 0.8f else width * 0.2f; val y = height * 0.62f
+            stroke.strokeWidth = 2 * dp; stroke.color = Color.argb(130, 80, 225, 255); c.drawCircle(x, y, 62 * dp, stroke)
+            fill.color = Color.argb(150, 255, 122, 26); c.drawCircle(x + dx * 45 * dp, y + dy * 45 * dp, 24 * dp, fill)
+        }
+        when (a) {
+            Act.LEFT, Act.RIGHT -> if (settings.control != "tilt") thumb(swing, 0f)
+            Act.SLOW -> if (stick) thumb(0f, abs(swing)) else ring(brakeBtn())
+            Act.SHARP_LEFT, Act.SHARP_RIGHT -> {
+                // across and back, in the open part of the turning side
+                val k = now % 1100 / 1100f; val dir = if (now / 1100 % 2 == 0L) 1 else -1
+                val x = if (settings.mirror) width * 0.34f else width * 0.66f
+                flashArrow(c, x + dir * (k - 0.5f) * 110 * dp, height * 0.5f, 70 * dp, dir, 1.6f * (1 - k))
+            }
+            Act.BOOST -> ring(boostBtn())
+            Act.JUMP -> ring(jumpBtn())
+            Act.ITEM -> ring(itemBtn())
+        }
+        postInvalidateOnAnimation()
+    }
+
     /** Draws the touch controls for the current steering style. */
     override fun onDraw(c: Canvas) {
         if (!active) return
@@ -370,8 +404,10 @@ class ControlsView(ctx: Context, private val tilt: Tilt, private val haptics: Ha
             if (k < 1f) { flashArrow(c, x + swipeDir * k * 30 * dp, y, 46 * dp, swipeDir, 1 - k); postInvalidateOnAnimation() }
             else swipeFx = null
         }
-        // a hint for the first seconds
-        if (now < hintUntil) {
+        // in training, the control to try; otherwise a hint for the first seconds
+        val show = pointAt
+        if (show != null) point(c, show, now)
+        else if (now < hintUntil) {
             val h = listOfNotNull(if (s.control == "stick") "PULL BACK TO SLOW DOWN" else "HOLD TO BRAKE", if (s.swipeTurn) "SWIPE TO TURN" else null).joinToString(" · ")
             val a = if (hintUntil - now > 1800) 190 else ((hintUntil - now) / 1800f * 190).toInt()
             text.textSize = 11 * dp

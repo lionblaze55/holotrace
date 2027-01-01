@@ -5,6 +5,7 @@
 package io.github.lionblaze55.holotrace.game
 
 import io.github.lionblaze55.holotrace.core.gfx.NameTag
+import io.github.lionblaze55.holotrace.core.match.Lesson
 
 /** A rider chip in the score row. */
 data class Chip(val name: String, val color: Int, val value: String, val alive: Boolean, val me: Boolean)
@@ -39,6 +40,9 @@ class MiniMap(
     val shrinking: Boolean,
 )
 
+/** Where training is up to: see core/match/Training.kt. [number] counts from 1. */
+data class LessonHud(val lesson: Lesson, val number: Int, val count: Int, val progress: Float, val now: Boolean)
+
 /** One frame's HUD. */
 data class HudFrame(
     val title: String = "",
@@ -57,6 +61,7 @@ data class HudFrame(
     /** A white (or coloured) flash over the screen: colour and strength 0..1, and when it started. */
     val flash: Triple<Int, Float, Long>? = null,
     val fps: String? = null,
+    val lesson: LessonHud? = null,
     val tags: List<NameTag> = emptyList(),
     /** The drawing buffer size, to place name tags on the screen. */
     val bufW: Int = 1, val bufH: Int = 1,

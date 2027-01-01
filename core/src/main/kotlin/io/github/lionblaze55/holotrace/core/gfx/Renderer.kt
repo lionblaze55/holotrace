@@ -506,7 +506,7 @@ class Renderer(private val gl: Gl, var quality: Quality) {
         // reflections in the deck (High): the cycles and wakes mirrored below the floor
         if (reflect) {
             for (vw in views.values) if (vw.visible && !vw.ghost) kit.drawCycle(f, sc, vw.gpu, vw.pose, vw.look.palette, CyclePass.SOLID, false, 1f, false, mirror = true)
-            for ((id, vw) in views) { val c = s!!.cycles.firstOrNull { it.id == id } ?: continue; vw.trail.draw(f, sc, c.alive, 0.55f, mirror = true) }
+            for ((id, vw) in views) { val c = s!!.cycles.firstOrNull { it.id == id } ?: continue; vw.trail.draw(f, sc, c.alive || !c.dissolve, 0.55f, mirror = true) }
         }
 
         // solid
@@ -525,7 +525,7 @@ class Renderer(private val gl: Gl, var quality: Quality) {
         if (s != null) for (own in listOf(false, true)) for ((id, vw) in views) {
             if (vw.trail.own != own) continue
             val c = s.cycles.firstOrNull { it.id == id } ?: continue
-            vw.trail.draw(f, sc, c.alive)
+            vw.trail.draw(f, sc, c.alive || !c.dissolve)
         }
         drawFlamesAndShields()
         fx.drawTransparent(f, sc)

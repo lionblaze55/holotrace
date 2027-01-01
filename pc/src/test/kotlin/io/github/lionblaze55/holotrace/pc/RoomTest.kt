@@ -5,6 +5,7 @@ package io.github.lionblaze55.holotrace.pc
 
 import androidx.compose.ui.text.font.FontFamily
 import io.github.lionblaze55.holotrace.core.audio.Synth
+import io.github.lionblaze55.holotrace.core.match.Lesson
 import io.github.lionblaze55.holotrace.core.match.Results
 import io.github.lionblaze55.holotrace.core.match.Settings
 import io.github.lionblaze55.holotrace.core.sim.Input
@@ -94,6 +95,17 @@ class RoomTest {
         onUi { h.setLobby { it.copy(mapPool = "all") }; h.rematch(); assertNull(h.vote) }
         matches("the rematch") { r.playing && r.results == null }
         assertNull(h.results); assertTrue(h.playing); assertEquals("hive", h.lobby.map)
+    }
+
+    @Test fun trainingEndsWithItsLastLesson() {
+        val s = session(Kind.OFFLINE, Device("3.0.0")); val engine = engines.getValue(Kind.OFFLINE)
+        engine.onTrained = { s.trainingOver() }
+        onUi { s.train(listOf(Lesson.STEER, Lesson.SLOW)) }
+        engine.post { skipLesson() }
+        engine.frame(); onUi { assertEquals(false, s.over, "one lesson to go") }
+        engine.post { skipLesson() }
+        engine.frame(); wait("the end") { s.trained }
+        assertTrue(s.over); assertNull(s.results)
     }
 
     @Test fun anOlderRiderIsToldToUpdate() {

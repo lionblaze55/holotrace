@@ -15,6 +15,7 @@ import io.github.lionblaze55.holotrace.core.data.Design
 import io.github.lionblaze55.holotrace.core.data.Maps
 import io.github.lionblaze55.holotrace.core.match.BotSkill
 import io.github.lionblaze55.holotrace.core.match.Championship
+import io.github.lionblaze55.holotrace.core.match.Lesson
 import io.github.lionblaze55.holotrace.core.match.Lobby
 import io.github.lionblaze55.holotrace.core.match.LobbyMode
 import io.github.lionblaze55.holotrace.core.match.LobbyPlayer
@@ -24,6 +25,7 @@ import io.github.lionblaze55.holotrace.core.match.Reward
 import io.github.lionblaze55.holotrace.core.match.Rewards
 import io.github.lionblaze55.holotrace.core.match.Setup
 import io.github.lionblaze55.holotrace.core.match.TieSpin
+import io.github.lionblaze55.holotrace.core.match.Training
 import io.github.lionblaze55.holotrace.core.net.ClientWorld
 import io.github.lionblaze55.holotrace.core.net.Codec
 import io.github.lionblaze55.holotrace.core.net.J.i
@@ -77,6 +79,10 @@ class Session(val kind: Kind, private val platform: Platform, private val store:
     var results by mutableStateOf<Results?>(null); private set
     var reward by mutableStateOf<Reward?>(null); private set
     var champ by mutableStateOf<Championship?>(null); private set
+    /** Training is over: the last panel is up. */
+    var trained by mutableStateOf(false); private set
+    /** Nothing's being ridden any more: the results, or training's last panel, are up. */
+    val over get() = results != null || trained
     /** The campaign event being played: event, mode ("arena"/"race") and tier index. */
     var campaign by mutableStateOf<Triple<CampaignEvent, String, Int>?>(null); private set
     /** Recent comings and goings in the lobby. */
@@ -124,6 +130,19 @@ class Session(val kind: Kind, private val platform: Platform, private val store:
         val cfg = Setup.campaign(e, mode, tier, PlayerSlot("me", s.name, s.design), s.settings.campPickups)
         launch(cfg)
     }
+
+    /** Starts a training ride through [lessons]. */
+    fun train(lessons: List<Lesson>) {
+        trained = false
+        playing = true
+        val s = store.data
+        val g = Game(Training.config(PlayerSlot("me", s.name, s.design)))
+        val t = Training(g, lessons)
+        engine.post { startLocal(g, myId, null, null, t) }
+    }
+
+    /** The last lesson is done (from the engine, on the UI thread). */
+    fun trainingOver() { trained = true }
 
     // ------------------------------------------------------------------ lobby
 

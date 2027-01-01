@@ -66,7 +66,7 @@ fun main() {
         ui.draw(w[0], h[0], app.save.settings.menuScale.toFloat())
         glfwSwapBuffers(win)
         // the mouse pointer stays out of the way during a match
-        val riding = app.screen == Screen.PLAY && !app.paused && app.session?.results == null
+        val riding = app.screen == Screen.PLAY && !app.paused && app.session?.over != true
         glfwSetInputMode(win, GLFW_CURSOR, if (riding) GLFW_CURSOR_HIDDEN else GLFW_CURSOR_NORMAL)
     }
     app.endSession()

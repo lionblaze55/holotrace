@@ -8,6 +8,7 @@ package io.github.lionblaze55.holotrace.platform
 
 import androidx.compose.ui.text.font.FontFamily
 import io.github.lionblaze55.holotrace.core.audio.Synth
+import io.github.lionblaze55.holotrace.core.input.Act
 import io.github.lionblaze55.holotrace.core.input.Binds
 import io.github.lionblaze55.holotrace.core.match.Settings
 import io.github.lionblaze55.holotrace.core.sim.Input
@@ -100,4 +101,8 @@ interface PlayerControls {
     fun calibrateTilt() {}
     /** What the controls show: boost [charge] 0 to 1, whether a jump is ready, and the held item's name and colour. UI thread. */
     fun show(charge: Float, jumpReady: Boolean, item: Pair<String, Int>?)
+    /** The control to point out on screen, in training; null for none. Only on-screen controls have anything to show. UI thread. */
+    var pointAt: Act?
+        get() = null
+        set(_) {}
 }

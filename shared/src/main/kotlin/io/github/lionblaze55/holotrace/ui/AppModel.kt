@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.lionblaze55.holotrace.core.data.CampaignEvent
 import io.github.lionblaze55.holotrace.core.data.Design
+import io.github.lionblaze55.holotrace.core.match.Lesson
 import io.github.lionblaze55.holotrace.core.match.Settings
 import io.github.lionblaze55.holotrace.game.Engine
 import io.github.lionblaze55.holotrace.net.Lan
@@ -93,11 +94,19 @@ class AppModel(val platform: Platform, val store: SaveStore, val engine: Engine,
         val s = Session(kind, platform, store, engine)
         session = s
         engine.onMatchOver = { r -> session?.matchOver(r); controls.active = false }
+        engine.onTrained = { session?.trainingOver(); controls.active = false }
         return s
     }
 
     /** Quick play against bots: the offline lobby. */
     fun quickPlay() { newSession(Kind.OFFLINE).startQuickPlay(); go(Screen.LOBBY) }
+
+    /** Starts the training ride. */
+    fun train() {
+        // no point teaching a swipe that's switched off
+        val swipes = !platform.touch || save.settings.swipeTurn
+        newSession(Kind.OFFLINE).train(Lesson.entries.filter { it != Lesson.SHARP || swipes }); startPlay()
+    }
 
     /** Rides campaign event [id]. */
     fun playCampaign(mode: String, tier: Int, e: CampaignEvent) {
@@ -133,7 +142,7 @@ class AppModel(val platform: Platform, val store: SaveStore, val engine: Engine,
 
     /** Pauses or unpauses (offline matches stop; online ones keep running behind the menu). */
     fun setPause(p: Boolean) {
-        if (screen != Screen.PLAY || session?.results != null) return
+        if (screen != Screen.PLAY || session?.over == true) return
         paused = p; controls.active = !p
         engine.post { setPaused(p) }
     }
@@ -150,7 +159,7 @@ class AppModel(val platform: Platform, val store: SaveStore, val engine: Engine,
     fun back(): Boolean {
         when (screen) {
             Screen.MAIN -> { if (!quitting) return false; quitting = false }
-            Screen.PLAY -> { if (session?.results == null) setPause(!paused); return true }
+            Screen.PLAY -> { if (session?.trained == true) go(Screen.MAIN) else setPause(!paused); return true }
             Screen.LOBBY -> { val k = session?.kind; endSession(); go(if (k == Kind.OFFLINE) Screen.MAIN else Screen.MULTI) }
             Screen.GARAGE -> go(if (session != null) Screen.LOBBY else Screen.MAIN)
             Screen.KEYS -> go(Screen.SETTINGS)

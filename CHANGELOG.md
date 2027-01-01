@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.11.0
+
+- **Training.** Nine short lessons on an open deck, about two minutes in all, and you finish each one by
+  doing it: steer, slow down, turn sharply, boost, jump a wall, glance off another, pick something up, use
+  it, and shatter a slow rider. On a phone the control you need is pointed out on screen. It's offered the
+  first time you open the game, and it's on the main menu after that.
+- **How to play is short now.** Four tabs (Basics, Controls, Pickups and Modes) with one line for each
+  thing. Controls shows the ones you use, including any keys you've changed.
+- Everyone in a room needs the same version, so update together.
+
 ## 2.10.11
 
 - **Shorter awards.** Each one is now a plain stat and its number, such as "Most jumps · 18" or
