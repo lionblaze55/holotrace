@@ -306,7 +306,7 @@ class Engine(private val platform: Platform, private val audio: Sound, private v
     private fun centreMsg(big: String, small: String? = null, seconds: Double = 1.2) {
         centre = if (big.isEmpty() && small == null) null else Center(++seq, big, small, ms() + (seconds * 1000).toLong())
     }
-    private fun feedLine(text: String, bold: String?, color: Int) { feed += FeedLine(++seq, text, bold, color); if (feed.size > 4) feed.removeAt(0) }
+    private fun feedLine(text: String, bold: String?, color: Int) { feed += FeedLine(++seq, text, bold, color, ms() + 5000); if (feed.size > 4) feed.removeAt(0) }
     private fun col(c: Cycle?) = c?.let(::wakeColour) ?: opaque(0xffffff)
 
     private fun handle(e: GameEvent, s: SceneState) {
@@ -403,6 +403,7 @@ class Engine(private val platform: Platform, private val audio: Sound, private v
         val lid = localId
         val c = s.cycles.firstOrNull { it.id == lid }
         val nowMs = ms()
+        feed.removeAll { nowMs > it.until }
         val training = local?.training
         hudT += dt; mapT += dt
         if (hudT >= 0.1) { hudT = 0.0; slow = if (training != null) HudFrame(title = "Training") else hudScores(s, lid, local?.champ) }

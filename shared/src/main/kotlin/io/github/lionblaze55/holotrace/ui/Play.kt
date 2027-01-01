@@ -88,7 +88,7 @@ fun PlayScreen(app: AppModel) {
     LaunchedEffect(Unit) { while (true) { withFrameMillis { hud = app.engine.hud } } }
     LaunchedEffect(s.ended) { s.ended?.let { app.say(it, 4000); app.endSession(); app.go(Screen.MULTI) } }
     Box(Modifier.fillMaxSize()) {
-        if (s.results == null) Hud(hud, keyboard = !app.platform.touch)
+        if (s.results == null) Hud(hud, keyboard = !app.platform.touch, buttonsRight = app.platform.touch && !app.save.settings.mirror)
         if (!app.paused) hud.lesson?.let { LessonPanel(app, it) }
         hud.flash?.let { (c, k, t0) -> Flash(c, k, t0) }
         if (app.paused && !s.over) PauseMenu(app, training = hud.lesson != null)
@@ -109,12 +109,17 @@ private val glow = Shadow(Color(0xB3FF7A1A), Offset(0f, 0f), 14f)
 
 /** Everything drawn over the match. [keyboard] is true when there are no on-screen buttons. */
 @Composable
-private fun Hud(h: HudFrame, keyboard: Boolean) {
+private fun Hud(h: HudFrame, keyboard: Boolean, buttonsRight: Boolean) {
     Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 14.dp, vertical = 10.dp)) {
-        Scores(h, Modifier.align(Alignment.TopStart))
+        // the feed goes on whichever side the on-screen buttons aren't
+        @Composable fun feed() { for (line in h.feed) FeedLineView(line) }
+        Column(Modifier.align(Alignment.TopStart), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Scores(h)
+            if (buttonsRight) feed()
+        }
         Column(Modifier.align(Alignment.TopEnd), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             h.map?.let { MiniMapView(it) }
-            for (line in h.feed) FeedLineView(line)
+            if (!buttonsRight) feed()
             h.fps?.let { Text(it, style = Holo.hint.copy(fontSize = 11.sp)) }
         }
         h.center?.let { CentreMessage(it, Modifier.align(Alignment.Center)) }
@@ -128,8 +133,8 @@ private fun Hud(h: HudFrame, keyboard: Boolean) {
 /** Top left: what's going on, the scores and the status line. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Scores(h: HudFrame, modifier: Modifier) {
-    Column(modifier.widthIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+private fun Scores(h: HudFrame) {
+    Column(Modifier.widthIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
             h.title.uppercase(), style = Holo.heading.copy(fontSize = 22.sp, fontWeight = FontWeight.Black, shadow = glow),
             modifier = Modifier.drawBehind { drawRect(Holo.cyan, size = Size(3.dp.toPx(), size.height)) }.padding(start = 10.dp),

@@ -10,8 +10,8 @@ import io.github.lionblaze55.holotrace.core.match.Lesson
 /** A rider chip in the score row. */
 data class Chip(val name: String, val color: Int, val value: String, val alive: Boolean, val me: Boolean)
 
-/** A line in the kill feed, shown for a few seconds. */
-data class FeedLine(val id: Long, val text: String, val bold: String?, val color: Int)
+/** A line in the kill feed, gone once the clock passes [until]. */
+data class FeedLine(val id: Long, val text: String, val bold: String?, val color: Int, val until: Long)
 
 /**
  * The big message in the middle of the screen ("3", "GO", "SHATTERED"). [small] is the line

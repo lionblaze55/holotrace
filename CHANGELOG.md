@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.11.1
+
+- **No more bits of old trails.** After a new round started, pieces of the last round's trails could show
+  up again as broken, pixelated strips.
+- **The list of who shattered whom** moves out from under the on-screen buttons, and each line goes away
+  after five seconds.
+- Everyone in a room needs the same version, so update together.
+
 ## 2.11.0
 
 - **Training.** Nine short lessons on an open deck, about two minutes in all, and you finish each one by

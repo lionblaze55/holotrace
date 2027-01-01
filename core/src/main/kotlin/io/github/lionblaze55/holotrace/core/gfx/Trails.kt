@@ -145,6 +145,8 @@ class TrailGpu(private val gl: Gl, private val kit: TrailKit, val color: Col, va
     private var tail = 0
     /** One past the highest slot in use: how much to draw. */
     private var hi = 1
+    /** What [hi] was before a rebuild: the old wall fills the buffer that far, and has to be wiped. */
+    private var wipe = 0
     private var epoch = -1
     private var live = false
     /** Slots changed since the last upload. */
@@ -212,6 +214,7 @@ class TrailGpu(private val gl: Gl, private val kit: TrailKit, val color: Col, va
         val rebuild = epoch != epochNow || last + 1 < head || first < tail || last - head >= M
         if (rebuild) {
             d.fill(0f)
+            wipe = maxOf(wipe, hi)
             hi = 1
             epoch = epochNow
             full = true
@@ -238,8 +241,10 @@ class TrailGpu(private val gl: Gl, private val kit: TrailKit, val color: Col, va
         if (!full && dirtyN == 0) return
         gl.bindBuffer(Gl.ARRAY_BUFFER, vbo)
         if (full || dirtyN > 48) {
-            buf.clear(); buf.put(d, 0, hi * TrailKit.QUAD); buf.flip()
-            gl.bufferSubData(Gl.ARRAY_BUFFER, 0, hi * TrailKit.QUAD * 4, buf)
+            val n = maxOf(hi, wipe) * TrailKit.QUAD
+            buf.clear(); buf.put(d, 0, n); buf.flip()
+            gl.bufferSubData(Gl.ARRAY_BUFFER, 0, n * 4, buf)
+            wipe = 0
         } else {
             for (slot in 0 until hi) if (dirty[slot]) {
                 val o = slot * TrailKit.QUAD

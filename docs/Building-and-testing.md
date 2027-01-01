@@ -58,6 +58,7 @@ runs it too, and stops if anything fails.)
   decks, and every raised deck has a way up.
 - **TrainingTest** rides every training lesson on every cycle with a simple pilot, and checks nobody
   falls off the edge while they're reading.
+- **TrailsTest** checks that nothing of an old wake is ever drawn again.
 - **AwardsTest** checks everyone gets an award after a match, that it's short, and prints what real matches give.
 - **ProtocolTest** sends a lobby and a match across the protocol and checks a rider who joined sees
   what the host sees.
