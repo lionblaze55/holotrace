@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.12.0
+
+- **Much smoother online matches on mobile data.** A message lost on the way used to hold up every one
+  behind it, which showed as stutter and cycles in the wrong place. Now the next one makes up for it.
+- **Wi-Fi stays awake while you're in a room.** Phones nap between messages to save power, which added
+  lag, mostly on hotspots.
+- **Rooms stay open if the host loses the room server.** It's only needed for people to join, and the host
+  reconnects to it by itself.
+- If the host goes quiet, your cycle stops and the screen says "Waiting for the host", instead of riding on
+  by itself.
+- Everyone in a room needs the same version, so update together.
+
 ## 2.11.1
 
 - **No more bits of old trails.** After a new round started, pieces of the last round's trails could show

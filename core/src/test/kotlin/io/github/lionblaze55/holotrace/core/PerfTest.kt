@@ -4,7 +4,7 @@ import io.github.lionblaze55.holotrace.core.audio.Synth
 import io.github.lionblaze55.holotrace.core.data.Design
 import io.github.lionblaze55.holotrace.core.net.ClientWorld
 import io.github.lionblaze55.holotrace.core.net.Codec
-import io.github.lionblaze55.holotrace.core.net.Snapshots
+import io.github.lionblaze55.holotrace.core.net.SnapshotFeed
 import io.github.lionblaze55.holotrace.core.sim.Game
 import io.github.lionblaze55.holotrace.core.sim.GameEvent
 import io.github.lionblaze55.holotrace.core.sim.Input
@@ -44,16 +44,15 @@ class PerfTest {
             while (g.phase != Phase.PLAY && n < 2000) { g.step(Physics.TICK); g.drainEvents(); n++ }
             repeat(60 * 25) { g.step(Physics.TICK); g.drainEvents() }
             time("$map: one sim tick (8 bots)", 2000) { g.step(Physics.TICK); g.drainEvents() }
-            val sent = HashMap<String, Int>()
-            val events = ArrayList<GameEvent>()
-            time("$map: encode a snapshot to text", 500) { Snapshots.encode(g, sent, events).toString() }
+            val feed = SnapshotFeed(g)
+            time("$map: encode a snapshot to text", 500) { feed.next("b0").toString(); feed.got("b0", g.tick) }
             // with every wake whole, as a rider gets it once at the start; the 20 a second after that are about 1.5 KB
-            val text = Snapshots.encode(g, HashMap(), events).toString()
+            val text = SnapshotFeed(g).next("b0").toString()
             println("%-44s %9d bytes".format("$map: full snapshot size", text.length))
             val json = Json { ignoreUnknownKeys = true }
             val w = ClientWorld(g.cfg, "b0")
             var tt = 0.0
-            time("$map: parse + apply the full snapshot", 500) { tt += 0.05; w.applySnapshot(json.parseToJsonElement(text).jsonObject, tt) }
+            time("$map: parse + apply the full snapshot", 500) { tt += 0.05; ClientWorld(g.cfg, "b0").applySnapshot(json.parseToJsonElement(text).jsonObject, tt) }
             val inp = Input()
             time("$map: client predict + prepareRender", 2000) { w.predict(Physics.TICK, inp); w.prepareRender(tt) }
             Codec.input(inp, 1.0)

@@ -32,7 +32,6 @@ import io.github.lionblaze55.holotrace.core.net.J.i
 import io.github.lionblaze55.holotrace.core.net.J.s
 import io.github.lionblaze55.holotrace.core.net.MsgType
 import io.github.lionblaze55.holotrace.core.sim.Game
-import io.github.lionblaze55.holotrace.core.sim.Input
 import io.github.lionblaze55.holotrace.core.sim.MatchConfig
 import io.github.lionblaze55.holotrace.core.sim.PlayerSlot
 import io.github.lionblaze55.holotrace.game.ClientLink
@@ -99,6 +98,8 @@ class Session(val kind: Kind, private val platform: Platform, private val store:
     private var host: HostTransport? = null
     private var client: ClientTransport? = null
     private var lastCfg: MatchConfig? = null
+    /** Held while in a room, so Wi-Fi stays quick. */
+    private val wifi = if (kind == Kind.OFFLINE) null else platform.quickWifi()
 
     private fun me(): LobbyPlayer { val s = store.data; return LobbyPlayer(myId, s.name, s.design, host = kind != Kind.CLIENT) }
     private fun note(s: String) { news += s; while (news.size > 4) news.removeAt(0) }
@@ -258,8 +259,8 @@ class Session(val kind: Kind, private val platform: Platform, private val store:
     }
 
     /**
-     * Starts [cfg] here. [start] tells the room (if there is one). It's sent from the game thread, which also sends
-     * the snapshots, so a snapshot of the match before can't reach riders after it and set their new match's clock wrong.
+     * Starts [cfg] here. [start] tells the room (if there is one). Snapshots name their match, so it doesn't matter
+     * if one from the match before arrives after it, or one of this match before it.
      */
     private fun launch(cfg: MatchConfig, start: JsonObject? = null) {
         lastCfg = cfg
@@ -267,9 +268,10 @@ class Session(val kind: Kind, private val platform: Platform, private val store:
         reward = null
         playing = true
         val g = Game(cfg)
-        val link = host?.let { h -> HostLink { h.broadcast(it) } }
+        val link = host?.let { h -> HostLink(h::sendFast) }
+        if (start != null) host?.broadcast(start)
         val ch = champ
-        engine.post { if (start != null) link?.broadcast(start); startLocal(g, myId, link, ch) }
+        engine.post { startLocal(g, myId, link, ch) }
     }
 
     /** The match is over (from the engine, on the UI thread): show results, pay out, tell the room. */
@@ -326,6 +328,7 @@ class Session(val kind: Kind, private val platform: Platform, private val store:
         engine.post { stopMatch() }
         runCatching { host?.close() }; runCatching { client?.close() }
         host = null; client = null
+        wifi?.close()
     }
 
     // ------------------------------------------------------------------ hosting
@@ -347,13 +350,14 @@ class Session(val kind: Kind, private val platform: Platform, private val store:
                 val p = lobby.players.firstOrNull { it.id == id } ?: return@ui
                 lobby = lobby.copy(players = lobby.players.filter { it.id != id })
                 note("${p.name} left")
+                engine.post { riderLeft(id) }
                 broadcastLobby()
                 voterLeft(id)
             }
             override fun onMessage(id: String, o: JsonObject) {
                 when (o.s("t")) {
                     // controls are hot: straight to the engine, no UI hop
-                    MsgType.IN -> { val inp = Input(); Codec.input(o, inp); engine.remoteInput(id, inp, Codec.inputSince(o)) }
+                    MsgType.IN -> engine.remoteInput(id, o)
                     MsgType.PING -> host?.send(id, Codec.msg(MsgType.PONG) { it["c"] = o["c"] ?: JsonPrimitive(0) })
                     MsgType.HELLO -> ui { if (sameVersion(id, o)) join(id, o) }
                     MsgType.CUST -> ui { if (lobby.players.any { it.id == id }) join(id, o) }
@@ -476,7 +480,7 @@ class Session(val kind: Kind, private val platform: Platform, private val store:
                 lastCfg = cfg
                 val w = ClientWorld(cfg, myId)
                 val c = client
-                engine.post { startRemote(w, ClientLink { c?.send(it) }) }
+                engine.post { startRemote(w, ClientLink { c?.sendFast(it) }) }
                 pingT = clockMs(); client?.send(Codec.msg(MsgType.PING) { it["c"] = JsonPrimitive(pingT) })
             }
             MsgType.RESULTS -> (o["r"] as? JsonObject)?.let { val r = Results.fromJson(it); r.champ?.let { c -> champ = c }; showResults(r) }

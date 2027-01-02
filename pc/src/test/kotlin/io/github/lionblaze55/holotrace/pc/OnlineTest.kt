@@ -76,8 +76,29 @@ class OnlineTest {
         host.broadcast(msg("all")); assertEquals("""{"t":"all"}""", a.next()); assertEquals("""{"t":"all"}""", b.next())
         host.send("p2", msg("just you")); assertEquals("""{"t":"just you"}""", b.next())
 
+        // the fast channel opens a moment after the first; until then these go the slow way, so they arrive either way
+        first.sendFast(msg("quick")); assertEquals("""p1 said {"t":"quick"}""", h.next())
+        Thread.sleep(500)
+        first.sendFast(msg("quicker")); assertEquals("""p1 said {"t":"quicker"}""", h.next())
+        host.sendFast("p2", msg("quicker still")); assertEquals("""{"t":"quicker still"}""", b.next())
+
         first.close(); assertEquals("p1 left", h.next())
         host.close(); assertEquals("The host closed the room", b.next())
+    }
+
+    @Test fun theRoomOutlivesTheRoomServer() {
+        val h = Log(); val host = host(h); assertEquals("ready ABCDE", h.next())
+        val a = Log(); val first = client("ABCDE", a)
+        assertEquals("open", a.next()); assertEquals("p1 joined", h.next())
+        ids.remove("holotrace-v1-ABCDE")!!.close(1001, null)
+        Thread.sleep(300)
+        first.send(msg("still here")); assertEquals("""p1 said {"t":"still here"}""", h.next())
+        // a few seconds later the host is back on the server, and somebody else can join
+        val end = System.currentTimeMillis() + 10000
+        while (!ids.containsKey("holotrace-v1-ABCDE") && System.currentTimeMillis() < end) Thread.sleep(50)
+        val b = Log(); client("ABCDE", b)
+        assertEquals("open", b.next()); assertEquals("p2 joined", h.next())
+        host.close()
     }
 
     @Test fun aKickSaysWhy() {

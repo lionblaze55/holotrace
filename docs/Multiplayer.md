@@ -92,5 +92,12 @@ and ease it into line over a few frames, rather than snapping it back.
 Other riders are shown slightly in the past (about a tenth of a second, more on a jittery
 connection) so they move smoothly; when one respawns they simply appear at their spawn point.
 
+Mobile data loses a message now and then. Online, the game doesn't wait for a lost one to be sent again:
+the next message makes up for it. If nothing comes from the host for a second, your cycle stops and the
+screen says **Waiting for the host** until it does.
+
+For the smoothest match, have whoever's on the best connection host. If you're all in the same place, one
+phone can share a hotspot and everyone can use LAN.
+
 Only the host decides crashes, kills, pickups and laps. If the connection drops, the game tells you
 and returns to the menu.

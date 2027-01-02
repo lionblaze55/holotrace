@@ -15,6 +15,11 @@ interface HostTransport {
     val kind: String
     /** Sends [o] to the rider with room id [id] ("p1", "p2", ...). Does nothing if they've left. */
     fun send(id: String, o: JsonObject)
+    /**
+     * Sends [o] to rider [id] the quickest way there is. It may never arrive, or arrive after later ones, so it's
+     * only for snapshots, which make up for the ones before.
+     */
+    fun sendFast(id: String, o: JsonObject) = send(id, o)
     /** Sends [o] to every rider in the room. */
     fun broadcast(o: JsonObject)
     /** Disconnects rider [id]. Send them a "kick" message first so they know why. */
@@ -43,6 +48,8 @@ interface HostEvents {
 interface ClientTransport {
     /** Sends [o] to the host. Does nothing before the connection opens or after it closes. */
     fun send(o: JsonObject)
+    /** Sends [o] the quickest way there is, for controls: like [HostTransport.sendFast], it may not arrive. */
+    fun sendFast(o: JsonObject) = send(o)
     /** Leaves the room. */
     fun close()
 }

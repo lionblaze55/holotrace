@@ -137,7 +137,7 @@ because a cycle that turns wide doesn't box itself in; people don't have that tr
 
 `NetSimTest` plays whole matches as they'd go online: a host, two riders on other phones each
 running their own copy of the match from the snapshots they receive, and bots. Every message goes
-through a simulated connection (LAN, Wi-Fi, mobile with lag spikes, or bad). For each match it
+through a simulated connection (LAN, Wi-Fi, mobile with lag spikes and lost messages, a hotspot, or bad). For each match it
 prints how far riders' own cycles and other riders were drawn from the truth, how often anything
 jumped, how far behind other riders were shown, crashes per minute for riders against the host,
 deaths from a wake not yet on the rider's screen, bandwidth, and whether every event and the

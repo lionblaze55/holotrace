@@ -7,7 +7,7 @@
  *                   cust    {name, design}               only when the rider changes their design
  *                   ready   {v}                           ready or not
  *                   team    {v}                           which side to ride for (1 Red, 2 Blue) in a team lobby
- *                   in      {s,b,k,h,j,i,l,r}            controls, about 30 times a second while they change
+ *                   in      {s,b,k,h,j,i,l,r,c,m,got}    controls, 30 times a second
  *                   ping    {c}                           round-trip timing
  *                   vote    {v}                           the map this rider votes for
  *   host -> rider   welcome {id, v}                       the rider's id in the lobby, and the host's version
@@ -15,11 +15,15 @@
  *                   vote    {vote, left}                  the map vote: maps, voters, votes, time left, and
  *                                                         once it's over the winner (see MapVote)
  *                   start   {init, champ}                 a match starts: everything needed to set it up
- *                   s       snapshot (see [Snapshots])    20 times a second
+ *                   s       snapshot (see [SnapshotFeed]) 20 times a second
  *                   results {r}                           the match is over
  *                   toLobby {lobby}                       back to the lobby
  *                   kick    {why}                         turned away or removed: the reason to show
  *                   pong    {c}
+ *
+ * Controls and snapshots may be lost on the way or arrive out of order: waiting for a lost one to be sent again
+ * would hold up the fresher ones behind it. Each message of controls is complete by itself, and says which snapshot
+ * the rider last got; each snapshot carries everything since that one. Everything else always arrives, in order.
  *
  * The old web version re-sent a rider's design whenever the lobby echoed it back slightly
  * differently, which made the host and riders rebuild the lobby screen in a loop. Here a design is
@@ -196,9 +200,10 @@ object Codec {
     /**
      * Your controls, and [since]: the time on your own clock (ClientWorld.inputT) when you started
      * holding them. The host echoes it back so your cycle can be checked against the right moment.
+     * [match] is the match they're for (its seed) and [got] the tick of the latest snapshot you have.
      */
-    fun input(i: Input, since: Double = -1.0): JsonObject = buildJsonObject {
-        put("t", MsgType.IN)
+    fun input(i: Input, since: Double = -1.0, match: Long = 0, got: Int = -1): JsonObject = buildJsonObject {
+        put("t", MsgType.IN); put("m", match); put("got", got)
         put("s", J.r(i.steer, 3)); put("h", J.r(i.thr, 2))
         put("b", i.boost); put("k", i.brake)
         put("j", i.jump); put("i", i.item)
@@ -207,6 +212,9 @@ object Codec {
     }
     /** The rider's clock time sent with controls (see [input]), or -1 if none. */
     fun inputSince(o: JsonObject) = with(J) { o.d("c", -1.0) }
+    /** The match they're for and the latest snapshot the rider has (see [input]). */
+    fun inputMatch(o: JsonObject) = with(J) { o.d("m").toLong() }
+    fun inputGot(o: JsonObject) = with(J) { o.i("got", -1) }
     /** A rider's controls back from JSON, written over [into] so nothing new is allocated. */
     fun input(o: JsonObject, into: Input) = with(J) {
         into.steer = o.d("s").coerceIn(-1.0, 1.0)
@@ -336,6 +344,39 @@ enum class CycleFlag { ALIVE, EMITTING, BOOSTING, SHIELD, FINISHED, DISSOLVING, 
     fun inside(flags: Int) = flags and bit != 0
 }
 
+/**
+ * The host's snapshots of match [g] for each rider. Any of them may get lost, so each one carries the wakes and
+ * events since the last snapshot that rider said they [got].
+ */
+class SnapshotFeed(private val g: Game) {
+    /** What a rider has once they've got the snapshot of [tick]: each wake up to which segment, and how many events. */
+    private class Mark(val tick: Int, val wakes: Map<String, Int>, val events: Int)
+    private class Rider { var has = Mark(-1, emptyMap(), 0); val sent = ArrayDeque<Mark>() }
+    private val riders = HashMap<String, Rider>()
+    private val events = ArrayList<JsonElement>()
+
+    fun add(all: List<GameEvent>) { for (e in all) events += Events.encode(e) }
+
+    /** The snapshot to send rider [id] now. */
+    fun next(id: String): JsonObject {
+        val r = riders.getOrPut(id) { Rider() }
+        r.sent.addLast(Mark(g.tick, g.cycles.filter { it.segs.isNotEmpty() }.associate { it.id to it.segs.last().n }, events.size))
+        if (r.sent.size > KEEP) r.sent.removeFirst()
+        return Snapshots.encode(g, r.has.wakes, events.subList(r.has.events, events.size), r.has.events)
+    }
+
+    /** Rider [id] says the snapshot of [tick] reached them. */
+    fun got(id: String, tick: Int) {
+        val r = riders[id] ?: return
+        while (r.sent.isNotEmpty() && r.sent.first().tick <= tick) { val m = r.sent.removeFirst(); if (m.tick == tick) r.has = m }
+    }
+
+    private companion object {
+        /** Ten seconds of snapshots. */
+        const val KEEP = 200
+    }
+}
+
 /** Snapshots of the host's match. */
 object Snapshots {
     private val ITEMS = listOf(null, "surge", "phase", "aegis", "collapse", "longwake")
@@ -344,22 +385,20 @@ object Snapshots {
     fun item(i: Int): String? = ITEMS.getOrNull(i)
 
     /**
-     * The match now. [sent] remembers, per cycle, the last wake segment each rider already has, so
-     * only new segments are sent. [events] are the events since the last snapshot.
+     * The match now, for a rider who has each cycle's wake up to the segment in [wakes]. [events] are the ones they
+     * haven't had, the first of them number [first].
      *
-     * Its parts: tk tick, ph phase, pt phase time, sh how far the arena has closed in, rd round, rt round
-     * time, c the cycles, g their wakes, p the pickups, a the controls each rider's cycle is on, e events.
+     * Its parts: m the match's seed, tk tick, ph phase, pt phase time, sh how far the arena has closed in, rd round, rt round
+     * time, c the cycles, g their wakes, p the pickups, a the controls each rider's cycle is on, e events, en the first one's
+     * number.
      */
-    fun encode(g: Game, sent: MutableMap<String, Int>, events: List<GameEvent>): JsonObject = buildJsonObject {
-        put("t", MsgType.SNAP); put("tk", g.tick)
+    fun encode(g: Game, wakes: Map<String, Int>, events: List<JsonElement>, first: Int): JsonObject = buildJsonObject {
+        put("t", MsgType.SNAP); put("m", g.cfg.seed); put("tk", g.tick)
         put("ph", g.phase.name); put("pt", J.r(g.phaseT, 2)); put("sh", J.r(g.shrink, 3))
         put("rd", g.round); put("rt", J.r(g.roundT, 1))
         put("c", JsonArray(g.cycles.map { cycle(it) }))
         put("g", buildJsonObject {
-            for (q in g.cycles) {
-                put(q.id, newWake(q, sent[q.id] ?: -1))
-                if (q.segs.isNotEmpty()) sent[q.id] = q.segs.last().n
-            }
+            for (q in g.cycles) put(q.id, newWake(q, wakes[q.id] ?: -1))
         })
         put("p", JsonArray(g.pickups.map { p -> buildJsonArray {
             add(JsonPrimitive(p.id)); add(JsonPrimitive(p.type))
@@ -371,7 +410,7 @@ object Snapshots {
         if (acks.isNotEmpty()) put("a", buildJsonObject {
             for (q in acks) put(q.id, buildJsonArray { add(JsonPrimitive(J.r(q.inSince, 3))); add(JsonPrimitive(J.r(g.t - q.inAt, 3))) })
         })
-        if (events.isNotEmpty()) put("e", JsonArray(events.mapNotNull { Events.encode(it) }))
+        if (events.isNotEmpty()) { put("e", JsonArray(events.toList())); put("en", first) }
     }
 
     /** Cycle [q] as the list [CycleField] describes. */

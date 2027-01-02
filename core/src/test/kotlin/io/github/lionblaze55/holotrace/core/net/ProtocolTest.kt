@@ -41,13 +41,14 @@ class ProtocolTest {
         val cfg = Setup.fromLobby(l, null, online = true, avoidTrail = null, rnd = Random(3))
         val g = Game(cfg)
         val cw = ClientWorld(Codec.config(roundTrip(Codec.config(cfg))), "p1")
-        val sent = HashMap<String, Int>()
+        val feed = SnapshotFeed(g)
         var t = 0.0
         val events = ArrayList<Any>()
         repeat(60 * 15) { k ->
             g.step()
             val ev = g.drainEvents()
-            if (k % 3 == 0) { events.addAll(cw.applySnapshot(roundTrip(Snapshots.encode(g, sent, ev)), t)) }
+            feed.add(ev)
+            if (k % 3 == 0) { events.addAll(cw.applySnapshot(roundTrip(feed.next("p")), t)); feed.got("p", g.tick) }
             t += 1 / 60.0
         }
         assertEquals(g.phase, cw.phase)
@@ -60,5 +61,28 @@ class ProtocolTest {
             if (c.segs.isNotEmpty()) assertTrue(m.segs.size >= c.segs.size - 2)
         }
         assertTrue("events arrive", events.isNotEmpty())
+    }
+
+    /** Half the snapshots get lost and some are overtaken, and the rider still ends up with everything, once. */
+    @Test fun lostSnapshotsAreMadeUpFor() {
+        val cfg = Setup.fromLobby(Setup.withBots(Lobby(players = listOf(LobbyPlayer("p1", "Guest", Design.DEFAULT))), 5, Random(2)), null, online = true, avoidTrail = null, rnd = Random(4))
+        val g = Game(cfg); val w = ClientWorld(cfg, "p1"); val feed = SnapshotFeed(g); val rnd = Random(9)
+        val sent = ArrayList<String>(); val got = ArrayList<String>(); var held: JsonObject? = null
+        fun arrive(o: JsonObject) { w.applySnapshot(o, g.t).forEach { got += Events.encode(it).toString() }; feed.got("p1", w.tick) }
+        repeat(60 * 40) {
+            g.step(); g.drainEvents().let { all -> feed.add(all); all.mapTo(sent) { Events.encode(it).toString() } }
+            if (g.tick % 3 == 0) {
+                val o = roundTrip(feed.next("p1"))
+                when (rnd.nextInt(6)) { 0, 1, 2 -> {}; 3 -> held = o; else -> { arrive(o); held?.let(::arrive); held = null } }
+            }
+        }
+        arrive(roundTrip(feed.next("p1")))
+        assertTrue("there was something to lose (${sent.size})", sent.size > 15)
+        assertEquals(sent, got)
+        for (c in g.cycles) assertEquals(c.segs.filter { !it.dead }.map { it.n }, w.get(c.id)!!.segs.map { it.n })
+        // one from another match is ignored
+        val before = w.tick
+        w.applySnapshot(SnapshotFeed(Game(cfg.copy(seed = cfg.seed + 1)).also { o -> repeat(60 * 50) { o.step() } }).next("p1"), g.t)
+        assertEquals(before, w.tick)
     }
 }

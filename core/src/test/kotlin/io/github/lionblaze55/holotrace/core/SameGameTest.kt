@@ -24,7 +24,7 @@ import io.github.lionblaze55.holotrace.core.gfx.model.riderModel
 import io.github.lionblaze55.holotrace.core.gfx.world.Part
 import io.github.lionblaze55.holotrace.core.gfx.world.VenueBuilder
 import io.github.lionblaze55.holotrace.core.net.ClientWorld
-import io.github.lionblaze55.holotrace.core.net.Snapshots
+import io.github.lionblaze55.holotrace.core.net.SnapshotFeed
 import io.github.lionblaze55.holotrace.core.sim.Cycle
 import io.github.lionblaze55.holotrace.core.sim.Game
 import io.github.lionblaze55.holotrace.core.sim.GameEvent
@@ -113,7 +113,7 @@ class SameGameTest {
             val game = Game(MatchConfig(mode, map, riders, seed = 11, laps = 2, target = 3, introSeconds = 0.0, dm = deathmatch))
             val joined = ClientWorld(game.cfg, "nobody")
             val host = Fingerprint(); val sent = Fingerprint(); val seen = Fingerprint()
-            val wakesSent = HashMap<String, Int>()
+            val feed = SnapshotFeed(game)
             val events = ArrayList<GameEvent>()
             for (tick in 1..seconds * 60) {
                 game.step(Physics.TICK)
@@ -121,7 +121,7 @@ class SameGameTest {
                 for (c in game.cycles) host.add(c)
                 val time = tick * Physics.TICK
                 if (tick % 3 == 0) {
-                    val snapshot = Snapshots.encode(game, wakesSent, events).toString()
+                    feed.add(events); val snapshot = feed.next("p").toString(); feed.got("p", game.tick)
                     events.clear()
                     sent.add(snapshot)
                     seen.add(joined.applySnapshot(Json.parseToJsonElement(snapshot).jsonObject, time).size)

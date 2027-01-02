@@ -79,6 +79,9 @@ class ClientWorld(override val cfg: MatchConfig, val localId: String) : SceneSta
     var rtt = 0.1
     /** This rider's own clock: seconds of prediction run so far. */
     var clock = 0.0; private set
+    /** The [clock] time of the last snapshot, and whether the host has gone quiet since. */
+    private var heardAt = 0.0
+    val stalled get() = clock - heardAt > 1
     /** The [clock] time the current controls were first used; send it with them (Codec.input). */
     var inputT = 0.0; private set
     private var lastKey = ""
@@ -107,17 +110,29 @@ class ClientWorld(override val cfg: MatchConfig, val localId: String) : SceneSta
     /** The host's clock time that other riders are drawn at, at local time [now] (for tests and debugging). */
     fun shownHostTime(now: Double): Double = now - interpDelay - (if (clockOffset.isNaN()) 0.0 else clockOffset)
 
+    /** The tick of the latest snapshot applied; send it with your controls, so the host knows what you have. */
+    var tick = -1; private set
+    /** How many of the match's events have been seen here. */
+    private var eventsSeen = 0
+
     /**
-     * Applies a snapshot received at [now] seconds. Returns the events it carried, for sounds and
-     * effects; segment removals from them are already applied.
+     * Applies a snapshot received at [now] seconds. Returns the events it carried that are new, for sounds
+     * and effects; segment removals from them are already applied. One that's been overtaken by a later
+     * one, or is from another match, does nothing.
      */
     fun applySnapshot(o: JsonObject, now: Double): List<GameEvent> {
+        if (o.i("tk") <= tick || o.d("m").toLong() != cfg.seed) return emptyList()
+        tick = o.i("tk")
+        heardAt = clock
         val at = placeOnClock(o.i("tk") * Physics.TICK, now)
         phase = Phase.entries.firstOrNull { it.name == o.s("ph") } ?: phase
         phaseT = o.d("pt")
         round = o.i("rd", 1); roundT = o.d("rt")
         shrink = o.d("sh", 1.0)
-        val events = (o["e"] as? JsonArray)?.mapNotNull { (it as? JsonObject)?.let { e -> Events.decode(e) } } ?: emptyList()
+        val all = o["e"] as? JsonArray ?: emptyList()
+        val first = o.i("en")
+        val events = all.drop(eventsSeen - first).mapNotNull { (it as? JsonObject)?.let { e -> Events.decode(e) } }
+        eventsSeen = max(eventsSeen, first + all.size)
         for (e in events) before(e)
         ((o["a"] as? JsonObject)?.get(localId) as? JsonArray)?.let { a -> with(J) { ackSince = a.d(0); ackFor = a.d(1) } }
         (o["c"] as? JsonArray)?.forEach { readCycle(it as? JsonArray ?: return@forEach, at) }
@@ -342,7 +357,7 @@ class ClientWorld(override val cfg: MatchConfig, val localId: String) : SceneSta
         if (key != lastKey) { lastKey = key; inputT = clock }
         clock += dt
         val p = pred ?: run { predHist.clear(); return }
-        if (phase != Phase.PLAY) { predHist.clear(); return }
+        if (phase != Phase.PLAY || stalled) { predHist.clear(); return }
         easeFix(p)
         p.input.set(inp)
         if (fresh) { fresh = false; p.ignorePresses() }

@@ -1,7 +1,7 @@
 /*
  * Network play, simulated. A host runs a real match (the same loop as the app's Engine: 60 ticks a
  * second, a snapshot every third tick) and remote riders join it through simulated connections
- * with latency, jitter and lag spikes. Each remote rider runs the real ClientWorld (prediction,
+ * with latency, jitter, lag spikes and lost messages. Each remote rider runs the real ClientWorld (prediction,
  * smoothing, corrections) and is driven by a simple player that only sees what its screen shows.
  * The host rides too, with the same player, as the no-latency baseline.
  *
@@ -39,30 +39,40 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.ByteArrayOutputStream
+import java.util.zip.Deflater
+import java.util.zip.DeflaterOutputStream
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
+import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
 import kotlin.random.Random
 
 class NetSimTest {
-    /** A connection: one-way delay [ms] ± [jitter] ms, and now and then a lag spike of [spikeMs]. */
-    data class Profile(val name: String, val ms: Double, val jitter: Double, val spikeChance: Double = 0.0, val spikeMs: Double = 0.0)
+    /**
+     * A connection: one-way delay [ms] ± [jitter] ms, now and then a lag spike of [spikeMs], and a share [loss] of
+     * packets that never arrive. With [nap], messages wait for the next multiple of that many ms, like Wi-Fi saving power.
+     */
+    data class Profile(val name: String, val ms: Double, val jitter: Double, val spikeChance: Double = 0.0, val spikeMs: Double = 0.0, val loss: Double = 0.0, val nap: Double = 0.0)
 
-    /** One direction of an ordered, reliable connection (like the app's sockets and data channels): late, never reordered or lost. */
+    /** One direction of a connection's fast channel: messages can be late, out of order or lost. */
     class Link(val p: Profile, val rnd: Random) {
-        private val q = ArrayDeque<Pair<Double, String>>()
-        private var last = 0.0
+        private val q = ArrayList<Pair<Double, String>>()
         var bytes = 0L
         fun send(now: Double, msg: String) {
-            var d = p.ms + (rnd.nextDouble() * 2 - 1) * p.jitter
-            if (rnd.nextDouble() < p.spikeChance) d += p.spikeMs
-            last = maxOf(last, now + maxOf(0.0, d) / 1000)
-            q.addLast(last to msg); bytes += msg.length
+            val size = packed(msg); bytes += size
+            for (packet in 0..size / 1150) if (rnd.nextDouble() < p.loss) return   // losing any of its packets loses the message
+            var at = now * 1000 + maxOf(0.0, p.ms + (rnd.nextDouble() * 2 - 1) * p.jitter)
+            if (rnd.nextDouble() < p.spikeChance) at += p.spikeMs
+            if (p.nap > 0) at = ceil(at / p.nap) * p.nap
+            q += at / 1000 to msg
         }
-        fun receive(now: Double): List<String> { val out = ArrayList<String>(); while (q.isNotEmpty() && q.first().first <= now) out += q.removeFirst().second; return out }
+        fun receive(now: Double): List<String> { val due = q.filter { it.first <= now }.sortedBy { it.first }; q.removeAll(due); return due.map { it.second } }
+        /** How big [s] is once it's squeezed for sending (see Online.pack). */
+        private fun packed(s: String) = ByteArrayOutputStream().also { o -> DeflaterOutputStream(o, Deflater(1)).use { it.write(s.toByteArray()) } }.size()
     }
 
     /** What a player sees of their own cycle, and what's around them. */
@@ -156,12 +166,13 @@ class NetSimTest {
     /** A remote rider: their connection both ways, their copy of the match and their player. */
     class Remote(val id: String, val up: Link, val down: Link, val driver: Driver) {
         lateinit var world: ClientWorld
-        var sendT = 0.0; var lastKey = ""
+        var sendT = 0.0
         val events = ArrayList<GameEvent>()
         val ownErr = ArrayList<Double>(); var ownJumps = 0
         /** (time, x, z) where this rider saw their own cycle, judged after the match. */
         val ownSeen = ArrayList<DoubleArray>()
         val otherErr = ArrayList<Double>(); var otherJumps = 0
+        var frames = 0; var uneven = 0
         /** How far behind the host others were shown, seconds. */
         val delays = ArrayList<Double>()
         var prevOwn: DoubleArray? = null
@@ -206,8 +217,7 @@ class NetSimTest {
             }
         val cfg = MatchConfig(mode, map, slots, seed = seed.toLong(), laps = 2, target = 2, dm = dm, teams = teams, introSeconds = 0.0)
         val g = Game(cfg)
-        val sent = HashMap<String, Int>()
-        val netEvents = ArrayList<GameEvent>()
+        val feed = SnapshotFeed(g)
         val hostDriver = Driver("h", seed * 7)
         val remotes = humans.drop(1).mapIndexed { i, id -> Remote(id, Link(p, Random(seed * 31 + i)), Link(p, Random(seed * 17 + i)), Driver(id, seed * 13 + i)) }
         // every rider builds their copy from the start message, as the app does
@@ -225,15 +235,15 @@ class NetSimTest {
             // host: controls in from the riders, then a tick
             for (r in remotes) for (m in r.up.receive(t)) {
                 val o = json.parseToJsonElement(m).jsonObject; val inp = Input(); Codec.input(o, inp)
-                val c = g.cycle(r.id)!!; c.input.set(inp)
-                val since = Codec.inputSince(o); if (since != c.inSince) { c.inSince = since; c.inAt = g.t }
+                val c = g.cycle(r.id)!!; if (Codec.inputSince(o) >= c.inSince) c.input.set(inp)
+                feed.got(r.id, o["got"].toString().toInt()); val since = Codec.inputSince(o); if (since > c.inSince) { c.inSince = since; c.inAt = g.t }
             }
             val hc = g.cycle("h")!!
             hostDriver.drive(g, View(hc.x, hc.z, hc.h, hc.v, hc.y, hc.air, hc.alive, hc.si), hc.stats)
             hc.input.set(hostDriver.inp)
             g.step(dt); tick++
             val evs = g.drainEvents()
-            hostEvents += evs; netEvents += evs
+            hostEvents += evs; feed.add(evs)
 
             for (e in evs) if (e is GameEvent.Shatter && g.phase == Phase.PLAY) {
                 if (e.id == "h") hostCrashes++ else if (e.id.startsWith("p")) remoteCrashes.merge(e.id, 1, Int::plus)
@@ -256,8 +266,7 @@ class NetSimTest {
                 }
             }
             if (g.tick % 3 == 0) {
-                val snap = Snapshots.encode(g, sent, netEvents).toString(); netEvents.clear()
-                for (r in remotes) r.down.send(t, snap)
+                for (r in remotes) r.down.send(t, feed.next(r.id).toString())
             }
             for (c in g.cycles) truth.getOrPut(c.id) { ArrayDeque() }.apply { addLast(doubleArrayOf(t, c.x, c.z)); while (size > 120) removeFirst() }
             for (r in remotes) g.cycle(r.id)!!.let { c -> ownTruth.getOrPut(r.id) { ArrayList() } += doubleArrayOf(t, c.x, c.z, if (c.alive) 1.0 else 0.0) }
@@ -277,8 +286,7 @@ class NetSimTest {
                 w.prepareRender(t)
                 r.sendT += dt
                 val inp = r.driver.inp
-                val key = "%.2f%b%b%d%d%d%d%.1f".format(inp.steer, inp.boost, inp.brake, inp.jump, inp.item, inp.snapL, inp.snapR, inp.thr)
-                if (r.sendT > 1 / 30.0 && (key != r.lastKey || r.sendT > 0.2)) { r.up.send(t, Codec.input(inp, w.inputT).toString()); r.lastKey = key; r.sendT = 0.0 }
+                if (r.sendT > 1 / 30.0) { r.up.send(t, Codec.input(inp, w.inputT, cfg.seed, w.tick).toString()); r.sendT = 0.0 }
                 // what this rider sees, against the truth
                 if (w.phase == Phase.PLAY && g.phase == Phase.PLAY) {
                     val host = g.cycle(r.id)!!
@@ -317,6 +325,8 @@ class NetSimTest {
                                 ))
                             }
                         }
+                        // stutter: a frame where it moves well under or over what its speed should give
+                        if (pv != null && !fresh && c.v > 8) { r.frames++; val step = hypot(c.rx - pv[0], c.rz - pv[1]) / (c.v * dt); if (step < 0.6 || step > 1.5) r.uneven++ }
                         r.prevOther[c.id] = doubleArrayOf(c.rx, c.rz)
                     }
                 }
@@ -363,15 +373,16 @@ class NetSimTest {
             if (hostEnd != null && end?.standings != hostEnd.standings) { rep.resultsOk = false; rep.lines += "  ${r.id}: results differ" }
         }
         val shownMs = remotes.flatMap { it.delays }.average() * 1000
-        rep.lines.add(0, "%-22s %-8s own p95 %5.2f m, snaps %4.1f/min | others p95 %5.2f m, jumps %4.1f/min, shown %3.0f ms behind | crashes/min remote %4.2f host %4.2f unseen %4.2f | snaps %d | down %4.0f kbit/s up %3.0f | events %s results %s".format(
-            rep.mode, p.name, rep.ownP95, rep.ownSnapsPerMin, rep.otherP95, rep.otherJumpsPerMin, shownMs, rep.remoteCrashesPerMin,
+        rep.lines.add(0, "%-22s %-8s own p95 %5.2f m, snaps %4.1f/min | others p95 %5.2f m, jumps %4.1f/min, uneven %4.1f%%, shown %3.0f ms behind | crashes/min remote %4.2f host %4.2f unseen %4.2f | snaps %d | down %4.0f kbit/s up %3.0f | events %s results %s".format(
+            rep.mode, p.name, rep.ownP95, rep.ownSnapsPerMin, rep.otherP95, rep.otherJumpsPerMin, 100.0 * remotes.sumOf { it.uneven } / remotes.sumOf { it.frames }.coerceAtLeast(1), shownMs, rep.remoteCrashesPerMin,
             rep.hostCrashesPerMin, rep.unseenPerMin, remotes.sumOf { it.driver.snaps }, rep.kbps, upKbps,
             if (rep.eventsOk) "ok" else "BAD", if (rep.resultsOk) "ok" else "BAD"))
         return rep
     }
 
     private val profiles = listOf(
-        Profile("LAN", 3.0, 2.0), Profile("Wi-Fi", 25.0, 8.0), Profile("Mobile", 60.0, 25.0, 0.01, 250.0), Profile("Bad", 150.0, 60.0, 0.03, 400.0),
+        Profile("LAN", 3.0, 2.0), Profile("Wi-Fi", 25.0, 8.0), Profile("Mobile", 60.0, 25.0, 0.04, 120.0, loss = 0.06),
+        Profile("Hotspot", 50.0, 20.0, 0.02, 100.0, loss = 0.03, nap = 100.0), Profile("Bad", 150.0, 60.0, 0.03, 400.0, loss = 0.1),
     )
     private val matches = listOf("sunfall", "meridian", "glasswater", "lattice", "updraft").map { Mode.RACE to it } +
         Arenas.ALL.map { Mode.ARENA to it.id }
@@ -380,7 +391,7 @@ class NetSimTest {
     @Test fun everyConnectionAndMode() {
         val only = System.getProperty("holotrace.net") ?: return
         if (only == "dm") {
-            for (p in profiles.drop(if (System.getProperty("holotrace.netbad") != null) 3 else 0)) play(Mode.ARENA, "basin", p, 300.0, dm = true).lines.forEach(::println)
+            for (p in profiles.drop(if (System.getProperty("holotrace.netbad") != null) 4 else 0)) play(Mode.ARENA, "basin", p, 300.0, dm = true).lines.forEach(::println)
             return
         }
         val list = when (only) {
@@ -402,14 +413,14 @@ class NetSimTest {
     }
 
     @Test fun mobileConnectionBasics() {
-        val mobile = profiles[2]
-        for ((m, map) in listOf(Mode.RACE to "sunfall", Mode.ARENA to "basin")) {
-            val r = play(m, map, mobile, 240.0)
+        for (conn in profiles.slice(2..3)) for ((m, map) in listOf(Mode.RACE to "sunfall", Mode.ARENA to "basin")) {
+            val r = play(m, map, conn, 240.0)
             r.lines.forEach(::println)
             assertTrue("$map: events went missing", r.eventsOk)
             assertTrue("$map: results differ", r.resultsOk)
             assertTrue("$map: own cycle too far from the host's (p95 ${r.ownP95})", r.ownP95 < 6.0)
             assertTrue("$map: other riders drawn too far off (p95 ${r.otherP95})", r.otherP95 < 4.0)
+            assertTrue("$map on ${conn.name}: other riders jump about (${r.otherJumpsPerMin} a minute)", r.otherJumpsPerMin < 2)
         }
     }
 }

@@ -25,7 +25,7 @@ import io.github.lionblaze55.holotrace.core.match.Settings
 import io.github.lionblaze55.holotrace.core.match.Training
 import io.github.lionblaze55.holotrace.core.net.ClientWorld
 import io.github.lionblaze55.holotrace.core.net.Codec
-import io.github.lionblaze55.holotrace.core.net.Snapshots
+import io.github.lionblaze55.holotrace.core.net.SnapshotFeed
 import io.github.lionblaze55.holotrace.core.sim.Cycle
 import io.github.lionblaze55.holotrace.core.sim.Game
 import io.github.lionblaze55.holotrace.core.sim.GameEvent
@@ -47,9 +47,9 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/** Sends messages to every rider in the room (the host's side). Must be safe to call from any thread. */
-fun interface HostLink { fun broadcast(o: JsonObject) }
-/** Sends a message to the host (a joined rider's side). Must be safe to call from any thread. */
+/** Sends a snapshot to a rider in the room (the host's side). Must be safe to call from any thread. */
+fun interface HostLink { fun send(id: String, o: JsonObject) }
+/** Sends your controls to the host (a joined rider's side). Must be safe to call from any thread. */
 fun interface ClientLink { fun send(o: JsonObject) }
 
 class Engine(private val platform: Platform, private val audio: Sound, private val haptics: Buzzer, private val controls: PlayerControls) {
@@ -73,8 +73,9 @@ class Engine(private val platform: Platform, private val audio: Sound, private v
 
     /** A match this phone runs: offline, or hosting a room ([host] set). [training] is set for a training ride. */
     private class Local(val game: Game, val localId: String, val host: HostLink?, val champ: Championship?, val training: Training?) {
-        val sent = HashMap<String, Int>()
-        val netEvents = ArrayList<GameEvent>()
+        val feed = SnapshotFeed(game)
+        /** The riders in this match on other devices. */
+        val riders = if (host == null) ArrayList() else game.cycles.map { it.id }.filterTo(ArrayList()) { id -> id != localId && game.cfg.players.none { it.id == id && it.isBot } }
         val awards = Awards(game.cycles.map { it.id })
         var overT = 0.0
         var reported = false
@@ -82,7 +83,7 @@ class Engine(private val platform: Platform, private val audio: Sound, private v
     /** A match on someone else's phone, mirrored here. */
     private class Remote(val world: ClientWorld, val link: ClientLink) {
         var sendT = 0.0
-        var lastKey = ""
+        var stalled = false
     }
 
     private var local: Local? = null
@@ -94,15 +95,20 @@ class Engine(private val platform: Platform, private val audio: Sound, private v
     var paused = false; private set
     private var acc = 0.0
 
-    /** A rider on another phone's latest controls, with the time on their clock when they began them (see Codec.input). */
-    private class RemoteIn(val inp: Input, val since: Double)
+    /** A rider on another phone's latest controls, with the rest of what came with them (see Codec.input). */
+    private class RemoteIn(val inp: Input, val since: Double, val match: Long, val got: Int)
     /** Controls received from riders in the room, by rider id (hosting). */
     private val remoteInputs = ConcurrentHashMap<String, RemoteIn>()
     /** Snapshots received from the host, with the time they arrived (joined). */
     private val snapshots = ConcurrentLinkedQueue<Pair<JsonObject, Double>>()
 
     /** Records a rider's controls (hosting). Any thread. */
-    fun remoteInput(id: String, i: Input, since: Double = -1.0) { remoteInputs[id] = RemoteIn(i, since) }
+    fun remoteInput(id: String, o: JsonObject) {
+        val i = Input(); Codec.input(o, i)
+        val new = RemoteIn(i, Codec.inputSince(o), Codec.inputMatch(o), Codec.inputGot(o))
+        // messages can arrive out of order: keep the ones that were sent last
+        remoteInputs.merge(id, new) { old, _ -> if (new.match == old.match && (new.since < old.since || new.got < old.got)) old else new }
+    }
     /** Queues a snapshot from the host (joined). Any thread. */
     fun snapshot(o: JsonObject) { snapshots += o to now() }
     private fun now() = System.nanoTime() / 1e9
@@ -136,6 +142,9 @@ class Engine(private val platform: Platform, private val audio: Sound, private v
         audio.synth.music((if (race) "race" else "arena") + if (Math.floorMod(map.hashCode(), 2) == 1) "2" else "")
         if (settings.control == "tilt") controls.calibrateTilt()
     }
+
+    /** Rider [id] has left the room (hosting): there's nobody to send snapshots to. */
+    fun riderLeft(id: String) { local?.riders?.remove(id) }
 
     /** Ends whatever match is running and goes back to the menu backdrop. */
     fun stopMatch() {
@@ -249,8 +258,9 @@ class Engine(private val platform: Platform, private val audio: Sound, private v
             if (!paused) {
                 acc += dt; var n = 0
                 while (acc >= Physics.TICK && n < 12) {
-                    for ((id, ri) in remoteInputs) g.cycles.firstOrNull { it.id == id }?.let { c ->
+                    for ((id, ri) in remoteInputs) if (ri.match == g.cfg.seed) g.cycles.firstOrNull { it.id == id }?.let { c ->
                         c.input.set(ri.inp)
+                        l.feed.got(id, ri.got)
                         // note when new controls arrived, so the snapshot can tell the rider how long they've applied
                         if (ri.since != c.inSince) { c.inSince = ri.since; c.inAt = g.t }
                     }
@@ -262,8 +272,9 @@ class Engine(private val platform: Platform, private val audio: Sound, private v
                         if (it.lesson == null) { trained(); acc = 0.0 }
                     }
                     if (l.host != null) {
-                        l.netEvents += evs
-                        if (g.tick % 3 == 0) { l.host.broadcast(Snapshots.encode(g, l.sent, l.netEvents)); l.netEvents.clear() }
+                        l.feed.add(evs)
+                        // a snapshot each every third tick, taking turns so they're never all in one frame
+                        for ((i, id) in l.riders.withIndex()) if ((g.tick + i) % 3 == 0) l.host.send(id, l.feed.next(id))
                     }
                 }
                 if (n >= 12) acc = 0.0
@@ -285,11 +296,11 @@ class Engine(private val platform: Platform, private val audio: Sound, private v
             acc += dt; var n = 0
             while (acc >= Physics.TICK && n < 12) { w.predict(Physics.TICK, inp); acc -= Physics.TICK; n++ }
             if (n >= 12) acc = 0.0
-            // controls go to the host up to 30 times a second, and only when they change (or every 0.2 s as a keep-alive)
+            // controls go to the host 30 times a second, changed or not, since any of them may get lost
             rm.sendT += dt
-            val key = "%.2f%b%b%d%d%d%d%.1f".format(inp.steer, inp.boost, inp.brake, inp.jump, inp.item, inp.snapL, inp.snapR, inp.thr)
-            if (rm.sendT > 1 / 30.0 && (key != rm.lastKey || rm.sendT > 0.2)) { rm.link.send(Codec.input(inp, w.inputT)); rm.lastKey = key; rm.sendT = 0.0 }
+            if (rm.sendT > 1 / 30.0) { rm.link.send(Codec.input(inp, w.inputT, w.cfg.seed, w.tick)); rm.sendT = 0.0 }
             w.alpha = min(1.0, acc / Physics.TICK)
+            if (w.stalled != rm.stalled) { rm.stalled = w.stalled; centreMsg("", if (w.stalled) "WAITING FOR THE HOST" else null, 60.0) }
             w.prepareRender(now())
             return w
         }

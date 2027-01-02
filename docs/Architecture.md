@@ -124,6 +124,12 @@ responds instantly. Messages are small JSON objects; every type is listed at the
 To send something new about a cycle, add a field there, fill it in `Snapshots.cycle` and read it in
 `ClientWorld.readCycle`.
 
+Snapshots and controls are sent in a way that lets them get lost. Waiting for a lost one to be sent again
+would hold up every fresher one behind it, which on mobile data shows as stutter and cycles in the wrong
+place. So nothing may depend on any single one arriving: a rider's controls say which snapshot they last
+got, and `SnapshotFeed` puts everything since that one in the next. Lobbies, votes and results always
+arrive, in order.
+
 Everyone in a room must have the same version of the game, since each side works out maps and physics
 from its own code. The rider sends its version in its hello and the host turns away any other
 (`versionMismatch` in `session/Session.kt`), so rules and messages can change freely between versions.
@@ -131,7 +137,8 @@ from its own code. The rider sends its version in its hello and the host turns a
 Two transports carry the messages, both behind the same interfaces (`net/Transport.kt`):
 
 - **Online** (`net/Online.kt`): PeerJS's public server introduces the players, then they talk over
-  a WebRTC data channel, through a TURN relay if needed. Android and Linux have different WebRTC
+  two WebRTC data channels (one for what must arrive, a fast one for snapshots and controls), through a
+  TURN relay if needed. Losing the public server later doesn't matter to those already in. Android and Linux have different WebRTC
   libraries, so `Online` goes through the small `Rtc` interface, which each side implements.
 - **LAN** (`net/Lan.kt`): TCP on port 47730, one JSON message per line, and UDP broadcast on port
   47731 so rooms can be found. Each connection writes on a thread of its own: Android refuses

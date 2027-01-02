@@ -43,10 +43,10 @@ class WakeJumpTest {
             g.grid.add(s)
         }
         wall.segN = 30
-        val w = ClientWorld(g.cfg, "p"); val sent = HashMap<String, Int>(); val inp = Input()
+        val w = ClientWorld(g.cfg, "p"); val feed = SnapshotFeed(g); val inp = Input()
         var worst = 0.0; var bounced = false
         fun snapshot(t: Double) = g.drainEvents().let { ev ->
-            bounced = bounced || ev.any { it is GameEvent.Glance && it.id == "p" }; w.applySnapshot(Snapshots.encode(g, sent, ev), t)
+            bounced = bounced || ev.any { it is GameEvent.Glance && it.id == "p" }; feed.add(ev); w.applySnapshot(feed.next("p"), t); feed.got("p", g.tick)
         }
         snapshot(0.0)
         inp.jump++

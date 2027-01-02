@@ -9,6 +9,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.wifi.WifiManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.ui.text.font.Font
@@ -40,8 +41,18 @@ class AndroidPlatform(private val ctx: Activity, private val onRefreshRate: (hig
         ctx.startActivity(Intent.createChooser(send, "Share design").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
+    private val wifi get() = ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+
     override fun hearBroadcasts(): AutoCloseable {
-        val lock = (ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager)?.createMulticastLock("holotrace")
+        val lock = wifi?.createMulticastLock("holotrace")
+        lock?.setReferenceCounted(false); lock?.acquire()
+        return AutoCloseable { lock?.release() }
+    }
+
+    @Suppress("DEPRECATION")   // the high performance mode is what phones before Android 10 have
+    override fun quickWifi(): AutoCloseable {
+        val mode = if (Build.VERSION.SDK_INT >= 29) WifiManager.WIFI_MODE_FULL_LOW_LATENCY else WifiManager.WIFI_MODE_FULL_HIGH_PERF
+        val lock = wifi?.createWifiLock(mode, "holotrace")
         lock?.setReferenceCounted(false); lock?.acquire()
         return AutoCloseable { lock?.release() }
     }

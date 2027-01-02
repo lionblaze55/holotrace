@@ -25,12 +25,14 @@ class AndroidRtc(private val ctx: Context) : Rtc {
 
     private inner class Peer(servers: List<IceServer>, private val ev: RtcEvents) : RtcPeer, PeerConnection.Observer {
         @Volatile private var channel: DataChannel? = null
+        @Volatile private var fast: DataChannel? = null
         private val pc = checkNotNull(factory.createPeerConnection(PeerConnection.RTCConfiguration(servers.map {
             PeerConnection.IceServer.builder(it.urls).setUsername(it.user).setPassword(it.pass).createIceServer()
         }), this)) { "WebRTC wouldn't start a connection" }
 
         override fun offer(label: String, done: (String) -> Unit) {
             open(pc.createDataChannel(label, DataChannel.Init().apply { ordered = true }))
+            open(pc.createDataChannel(RtcPeer.FAST, DataChannel.Init().apply { ordered = false; maxRetransmits = 0 }))
             pc.createOffer(Sdp { pc.setLocalDescription(Sdp(), it); done(it.description) }, MediaConstraints())
         }
         override fun answer(offer: String, done: (String) -> Unit) {
@@ -43,17 +45,23 @@ class AndroidRtc(private val ctx: Context) : Rtc {
             val d = channel ?: return
             if (d.state() == DataChannel.State.OPEN) d.send(DataChannel.Buffer(ByteBuffer.wrap(text.toByteArray()), false))
         }
-        override fun close() { runCatching { channel?.close(); pc.close() } }
+        override fun sendFast(data: ByteArray): Boolean {
+            val d = fast?.takeIf { it.state() == DataChannel.State.OPEN } ?: return false
+            if (d.bufferedAmount() < RtcPeer.BACKED_UP) d.send(DataChannel.Buffer(ByteBuffer.wrap(data), true))
+            return true
+        }
+        override fun close() { runCatching { channel?.close(); fast?.close(); pc.close() } }
 
-        /** Watches [d], the channel the two sides talk over. */
+        /** Watches [d], one of the two channels. The connection counts as open once the first one is. */
         private fun open(d: DataChannel) {
-            channel = d
+            val main = d.label() != RtcPeer.FAST
+            if (main) channel = d else fast = d
             d.registerObserver(object : DataChannel.Observer {
                 override fun onBufferedAmountChange(previous: Long) {}
-                override fun onStateChange() { when (d.state()) { DataChannel.State.OPEN -> ev.onOpen(); DataChannel.State.CLOSED -> ev.onClosed(); else -> {} } }
-                override fun onMessage(b: DataChannel.Buffer) { val bytes = ByteArray(b.data.remaining()); b.data.get(bytes); ev.onText(String(bytes)) }
+                override fun onStateChange() { if (main) when (d.state()) { DataChannel.State.OPEN -> ev.onOpen(); DataChannel.State.CLOSED -> ev.onClosed(); else -> {} } }
+                override fun onMessage(b: DataChannel.Buffer) { val bytes = ByteArray(b.data.remaining()); b.data.get(bytes); if (b.binary) ev.onData(bytes) else ev.onText(String(bytes)) }
             })
-            if (d.state() == DataChannel.State.OPEN) ev.onOpen()   // it can open before it's handed over
+            if (main && d.state() == DataChannel.State.OPEN) ev.onOpen()   // it can open before it's handed over
         }
 
         override fun onIceCandidate(c: IceCandidate) = ev.onCandidate(Candidate(c.sdp, c.sdpMid ?: "0", c.sdpMLineIndex))

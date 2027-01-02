@@ -1,7 +1,7 @@
 /*
  * Room codes over the internet. Players find each other through PeerJS's free public server
  * (0.peerjs.com), which only passes along the WebRTC connection offer and answer; after that they
- * talk directly over a WebRTC data channel. When a direct connection isn't possible (some mobile
+ * talk directly over WebRTC data channels. When a direct connection isn't possible (some mobile
  * networks), the TURN relays below carry the traffic.
  *
  * The host registers as "holotrace-v1-<CODE>"; a rider registers under a random id and sends an
@@ -21,10 +21,14 @@ import okhttp3.Request
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
+import java.io.ByteArrayOutputStream
 import java.util.Timer
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.zip.Deflater
+import java.util.zip.DeflaterOutputStream
+import java.util.zip.InflaterInputStream
 import kotlin.concurrent.schedule
 
 /** Room codes over the internet: [Host] opens a room, [Client] joins one. See the file comment. */
@@ -44,15 +48,14 @@ object Online {
 
     private fun random(n: Int) = (1..n).map { "abcdefghijklmnopqrstuvwxyz0123456789".random() }.joinToString("")
 
-    /** The signalling connection to the PeerJS server under [id]. */
-    private class Signal(val id: String, val onOpen: () -> Unit, val onMsg: (JsonObject) -> Unit, val onFail: (String) -> Unit) {
+    /** The signalling connection to the PeerJS server under [id]. Coming back for the same id takes the same [token]. */
+    private class Signal(val id: String, token: String, val onOpen: () -> Unit, val onMsg: (JsonObject) -> Unit, val onFail: (String) -> Unit) {
         private val ws: WebSocket
         private val beat = Timer(true)
         @Volatile var closed = false
         init {
-            // PeerJS wants a random token with each connection, and a heartbeat every few seconds
-            // or it drops the id.
-            ws = http.newWebSocket(Request.Builder().url("$server&id=$id&token=${random(10)}&version=1.5.4").build(), object : WebSocketListener() {
+            // PeerJS drops the id without a heartbeat every few seconds
+            ws = http.newWebSocket(Request.Builder().url("$server&id=$id&token=$token&version=1.5.4").build(), object : WebSocketListener() {
                 override fun onMessage(webSocket: WebSocket, text: String) {
                     val o = runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return
                     when ((o["type"] as? JsonPrimitive)?.content) {
@@ -65,6 +68,7 @@ object Online {
                 override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                     if (!closed) onFail("Can't reach the room server. Check your internet connection.")
                 }
+                override fun onClosing(webSocket: WebSocket, code: Int, reason: String) { webSocket.close(1000, null) }
                 override fun onClosed(webSocket: WebSocket, code: Int, reason: String) { if (!closed) onFail("Lost the room server.") }
             })
             beat.schedule(5000, 5000) { ws.send("""{"type":"HEARTBEAT"}""") }
@@ -88,6 +92,12 @@ object Online {
         put("type", "data"); put("connectionId", cid)
     }
     private fun candidate(o: JsonObject) = Candidate(o.str("candidate") ?: "", o.str("sdpMid") ?: "0", o.str("sdpMLineIndex")?.toIntOrNull() ?: 0)
+    /** A message squeezed to about half its size, so a snapshot fits in one packet. */
+    private fun pack(text: String): ByteArray = ByteArrayOutputStream().also { out -> DeflaterOutputStream(out, Deflater(Deflater.BEST_SPEED)).use { it.write(text.toByteArray()) } }.toByteArray()
+    private fun unpack(data: ByteArray): JsonObject? = runCatching { InflaterInputStream(data.inputStream()).use { String(it.readBytes()) } }.getOrNull()?.let(::parse)
+    /** Sends [o] on the fast channel, or the other one if the other side hasn't got a fast one. */
+    private fun RtcPeer.fast(o: JsonObject) { val text = o.toString(); if (!sendFast(pack(text))) send(text) }
+
     private fun parse(text: String) = runCatching { Json.parseToJsonElement(text) }.getOrNull() as? JsonObject
 
     /** Hosting a room with code [code]. */
@@ -96,7 +106,23 @@ object Online {
         private val riders = ConcurrentHashMap<String, Rider>()    // by their signalling id
         private val byId = ConcurrentHashMap<String, Rider>()      // by room id ("p1", "p2", ...), once connected
         private val next = AtomicInteger(1)
-        private val signal: Signal = Signal(PREFIX + code, { ev.onReady(code) }, ::onSignal, { ev.onError(it) })
+        private val token = random(10)
+        private val later = Timer(true)
+        @Volatile private var ready = false
+        @Volatile private var over = false
+        @Volatile private var signal = register()
+
+        private fun register(): Signal = Signal(PREFIX + code, token, { if (!ready) { ready = true; ev.onReady(code) } }, ::onSignal, ::lostServer)
+
+        /**
+         * The signalling server only helps people join, so once the room is open, losing it changes nothing for
+         * the riders already in. Comes back to it in a few seconds so that more can.
+         */
+        private fun lostServer(why: String) {
+            if (!ready) return ev.onError(why)
+            signal.close()
+            if (!over) later.schedule(3000) { if (!over) signal = register() }
+        }
 
         /** One rider's connection. [src] is their signalling id, [cid] what they call the connection. */
         private inner class Rider(private val src: String, private val cid: String) : RtcEvents {
@@ -113,6 +139,7 @@ object Online {
                 }
             }
             override fun onText(text: String) { val i = id ?: return; parse(text)?.let { ev.onMessage(i, it) } }
+            override fun onData(data: ByteArray) { val i = id ?: return; unpack(data)?.let { ev.onMessage(i, it) } }
             override fun onClosed() = drop(src)
         }
 
@@ -141,9 +168,12 @@ object Online {
         private fun drop(src: String) { val r = riders.remove(src) ?: return; r.id?.let { if (byId.remove(it) != null) ev.onLeave(it) }; r.peer.close() }
 
         override fun send(id: String, o: JsonObject) { byId[id]?.peer?.send(o.toString()) }
+        override fun sendFast(id: String, o: JsonObject) { byId[id]?.peer?.fast(o) }
         override fun broadcast(o: JsonObject) { val s = o.toString(); for (r in byId.values) r.peer.send(s) }
         override fun kick(id: String) { val r = byId.remove(id) ?: return; riders.values.remove(r); r.peer.close() }
         override fun close() {
+            over = true
+            later.cancel()
             signal.close()
             val all = riders.values.toList()
             riders.clear()
@@ -163,7 +193,7 @@ object Online {
         private val signal: Signal
 
         init {
-            signal = Signal(PREFIX + "c-" + random(8), ::connect, ::onSignal) { fail(it) }
+            signal = Signal(PREFIX + "c-" + random(8), random(10), ::connect, ::onSignal) { fail(it) }
             timeout.schedule(15000) { if (!opened) fail("Couldn't connect to the room. Check the code, or try LAN.") }
         }
 
@@ -197,9 +227,11 @@ object Online {
             }
         }
         override fun onText(text: String) { parse(text)?.let { ev.onMessage(it) } }
+        override fun onData(data: ByteArray) { unpack(data)?.let { ev.onMessage(it) } }
         override fun onClosed() = fail(if (opened) "The host closed the room" else "Connection to the host failed")
 
         override fun send(o: JsonObject) { peer?.send(o.toString()) }
+        override fun sendFast(o: JsonObject) { peer?.fast(o) }
         override fun close() {
             ended = true
             timeout.cancel()
