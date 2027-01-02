@@ -1,0 +1,86 @@
+# Publishes a signed APK that was pushed to the apk-drop branch (by tools/drop-release.sh) as a
+# GitHub release, together with the Linux version built here from the same commit, then rebuilds the
+# website so its download buttons point at them.
+#
+# The branch holds this workflow and release/: the APK, its version and the main commit it was
+# built from. It's replaced (force-pushed) on every drop, so it never grows. See docs/Releasing.md.
+name: Publish APK
+
+on:
+  push:
+    branches: [apk-drop]
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Read the drop
+        id: drop
+        run: |
+          v=$(cat release/version.txt)
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "commit=$(cat release/commit.txt)" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --tags origin "refs/tags/v$v" >/dev/null; then
+            echo "::notice::v$v is already released; nothing to do."
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Get the source it was built from
+        if: steps.drop.outputs.exists != 'true'
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.drop.outputs.commit }}
+          path: source
+
+      - uses: actions/setup-java@v6
+        if: steps.drop.outputs.exists != 'true'
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Build the Linux version
+        if: steps.drop.outputs.exists != 'true'
+        run: source/tools/pack-linux.sh
+
+      - name: Release notes
+        if: steps.drop.outputs.exists != 'true'
+        run: |
+          v=${{ steps.drop.outputs.version }}
+          awk -v v="$v" '$0 == "## " v { f = 1; next } /^## / && f { exit } f' source/CHANGELOG.md > notes.md
+          if [ ! -s notes.md ]; then echo "See CHANGELOG.md." > notes.md; fi
+          sha256sum "release/Holotrace-$v.apk" | sed 's#release/##' > "Holotrace-$v.apk.sha256"
+          {
+            echo
+            echo "**Install:** on Android, download \`Holotrace-$v.apk\` on your phone and open it. Updates install over earlier versions and keep your progress. On Linux, unpack \`Holotrace-$v-linux-x64.tar.gz\` and run \`holotrace/bin/holotrace\`."
+            echo
+            echo "SHA-256 of the APK: \`$(cut -d' ' -f1 "Holotrace-$v.apk.sha256")\`"
+          } >> notes.md
+          cat notes.md
+
+      - name: Publish release
+        if: steps.drop.outputs.exists != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=${{ steps.drop.outputs.version }}
+          gh release create "v$v" "release/Holotrace-$v.apk" "Holotrace-$v.apk.sha256" Holotrace-"$v"-linux-x64.tar.gz* \
+            --title "Holotrace $v" --notes-file notes.md --target "${{ steps.drop.outputs.commit }}"
+
+      - name: Update the website
+        if: steps.drop.outputs.exists != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --ref main
